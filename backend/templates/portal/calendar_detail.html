@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ entry.title }} — Connect CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-0">{{ entry.title }}</h3>
+    <span class="text-muted">Client: <strong>{{ entry.client.name }}</strong> | Scheduled: {{ entry.scheduled_date|date:"d/m/Y" }}{% if entry.scheduled_time %} {{ entry.scheduled_time|time:"h:i A" }}{% endif %} (IST)</span>
+  </div>
+  <div>
+    {% if can_manage %}
+      <a href="{% url 'portal:calendar_edit' entry.pk %}" class="btn btn-outline-secondary btn-sm me-2">Edit Entry</a>
+    {% endif %}
+    <a href="{% url 'portal:team_calendar_list' %}" class="btn btn-outline-primary btn-sm">All Calendars</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-5">
+    <div class="card p-3 mb-3">
+      <h5 class="fw-bold mb-3">Entry Details</h5>
+      <p><strong>Type:</strong> {{ entry.get_content_type_display }}</p>
+      <p><strong>Status:</strong> <span class="badge bg-info text-dark">{{ entry.get_status_display }}</span></p>
+      <p>
+        <strong>Revisions:</strong> {{ entry.revision_count }} / {{ entry.client.max_revision_limit }}
+        {% if entry.is_revision_exceeded %}
+          <span class="badge bg-danger ms-1">Exceeded Correction Limits</span>
+        {% endif %}
+      </p>
+      <p><strong>Caption:</strong><br>{{ entry.caption|default:"-"|linebreaksbr }}</p>
+      {% if entry.media_drive_url %}
+        <p><strong>Media Link:</strong> <a href="{{ entry.media_drive_url }}" target="_blank">Open Google Drive Media</a></p>
+      {% endif %}
+    </div>
+
+    <div class="card p-3">
+      <h6 class="fw-bold mb-2">Client Brand Hub Snapshot</h6>
+      <p class="small mb-1"><strong>MOTO:</strong> {{ entry.client.moto|default:"-" }}</p>
+      <p class="small mb-1"><strong>CTA:</strong> {{ entry.client.cta|default:"-" }}</p>
+      <p class="small mb-0"><strong>Colors:</strong> {{ entry.client.color_palette|default:"-" }}</p>
+    </div>
+  </div>
+
+  <div class="col-md-7">
+    <div class="card p-3 mb-3">
+      <h5 class="fw-bold mb-3">Add Suggestion / Request / Query</h5>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Type</label>
+          {{ comment_form.comment_type }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Message</label>
+          {{ comment_form.message }}
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Post</button>
+      </form>
+    </div>
+
+    <div class="card p-3">
+      <h5 class="fw-bold mb-3">Activity & Suggestions Thread</h5>
+      {% for c in page_obj %}
+        <div class="border-bottom py-2">
+          <div class="d-flex justify-content-between">
+            <div>
+              <span class="badge bg-secondary me-1">{{ c.get_comment_type_display }}</span>
+              <strong>{{ c.author.username|default:"User" }}</strong>
+            </div>
+            <small class="text-muted">{{ c.created_at|date:"d/m/Y" }} {{ c.created_at|time:"h:i A" }}</small>
+          </div>
+          <p class="mb-0 mt-1">{{ c.message }}</p>
+        </div>
+      {% empty %}
+        <p class="text-muted mb-0">No suggestions, requests, or queries yet.</p>
+      {% endfor %}
+      {% include "partials/pagination.html" %}
+    </div>
+  </div>
+</div>
+{% endblock %}

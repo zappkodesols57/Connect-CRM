@@ -9,11 +9,13 @@ interface ExcelImportModalProps {
   onClose: () => void;
   activeClient?: Client | null;
   clients: Client[];
+  uploaderName?: string;
   onImportCalendar: (data: {
     clientId: number;
     month: string;
     year: number;
     items: CalendarItem[];
+    created_by?: string;
   }) => void;
 }
 
@@ -22,6 +24,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   onClose,
   activeClient,
   clients,
+  uploaderName,
   onImportCalendar,
 }) => {
   const [selectedClientId, setSelectedClientId] = useState<number>(activeClient?.id || clients[0]?.id || 1);
@@ -186,6 +189,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       month: targetMonth,
       year: targetYear,
       items: parsedItems,
+      created_by: uploaderName || 'Agency Director',
     });
     onClose();
   };

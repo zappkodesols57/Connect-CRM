@@ -34,9 +34,11 @@ import { INITIAL_EMPLOYEES } from '../data/mockData';
 
 interface AdminClientDetailPageProps {
   client: Client;
+  employees?: Employee[];
   onBack: () => void;
   onUpdateCalendarItem: (item: Partial<CalendarItem>) => void;
   onDeleteCalendarItem: (itemId: number) => void;
+  onAssignManager?: (clientId: number, managerId: number | null) => void;
   onCreateCalendar?: (
     clientId: number,
     month: string,
@@ -53,9 +55,11 @@ interface AdminClientDetailPageProps {
 
 export const AdminClientDetailPage: React.FC<AdminClientDetailPageProps> = ({
   client,
+  employees = [],
   onBack,
   onUpdateCalendarItem,
   onDeleteCalendarItem,
+  onAssignManager,
   onCreateCalendar,
   onPreviewMedia,
   onOpenExcelImport,
@@ -323,6 +327,39 @@ export const AdminClientDetailPage: React.FC<AdminClientDetailPageProps> = ({
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
               {currentMonthName} {currentYear} Schedule
             </span>
+            {activeCalendar?.created_by && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                Created by {activeCalendar.created_by}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center space-x-2 mt-2">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Client Manager:</span>
+            {onAssignManager ? (
+              <select
+                value={client.assigned_manager?.id || ''}
+                onChange={(e) => {
+                  const val = e.target.value ? Number(e.target.value) : null;
+                  onAssignManager(client.id, val);
+                }}
+                className="text-xs bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1 font-bold text-indigo-900 focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              >
+                <option value="">Unassigned (Click to assign manager)</option>
+                {employees
+                  .filter((e) => e.is_manager || e.can_assign_tasks || e.designation?.toLowerCase().includes('manager'))
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.first_name} {m.last_name} ({m.designation.split(' ')[0]})
+                    </option>
+                  ))}
+              </select>
+            ) : (
+              <span className="text-xs font-bold text-indigo-700">
+                {client.assigned_manager
+                  ? `${client.assigned_manager.first_name} ${client.assigned_manager.last_name}`
+                  : 'Unassigned'}
+              </span>
+            )}
           </div>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
             Click on any day in the visual calendar to add or edit today's plan. Review the day-wise list down below.

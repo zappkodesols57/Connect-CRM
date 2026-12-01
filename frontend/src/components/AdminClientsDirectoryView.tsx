@@ -1,18 +1,25 @@
 import React from 'react';
-import { Users, Plus, ArrowRight, Building2, Calendar, Target } from 'lucide-react';
-import { Client } from '../types';
+import { Users, Plus, ArrowRight, Building2, Calendar, Target, ShieldCheck, UserCheck } from 'lucide-react';
+import { Client, Employee } from '../types';
 
 interface AdminClientsDirectoryViewProps {
   clients: Client[];
+  employees?: Employee[];
   onSelectClient: (client: Client) => void;
   onOpenAddClient: () => void;
+  onAssignManager?: (clientId: number, managerId: number | null) => void;
 }
 
 export const AdminClientsDirectoryView: React.FC<AdminClientsDirectoryViewProps> = ({
   clients,
+  employees = [],
   onSelectClient,
   onOpenAddClient,
+  onAssignManager,
 }) => {
+  const eligibleManagers = employees.filter(
+    (e) => e.is_manager || e.can_assign_tasks || e.designation?.toLowerCase().includes('manager')
+  );
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -81,6 +88,39 @@ export const AdminClientsDirectoryView: React.FC<AdminClientsDirectoryViewProps>
                     <span className="text-[10px] text-slate-400 font-bold block uppercase">Scheduled</span>
                     <span className="font-extrabold text-emerald-700 text-sm">{items.length}</span>
                   </div>
+                </div>
+
+                {/* Assigned Manager Row */}
+                <div className="mt-3 p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between text-xs">
+                  <div className="flex items-center space-x-2">
+                    <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <div>
+                      <span className="text-[10px] font-bold text-indigo-900 block uppercase">Assigned Manager</span>
+                      <span className="font-bold text-slate-800 text-[11px]">
+                        {c.assigned_manager
+                          ? `${c.assigned_manager.first_name} ${c.assigned_manager.last_name}`
+                          : 'No Manager Assigned'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {onAssignManager && (
+                    <select
+                      value={c.assigned_manager?.id || ''}
+                      onChange={(e) => {
+                        const val = e.target.value ? Number(e.target.value) : null;
+                        onAssignManager(c.id, val);
+                      }}
+                      className="text-xs bg-white border border-indigo-200 rounded-lg px-2 py-1 font-bold text-indigo-800 focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-xs"
+                    >
+                      <option value="">Select Manager...</option>
+                      {eligibleManagers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.first_name} {m.last_name} ({m.designation.split(' ')[0]})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 

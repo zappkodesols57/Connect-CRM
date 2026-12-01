@@ -72,6 +72,7 @@ export interface MonthlyCalendar {
   target_creatives: number;
   target_reels: number;
   target_stories: number;
+  created_by?: string | null;
   items?: CalendarItem[];
   total_items?: number;
   approved_items?: number;
@@ -90,6 +91,7 @@ export interface Client {
   target_stories: number;
   special_notes?: string | null;
   brands?: string[];
+  assigned_manager?: Employee | null;
   calendars?: MonthlyCalendar[];
   active_calendar?: {
     id: number;

@@ -877,6 +877,16 @@ export const TeamPortalView: React.FC<TeamPortalViewProps> = ({
                             👑 Manager Controls Active
                           </span>
                         )}
+                        {activeCal?.created_by && (
+                          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            📅 Created by: {activeCal.created_by}
+                          </span>
+                        )}
+                        {selectedClient?.assigned_manager && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                            Manager: {selectedClient.assigned_manager.first_name} {selectedClient.assigned_manager.last_name}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isManager

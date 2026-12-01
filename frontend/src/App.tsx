@@ -339,6 +339,7 @@ const MainApp: React.FC = () => {
     month: string;
     year: number;
     items: CalendarItem[];
+    created_by?: string;
   }) => {
     const newCalId = Date.now();
     const stampedItems = data.items.map((it, idx) => ({
@@ -347,6 +348,12 @@ const MainApp: React.FC = () => {
       calendar: newCalId,
     }));
 
+    const authorAttribution =
+      data.created_by ||
+      (auth?.role === 'team' && auth.employee
+        ? `${auth.employee.first_name} ${auth.employee.last_name} (${auth.employee.is_manager ? 'Manager' : 'Team'})`
+        : 'Tushar (Agency Director)');
+
     const newCalendar: MonthlyCalendar = {
       id: newCalId,
       client: data.clientId,
@@ -354,6 +361,7 @@ const MainApp: React.FC = () => {
       year: data.year,
       title: `${data.month} ${data.year} Content Schedule`,
       status: 'PLANNING',
+      created_by: authorAttribution,
       target_creatives: stampedItems.filter((i) => i.format === 'IMAGE' || i.format === 'CAROUSEL').length,
       target_reels: stampedItems.filter((i) => i.format === 'REEL').length,
       target_stories: stampedItems.filter((i) => i.format === 'STORY').length || 30,
@@ -430,6 +438,21 @@ const MainApp: React.FC = () => {
         // Also update live session if this employee is currently logged in
         if (auth?.role === 'team' && auth.employee?.id === employeeId) {
           setAuth((prevAuth) => (prevAuth ? { ...prevAuth, employee: updated } : null));
+        }
+        return updated;
+      })
+    );
+  };
+
+  // Handler for Admin assigning a dedicated Manager to a Client
+  const handleAssignManagerToClient = (clientId: number, managerId: number | null) => {
+    const assignedEmp = managerId ? employees.find((e) => e.id === managerId) || null : null;
+    setClients((prev) =>
+      prev.map((c) => {
+        if (c.id !== clientId) return c;
+        const updated = { ...c, assigned_manager: assignedEmp };
+        if (adminSelectedClient?.id === clientId) {
+          setAdminSelectedClient(updated);
         }
         return updated;
       })
@@ -804,9 +827,11 @@ const MainApp: React.FC = () => {
                       ) : (
                         <AdminClientDetailPage
                           client={adminSelectedClient}
+                          employees={employees}
                           onBack={() => setAdminSelectedClient(null)}
                           onUpdateCalendarItem={handleUpdateCalendarItem}
                           onDeleteCalendarItem={handleDeleteCalendarItem}
+                          onAssignManager={handleAssignManagerToClient}
                           onCreateCalendar={handleCreateMonthlyCalendar}
                           onPreviewMedia={(type, url, title) =>
                             setMediaPreview({ isOpen: true, type, url, title: title || 'Media Preview' })
@@ -827,6 +852,8 @@ const MainApp: React.FC = () => {
                   {adminTab === 'clients' && (
                     <AdminClientsDirectoryView
                       clients={clients}
+                      employees={employees}
+                      onAssignManager={handleAssignManagerToClient}
                       onSelectClient={(c) => {
                         setAdminSelectedClient(c);
                         setAdminTab('calendars');
@@ -1004,6 +1031,13 @@ const MainApp: React.FC = () => {
             : adminSelectedClient
         }
         clients={clients}
+        uploaderName={
+          auth?.role === 'admin'
+            ? 'Tushar (Agency Director)'
+            : auth?.employee
+            ? `${auth.employee.first_name} ${auth.employee.last_name} (${auth.employee.is_manager ? 'Manager' : 'Team'})`
+            : undefined
+        }
         onImportCalendar={handleImportExcelCalendar}
       />
     </div>
