@@ -155,7 +155,7 @@ export const LandingHubPage: React.FC<LandingHubPageProps> = ({ clients, employe
           </div>
           <div>
             <span className="text-slate-400 block text-[10px] font-bold uppercase">ZEMS Team Members</span>
-            <span className="text-lg font-black text-purple-400">{employees.length} Active Staff</span>
+            <span className="text-lg font-black text-purple-400">{employees.length > 0 ? `${employees.length} Active Staff` : 'Social Media Team'}</span>
           </div>
           <div>
             <span className="text-slate-400 block text-[10px] font-bold uppercase">Scheduled Posts & Reels</span>

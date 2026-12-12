@@ -213,3 +213,76 @@ class ContentAccessTests(RoleFixtures):
         blocked = api.post("/api/content/activities/",
                            {"item": self.other_item.id, "action": "COMMENT", "comment_text": "x"})
         self.assertEqual(blocked.status_code, 403)
+
+
+class TeamMemberApiTests(RoleFixtures):
+    URL = "/api/auth/team-members/"
+
+    def new_member(self, **extra):
+        data = {
+            "first_name": "  Neha ", "last_name": "Patil", "mobile_number": "98765 43210",
+            "email": "Neha@Agency.in", "designation": "Graphic Designer", "role": "EMPLOYEE",
+            "password": "Fresh@Pass2026",
+        }
+        data.update(extra)
+        return self.as_user(self.admin).post(self.URL, data, format="json")
+
+    def test_admin_creates_member_who_can_log_in_with_mobile(self):
+        res = self.new_member()
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertNotIn("password", res.data)
+        user = User.objects.get(pk=res.data["id"])
+        self.assertEqual((user.first_name, user.mobile_number, user.email, user.username, user.role),
+                         ("Neha", "9876543210", "neha@agency.in", "neha@agency.in", "EMPLOYEE"))
+        login = self.api.post("/api/auth/login/", {"portal": "team", "identifier": "9876543210",
+                                                   "password": "Fresh@Pass2026"}, format="json")
+        self.assertEqual(login.status_code, 200)
+
+    def test_username_from_mobile_when_no_email(self):
+        res = self.new_member(email="")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["username"], "team9876543210")
+
+    def test_validation_errors(self):
+        self.assertIn("mobile_number", self.new_member(mobile_number="12345").data)
+        self.assertIn("mobile_number", self.new_member(mobile_number="9000000001").data)  # manager's number
+        self.assertIn("password", self.new_member(password="").data)
+        self.assertIn("password", self.new_member(password="123").data)
+        self.assertIn("first_name", self.new_member(first_name="   ").data)
+        self.assertIn("role", self.new_member(role="ADMIN").data)
+        self.assertIn("email", self.new_member(email="admin@agency.in").data)
+
+    def test_only_admin_can_write(self):
+        for user in (self.manager, self.employee, self.client_user):
+            api = self.as_user(user)
+            self.assertEqual(api.post(self.URL, {"first_name": "X"}, format="json").status_code, 403)
+            self.assertEqual(api.patch(f"{self.URL}{self.employee.id}/", {"designation": "X"}, format="json").status_code, 403)
+        self.assertEqual(self.api.get(self.URL).status_code, 403)
+
+    def test_team_reads_active_only_client_blocked(self):
+        self.employee.is_active = False
+        self.employee.save()
+        ids = lambda res: {m["id"] for m in res.data["results"]}
+        self.assertEqual(ids(self.as_user(self.manager).get(self.URL)), {self.manager.id})
+        self.assertEqual(ids(self.as_user(self.admin).get(self.URL)), {self.manager.id, self.employee.id})
+        self.assertEqual(ids(self.as_user(self.admin).get(self.URL + "?active=false")), {self.employee.id})
+        self.assertEqual(self.as_user(self.client_user).get(self.URL).status_code, 403)
+
+    def test_admin_edits_and_deactivates_no_delete(self):
+        api = self.as_user(self.admin)
+        url = f"{self.URL}{self.employee.id}/"
+        res = api.patch(url, {"can_assign_tasks": True, "designation": " Lead ", "password": "ignored"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.employee.refresh_from_db()
+        self.assertEqual((self.employee.can_assign_tasks, self.employee.designation), (True, "Lead"))
+        self.assertTrue(self.employee.check_password(PWD))  # password not changed by PATCH
+        self.assertEqual(api.patch(url, {"is_active": False}, format="json").status_code, 200)
+        login = self.api.post("/api/auth/login/", {"portal": "team", "identifier": "9000000002", "password": PWD},
+                              format="json")
+        self.assertEqual(login.status_code, 400)
+        self.assertEqual(api.delete(url).status_code, 405)
+
+    def test_admin_and_client_users_not_reachable(self):
+        api = self.as_user(self.admin)
+        self.assertEqual(api.patch(f"{self.URL}{self.admin.id}/", {"is_active": False}, format="json").status_code, 404)
+        self.assertEqual(api.patch(f"{self.URL}{self.client_user.id}/", {"is_active": False}, format="json").status_code, 404)
