@@ -29,7 +29,6 @@ import {
   INITIAL_EMPLOYEES,
   INITIAL_ADHOC_TASKS,
   INITIAL_CHAT_MESSAGES,
-  INITIAL_SOCIAL_TRACKERS,
   INITIAL_SHOOT_SCHEDULES,
 } from './data/mockData';
 import { crmApi, ClientCreatePayload } from './api/crmApi';
@@ -41,7 +40,6 @@ import {
   MonthlyCalendar,
   MediaFormat,
   ChatMessage,
-  SocialMediaTracker,
   ShootSchedule,
 } from './types';
 
@@ -109,8 +107,7 @@ const MainApp: React.FC = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInitialClient, setChatInitialClient] = useState<string>('ALL');
 
-  // Client Follower Growth State
-  const [socialTrackers, setSocialTrackers] = useState<SocialMediaTracker[]>(INITIAL_SOCIAL_TRACKERS);
+  // Social Media Performance Tracker modal (data lives in Django: /api/social/)
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
 
   // Production Shoots State
@@ -411,20 +408,6 @@ const MainApp: React.FC = () => {
       created_at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
     setChatMessages((prev) => [...prev, newMsg]);
-  };
-
-  // Handlers for client social media follower growth tracking
-  const handleUpdateTracker = (updated: SocialMediaTracker) => {
-    setSocialTrackers((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-  };
-
-  const handleAddTracker = (newTracker: Omit<SocialMediaTracker, 'id' | 'last_updated'>) => {
-    const created: SocialMediaTracker = {
-      ...newTracker,
-      id: Date.now(),
-      last_updated: 'Just now',
-    };
-    setSocialTrackers((prev) => [created, ...prev]);
   };
 
   // Handler for on-site shoot schedules and crew assignment
@@ -948,11 +931,8 @@ const MainApp: React.FC = () => {
       <SocialGrowthModal
         isOpen={isSocialModalOpen}
         onClose={() => setIsSocialModalOpen(false)}
-        trackers={socialTrackers}
         clients={clients}
-        onUpdateTracker={handleUpdateTracker}
-        onAddTracker={handleAddTracker}
-        canEdit={auth?.role === 'admin' || Boolean(auth?.employee?.is_manager)}
+        canEdit={auth?.role === 'admin'}
       />
 
       <ShootScheduleModal

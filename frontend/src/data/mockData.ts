@@ -1,4 +1,4 @@
-import { Client, Employee, AdHocTask, ChatMessage, SocialMediaTracker, ShootSchedule } from '../types';
+import { Client, Employee, AdHocTask, ChatMessage, ShootSchedule } from '../types';
 
 export const INITIAL_EMPLOYEES: Employee[] = [
   { id: 1634, user_id: "922614612", first_name: "Shreya", last_name: "Thakur", email_id: "shreya.thakur@zappcode.in", team_group: "Social Media Team", mobile_number: "922614612", designation: "Digital Marketing Manager", avatar_color: "bg-indigo-600", is_manager: true, can_assign_tasks: true },
@@ -13,7 +13,6 @@ export const INITIAL_EMPLOYEES: Employee[] = [
 
 export const INITIAL_CHAT_MESSAGES: ChatMessage[] = [];
 
-export const INITIAL_SOCIAL_TRACKERS: SocialMediaTracker[] = [];
 
 export const INITIAL_SHOOT_SCHEDULES: ShootSchedule[] = [];
 

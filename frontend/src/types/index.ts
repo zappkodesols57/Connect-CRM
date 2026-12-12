@@ -140,19 +140,51 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export interface SocialMediaTracker {
+export type SocialPlatform = 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN' | 'PINTEREST' | 'YOUTUBE';
+
+// A team member from the Django DB (assignable to social accounts)
+export interface TeamMember {
   id: number;
-  client_id: number;
+  name: string;
+  designation: string;
+  team_group: string;
+}
+
+export interface SocialAccount {
+  id: number;
+  client: number;
   client_name: string;
-  platform: 'INSTAGRAM' | 'FACEBOOK' | 'LINKEDIN' | 'YOUTUBE';
+  platform: SocialPlatform;
   handle: string;
-  month: string;
+  profile_url: string;
+  assigned_to: number | null;
+  assigned_to_name: string | null;
+  is_active: boolean;
+}
+
+// Client targets vs actual numbers for one account in one month
+export interface SocialMonthlyMetric {
+  id: number;
+  account: number;
+  client: number;
+  platform: SocialPlatform;
+  handle: string;
+  assigned_to_name: string | null;
+  month: number;
   year: number;
+  target_followers: number;
+  target_reach: number;
   starting_followers: number;
-  current_followers: number;
-  target_followers?: number;
-  assigned_to: Employee;
-  last_updated: string;
+  followers: number;
+  following: number | null;
+  actual_reach: number;
+  views: number | null;
+  notes: string;
+  net_gain: number;
+  follower_target_pct: number | null;
+  reach_target_pct: number | null;
+  updated_at: string;
+  updated_at_display: string | null;
 }
 
 export interface ShootSchedule {
