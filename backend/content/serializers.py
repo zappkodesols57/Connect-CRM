@@ -5,6 +5,7 @@ class ItemActivitySerializer(serializers.ModelSerializer):
     class Meta:
         model = ItemActivity
         fields = '__all__'
+        read_only_fields = ['user', 'created_at']
 
 class CalendarItemSerializer(serializers.ModelSerializer):
     activities = ItemActivitySerializer(many=True, read_only=True)

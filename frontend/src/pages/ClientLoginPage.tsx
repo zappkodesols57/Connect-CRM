@@ -1,40 +1,41 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Building2, Lock, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { Client } from '../types';
+import { Building2, User, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { AuthUser } from '../types';
+import { authApi } from '../api/authApi';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface ClientLoginPageProps {
-  clients: Client[];
-  onLogin: (client: Client) => void;
+  onLogin: (user: AuthUser) => void;
 }
 
-export const ClientLoginPage: React.FC<ClientLoginPageProps> = ({ clients, onLogin }) => {
+export const ClientLoginPage: React.FC<ClientLoginPageProps> = ({ onLogin }) => {
   const navigate = useNavigate();
-  const [selectedClientId, setSelectedClientId] = useState<number>(clients[0]?.id || 1);
-  const [pin, setPin] = useState('2026');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const chosen = clients.find((c) => c.id === selectedClientId) || clients[0];
-    if (chosen) {
-      onLogin(chosen);
+    setError('');
+    setLoading(true);
+    try {
+      const user = await authApi.login('client', username, password);
+      onLogin(user);
       navigate('/client');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const handleFastPass = (client: Client) => {
-    onLogin(client);
-    navigate('/client');
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8">
       {/* Back to Portal Hub */}
       <div className="w-full max-w-md mb-4 flex justify-between items-center text-xs">
-        <Link
-          to="/"
-          className="inline-flex items-center space-x-1 text-slate-400 hover:text-white transition"
-        >
+        <Link to="/" className="inline-flex items-center space-x-1 text-slate-400 hover:text-white transition">
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>← Back to Portal Gateway</span>
         </Link>
@@ -54,66 +55,43 @@ export const ClientLoginPage: React.FC<ClientLoginPageProps> = ({ clients, onLog
           </p>
         </div>
 
+        {error && (
+          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-medium">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="block font-bold text-slate-300 mb-1.5">Select Client Account</label>
-            <select
-              value={selectedClientId}
-              onChange={(e) => setSelectedClientId(Number(e.target.value))}
-              className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            >
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-bold text-slate-300 mb-1.5">Access PIN</label>
+            <label className="block font-bold text-slate-300 mb-1.5">Client Username</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+              <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
               <input
-                type="password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
-                placeholder="2026"
+                autoComplete="username"
+                placeholder="Username given by your agency"
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
-            <p className="text-[10px] text-slate-500 mt-1">Default client review PIN: 2026</p>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-300 mb-1.5">Password</label>
+            <PasswordInput value={password} onChange={setPassword} ringClass="focus:ring-emerald-500" />
           </div>
 
           <button
             type="submit"
-            className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/30 transition flex items-center justify-center space-x-2 cursor-pointer text-sm"
+            disabled={loading}
+            className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/30 transition flex items-center justify-center space-x-2 cursor-pointer text-sm"
           >
-            <span>Open Client Portal</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Open Client Portal</span>}
+            {!loading && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
-
-        <div className="pt-4 border-t border-slate-800 space-y-2">
-          <p className="text-[11px] font-bold text-slate-400">1-Click Fast Pass for Clients:</p>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {clients.slice(0, 4).map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => handleFastPass(c)}
-                className="p-2 bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-emerald-600 rounded-xl text-left transition flex items-center space-x-2 cursor-pointer"
-              >
-                <div
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: c.primary_color }}
-                />
-                <span className="font-semibold text-slate-200 truncate text-[11px]">{c.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );

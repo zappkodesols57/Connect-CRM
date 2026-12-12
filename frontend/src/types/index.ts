@@ -84,7 +84,15 @@ export interface Client {
   code: string;
   logo_url?: string | null;
   primary_color: string;
+  secondary_color?: string;
+  color_palette?: string;
   industry?: string;
+  website_url?: string;
+  moto?: string;
+  cta?: string;
+  brand_values?: string;
+  guidelines?: string;
+  created_at?: string;
   target_creatives: number;
   target_reels: number;
   target_stories: number;
@@ -132,19 +140,70 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export interface SocialMediaTracker {
+export type UserRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'CLIENT';
+
+// The logged-in user as returned by GET /api/auth/me/
+export interface AuthUser {
   id: number;
-  client_id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  name: string;
+  role: UserRole;
+  mobile_number: string;
+  designation: string;
+  team_group: string;
+  avatar_color: string;
+  can_assign_tasks: boolean;
+  client: { id: number; slug: string; name: string } | null;
+}
+
+export type SocialPlatform = 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN' | 'PINTEREST' | 'YOUTUBE';
+
+// A team member from the Django DB (assignable to social accounts)
+export interface TeamMember {
+  id: number;
+  name: string;
+  designation: string;
+  team_group: string;
+}
+
+export interface SocialAccount {
+  id: number;
+  client: number;
   client_name: string;
-  platform: 'INSTAGRAM' | 'FACEBOOK' | 'LINKEDIN' | 'YOUTUBE';
+  platform: SocialPlatform;
   handle: string;
-  month: string;
+  profile_url: string;
+  assigned_to: number | null;
+  assigned_to_name: string | null;
+  is_active: boolean;
+}
+
+// Client targets vs actual numbers for one account in one month
+export interface SocialMonthlyMetric {
+  id: number;
+  account: number;
+  client: number;
+  platform: SocialPlatform;
+  handle: string;
+  assigned_to_name: string | null;
+  month: number;
   year: number;
+  target_followers: number;
+  target_reach: number;
   starting_followers: number;
-  current_followers: number;
-  target_followers?: number;
-  assigned_to: Employee;
-  last_updated: string;
+  followers: number;
+  following: number | null;
+  actual_reach: number;
+  views: number | null;
+  notes: string;
+  net_gain: number;
+  follower_target_pct: number | null;
+  reach_target_pct: number | null;
+  updated_at: string;
+  updated_at_display: string | null;
 }
 
 export interface ShootSchedule {

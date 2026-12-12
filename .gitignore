@@ -58,6 +58,13 @@ lerna-debug.log*
 
 # Local logs, test outputs, & data dumps
 *.log
+backend/logs/
+
+# Private notes: server access, keys, credentials (never commit)
+doc/private/
+*.pem
+*_server
+*_server.pub
 excel_dump.txt
 gen_log.txt
 scratch/

@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -56,6 +57,7 @@ INSTALLED_APPS = [
     "clients",
     "content",
     "tasks",
+    "social",
 ]
 
 MIDDLEWARE = [
@@ -65,11 +67,18 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "zkconnect.logging_utils.RequestLogMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-CORS_ALLOW_ALL_ORIGINS = True
+def _env_list(name, default=""):
+    return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
+
+
+# CORS: the React app is served through the Vite proxy / same domain, so cross-origin
+# access is closed by default. List extra frontend origins in CORS_ALLOWED_ORIGINS.
+CORS_ALLOWED_ORIGINS = _env_list("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_CREDENTIALS = True
 
 
@@ -165,3 +174,80 @@ MAILERS = {
 }
 
 AUTH_USER_MODEL = 'accounts.CustomUser'
+
+# ---------------------------------------------------------------------------
+# API authentication (session cookie + CSRF) and default access rules
+# ---------------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    # Every API needs a logged-in user unless a view says otherwise
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"login": os.getenv("LOGIN_RATE_LIMIT", "10/min")},
+}
+
+_secure_cookies = os.getenv("SECURE_COOKIES", "False").lower() in ("true", "1", "yes")
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", str(12 * 60 * 60)))  # 12 hours
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = _secure_cookies
+CSRF_COOKIE_HTTPONLY = False  # the React app reads it to send X-CSRFToken
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = _secure_cookies
+CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5174,http://127.0.0.1:5174")
+
+# Fast password hashing only while running the test suite (never used by the real app)
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+# ---------------------------------------------------------------------------
+# Logging (dev): console + backend/logs/app.log (all) + backend/logs/errors.log (errors only)
+# Errors include the full traceback. Files rotate at 5 MB, 3 backups kept.
+# ---------------------------------------------------------------------------
+LOG_DIR = Path(os.getenv("LOG_DIR", BASE_DIR / "logs"))
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+_testing = len(sys.argv) > 1 and sys.argv[1] == "test"
+if not _testing:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _file_handler(filename, level):
+    return {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": str(LOG_DIR / filename),
+        "maxBytes": 5 * 1024 * 1024,
+        "backupCount": 3,
+        "encoding": "utf-8",
+        "formatter": "detailed",
+        "level": level,
+    }
+
+
+_handlers = ["console"] if _testing else ["console", "app_file", "error_file"]
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "detailed": {
+            "()": "zkconnect.logging_utils.ISTFormatter",
+            "format": "[{asctime}] {levelname} {name} | {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "detailed",
+                    "level": "CRITICAL" if _testing else LOG_LEVEL},
+        **({} if _testing else {
+            "app_file": _file_handler("app.log", LOG_LEVEL),
+            "error_file": _file_handler("errors.log", "ERROR"),
+        }),
+    },
+    "loggers": {
+        # Unhandled exceptions in views (500) are logged here with traceback
+        "django.request": {"handlers": _handlers, "level": "ERROR", "propagate": False},
+        "django.db.backends": {"handlers": _handlers, "level": "WARNING", "propagate": False},
+        "zkconnect": {"handlers": _handlers, "level": LOG_LEVEL, "propagate": False},
+    },
+    "root": {"handlers": _handlers, "level": "WARNING"},
+}

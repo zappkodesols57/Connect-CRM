@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { TeamLoginPage } from './pages/TeamLoginPage';
@@ -15,7 +15,7 @@ import { AdminTeamView } from './components/AdminTeamView';
 import { ClientCalendarView } from './components/ClientCalendarView';
 import { ClientReelsView } from './components/ClientReelsView';
 import { ClientFeedbackView } from './components/ClientFeedbackView';
-import { CreateClientModal } from './components/CreateClientModal';
+import { CreateClientModal, ClientPortalLogin } from './components/CreateClientModal';
 import { MediaModal } from './components/MediaModal';
 import { TeamPortalView } from './components/TeamPortalView';
 import { ExcelImportModal } from './components/ExcelImportModal';
@@ -29,10 +29,13 @@ import {
   INITIAL_EMPLOYEES,
   INITIAL_ADHOC_TASKS,
   INITIAL_CHAT_MESSAGES,
-  INITIAL_SOCIAL_TRACKERS,
   INITIAL_SHOOT_SCHEDULES,
 } from './data/mockData';
+import { crmApi, ClientCreatePayload } from './api/crmApi';
+import { authApi } from './api/authApi';
+import { setUnauthorizedHandler } from './api/http';
 import {
+  AuthUser,
   Client,
   CalendarItem,
   Employee,
@@ -40,7 +43,6 @@ import {
   MonthlyCalendar,
   MediaFormat,
   ChatMessage,
-  SocialMediaTracker,
   ShootSchedule,
 } from './types';
 
@@ -57,11 +59,13 @@ const MainApp: React.FC = () => {
   // Master clients state initialized with realistic data imported from Oct Calender 2026.xlsx
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
 
+
   // Agency Employees state with dynamic role and permission management
   const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
 
-  // Authentication session
+  // Authentication session (restored from the Django session cookie on page load)
   const [auth, setAuth] = useState<AuthSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   // Admin Navigation States — default lands on analytics dashboard
   const [adminTab, setAdminTab] = useState<'dashboard' | 'calendars' | 'clients' | 'revisions' | 'team'>('dashboard');
@@ -92,8 +96,7 @@ const MainApp: React.FC = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInitialClient, setChatInitialClient] = useState<string>('ALL');
 
-  // Client Follower Growth State
-  const [socialTrackers, setSocialTrackers] = useState<SocialMediaTracker[]>(INITIAL_SOCIAL_TRACKERS);
+  // Social Media Performance Tracker modal (data lives in Django: /api/social/)
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
 
   // Production Shoots State
@@ -104,46 +107,96 @@ const MainApp: React.FC = () => {
   const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
   const [excelImportClientId, setExcelImportClientId] = useState<number | null>(null);
 
-  // Login handler
-  const handleLogin = (loginData: {
-    role: 'admin' | 'client' | 'team';
-    name: string;
-    clientId?: number;
-    employeeId?: number;
-  }) => {
-    if (loginData.role === 'admin') {
-      setAuth({
-        role: 'admin',
-        name: 'Tushar (Agency Director)',
-      });
+  // Load clients the logged-in user may see (a client user gets only its own)
+  const loadClients = async (): Promise<Client[]> => {
+    const dbClients = await crmApi.getClients();
+    const withCalendars = dbClients.map((c) => ({ ...c, calendars: c.calendars ?? [] }));
+    setClients(withCalendars);
+    return withCalendars;
+  };
+
+  // Team member from the server, matched to the local employee profile by mobile number
+  const toEmployee = (user: AuthUser): Employee => {
+    const local = employees.find((e) => e.mobile_number === user.mobile_number);
+    const base: Employee = local ?? {
+      id: user.id,
+      user_id: user.mobile_number,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      email_id: user.email,
+      team_group: user.team_group,
+      mobile_number: user.mobile_number,
+      designation: user.designation,
+      avatar_color: 'bg-indigo-600',
+    };
+    return { ...base, is_manager: user.role === 'MANAGER', can_assign_tasks: user.can_assign_tasks };
+  };
+
+  /** Builds the UI session from the server user. Returns the portal path for that role. */
+  const startSession = async (user: AuthUser): Promise<string> => {
+    let loaded: Client[] = [];
+    try {
+      loaded = await loadClients();
+    } catch (err) {
+      console.error('Could not load clients from server:', err);
+    }
+
+    if (user.role === 'ADMIN') {
+      setAuth({ role: 'admin', name: user.name });
       setAdminTab('dashboard');
       setAdminSelectedClient(null);
-      navigate('/admin');
-    } else if (loginData.role === 'client') {
-      const targetClient =
-        clients.find((c) => c.id === loginData.clientId) || clients[0];
-      setAuth({
-        role: 'client',
-        client: targetClient,
-        name: targetClient.name,
-      });
+      return '/admin';
+    }
+    if (user.role === 'CLIENT') {
+      const own = loaded.find((c) => c.id === user.client?.id);
+      if (!own) throw new Error('Your client account is not set up yet. Please contact the agency.');
+      setAuth({ role: 'client', client: own, name: own.name });
       setClientTab('calendar');
-      navigate('/client');
-    } else {
-      const emp =
-        employees.find((e) => e.id === loginData.employeeId) || employees[1];
-      setAuth({
-        role: 'team',
-        employee: emp,
-        name: `${emp.first_name} ${emp.last_name}`,
-      });
-      navigate('/team');
+      return '/client';
+    }
+    const emp = toEmployee(user);
+    setAuth({ role: 'team', employee: emp, name: `${emp.first_name} ${emp.last_name}`.trim() || user.name });
+    return '/team';
+  };
+
+  // Called by the login pages after the server accepted the login
+  const handleLogin = async (user: AuthUser) => {
+    try {
+      navigate(await startSession(user));
+    } catch (err) {
+      await authApi.logout().catch(() => undefined);
+      alert(err instanceof Error ? err.message : 'Login failed');
     }
   };
 
-  const handleSignOut = () => {
-    const prevRole = auth?.role;
+  const clearSession = () => {
     setAuth(null);
+    setClients(INITIAL_CLIENTS); // never show the previous user's data
+    setAdminSelectedClient(null);
+  };
+
+  // Restore the session after a page refresh
+  useEffect(() => {
+    authApi
+      .me()
+      .then(async (user) => {
+        if (user) await startSession(user).catch(() => clearSession());
+      })
+      .finally(() => setAuthChecked(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Session expired on the server -> drop the UI session (route guards send to login)
+  useEffect(() => {
+    setUnauthorizedHandler(() => clearSession());
+    return () => setUnauthorizedHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSignOut = async () => {
+    const prevRole = auth?.role;
+    await authApi.logout().catch(() => undefined);
+    clearSession();
     if (prevRole === 'admin') navigate('/admin/login');
     else if (prevRole === 'team') navigate('/team/login');
     else if (prevRole === 'client') navigate('/client/login');
@@ -392,20 +445,6 @@ const MainApp: React.FC = () => {
     setChatMessages((prev) => [...prev, newMsg]);
   };
 
-  // Handlers for client social media follower growth tracking
-  const handleUpdateTracker = (updated: SocialMediaTracker) => {
-    setSocialTrackers((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-  };
-
-  const handleAddTracker = (newTracker: Omit<SocialMediaTracker, 'id' | 'last_updated'>) => {
-    const created: SocialMediaTracker = {
-      ...newTracker,
-      id: Date.now(),
-      last_updated: 'Just now',
-    };
-    setSocialTrackers((prev) => [created, ...prev]);
-  };
-
   // Handler for on-site shoot schedules and crew assignment
   const handleAddShoot = (shoot: Omit<ShootSchedule, 'id' | 'created_at'>) => {
     const created: ShootSchedule = {
@@ -467,72 +506,29 @@ const MainApp: React.FC = () => {
     };
   };
 
-  // Handler to add a new client
-  const handleAddClient = async (data: {
-    name: string;
-    slug: string;
-    code: string;
-    target_creatives: number;
-    target_reels: number;
-    target_stories: number;
-    industry?: string;
-    special_notes?: string;
-  }) => {
-    const newId = Date.now();
-    const newClient: Client = {
-      id: newId,
-      name: data.name,
-      slug: data.slug || data.code.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      code: data.code,
-      primary_color: '#2563EB',
-      industry: data.industry || 'Healthcare & Services',
-      target_creatives: data.target_creatives,
-      target_reels: data.target_reels,
-      target_stories: data.target_stories,
-      special_notes: data.special_notes,
-      calendars: [
-        {
-          id: newId + 1,
-          client: newId,
-          month: 'October',
-          year: 2026,
-          title: `${data.name} - October 2026 Content Schedule`,
-          status: 'PLANNING',
-          target_creatives: data.target_creatives,
-          target_reels: data.target_reels,
-          target_stories: data.target_stories,
-          total_items: 1,
-          approved_items: 0,
-          items: [
-            {
-              id: newId + 2,
-              calendar: newId + 1,
-              sr_no: 1,
-              scheduled_date: '2026-10-01',
-              scheduled_time: '11:00 AM',
-              day_of_week: 'Thursday',
-              special_day: 'Launch Campaign',
-              content_pillar: 'Brand Introduction',
-              format: 'REEL',
-              visual_brief: `Welcome reel highlighting core services of ${data.name}.`,
-              reel_bytes_script: `Hook: "Introducing ${data.name} — your partner in success..."`,
-              caption: `We are thrilled to officially launch with ${data.name}! Follow for more updates.`,
-              status: 'READY_FOR_CLIENT',
-              media_type: 'reel',
-              media_url:
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-              suggestion: null,
-            },
-          ],
-        },
-      ],
-    };
+  // Handler to add a new client: saves to Django DB first, then shows it in the UI
+  const handleAddClient = async (data: ClientCreatePayload, portalLogin?: ClientPortalLogin) => {
+    // Errors bubble up to CreateClientModal, which shows them inline
+    const saved = await crmApi.createClient(data);
+    const newClient: Client = { ...saved, calendars: [] };
 
-    setClients([newClient, ...clients]);
+    if (portalLogin) {
+      try {
+        await authApi.createClientLogin(saved.id, portalLogin.username, portalLogin.password);
+      } catch (err) {
+        // The client itself is saved; tell the admin the login still needs fixing
+        alert(
+          `Client "${saved.name}" was created, but the portal login was not: ${
+            err instanceof Error ? err.message : 'unknown error'
+          }. You can create it later from /admin/ (Users).`
+        );
+      }
+    }
+
+    setClients((prev) => [newClient, ...prev]);
     setAdminSelectedClient(newClient);
     setAdminTab('calendars');
     setIsAddClientOpen(false);
-    alert(`🎉 Client "${newClient.name}" created with October 2026 schedule!`);
   };
 
   // Handler to create a new monthly calendar (e.g. November 2026, December 2026)
@@ -658,6 +654,10 @@ const MainApp: React.FC = () => {
   // Handler for Exporting Excel (.csv)
   const handleExportExcel = () => {
     const activeC = adminSelectedClient || clients[0];
+    if (!activeC) {
+      alert('No client selected to export.');
+      return;
+    }
     const items = activeC.calendars?.[0]?.items || [];
 
     const headers = [
@@ -707,6 +707,15 @@ const MainApp: React.FC = () => {
     alert(`✅ Excel Spreadsheet Exported!\n\nDownloaded "${activeC.name}_October_2026_Schedule.csv" formatted for agency handover.`);
   };
 
+  // Wait for the session check so a refresh does not bounce a logged-in user to the login page
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-xs font-semibold text-slate-400">
+        Loading Connect CRM...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col w-full font-sans antialiased text-slate-900">
       <Routes>
@@ -720,35 +729,18 @@ const MainApp: React.FC = () => {
         {/* Dedicated Login Routes */}
         <Route
           path="/admin/login"
-          element={<AdminLoginPage onLogin={(name) => handleLogin({ role: 'admin', name })} />}
+          element={<AdminLoginPage onLogin={handleLogin} />}
         />
         <Route
           path="/team/login"
           element={
-            <TeamLoginPage
-              onLogin={(emp) =>
-                handleLogin({
-                  role: 'team',
-                  name: `${emp.first_name} ${emp.last_name}`,
-                  employeeId: emp.id,
-                })
-              }
-            />
+            <TeamLoginPage onLogin={handleLogin} />
           }
         />
         <Route
           path="/client/login"
           element={
-            <ClientLoginPage
-              clients={clients}
-              onLogin={(c) =>
-                handleLogin({
-                  role: 'client',
-                  name: c.name,
-                  clientId: c.id,
-                })
-              }
-            />
+            <ClientLoginPage onLogin={handleLogin} />
           }
         />
         <Route path="/login" element={<Navigate to="/" replace />} />
@@ -767,7 +759,7 @@ const MainApp: React.FC = () => {
                   onSelectClient={setAdminSelectedClient}
                   onOpenAddClient={() => setIsAddClientOpen(true)}
                   onOpenPlanPost={() => {
-                    if (!adminSelectedClient) {
+                    if (!adminSelectedClient && clients.length > 0) {
                       setAdminSelectedClient(clients[0]);
                     }
                   }}
@@ -979,11 +971,8 @@ const MainApp: React.FC = () => {
       <SocialGrowthModal
         isOpen={isSocialModalOpen}
         onClose={() => setIsSocialModalOpen(false)}
-        trackers={socialTrackers}
         clients={clients}
-        onUpdateTracker={handleUpdateTracker}
-        onAddTracker={handleAddTracker}
-        canEdit={auth?.role === 'admin' || Boolean(auth?.employee?.is_manager)}
+        canEdit={auth?.role === 'admin'}
       />
 
       <ShootScheduleModal
