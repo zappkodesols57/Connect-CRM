@@ -58,6 +58,7 @@ lerna-debug.log*
 
 # Local logs, test outputs, & data dumps
 *.log
+backend/logs/
 excel_dump.txt
 gen_log.txt
 scratch/

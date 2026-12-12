@@ -1,4 +1,5 @@
 // Shared fetch helper: sends the Django session cookie and the CSRF token on every call.
+import { reportDevError } from './devLogger';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -54,9 +55,17 @@ export const apiFetch = async (url: string, init: RequestInit = {}, fallbackErro
     if (token) headers.set('X-CSRFToken', token);
   }
 
-  const res = await fetch(url, { ...init, method, headers, credentials: 'same-origin' });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, method, headers, credentials: 'same-origin' });
+  } catch (err) {
+    // Server down / network error
+    reportDevError('network', `${method} ${url} failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new ApiError(0, 'Cannot reach the server. Please try again.');
+  }
   if (!res.ok) {
     const message = await readError(res, fallbackError);
+    if (res.status >= 500) reportDevError('api-5xx', `${method} ${url} -> ${res.status}: ${message}`);
     // DRF answers 403 "Authentication credentials were not provided." when logged out
     if (res.status === 401 || (res.status === 403 && /credentials|not authenticated/i.test(message))) {
       onUnauthorized?.();

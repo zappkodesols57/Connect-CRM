@@ -67,6 +67,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "zkconnect.logging_utils.RequestLogMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -197,3 +198,56 @@ CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5174,
 # Fast password hashing only while running the test suite (never used by the real app)
 if len(sys.argv) > 1 and sys.argv[1] == "test":
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+# ---------------------------------------------------------------------------
+# Logging (dev): console + backend/logs/app.log (all) + backend/logs/errors.log (errors only)
+# Errors include the full traceback. Files rotate at 5 MB, 3 backups kept.
+# ---------------------------------------------------------------------------
+LOG_DIR = Path(os.getenv("LOG_DIR", BASE_DIR / "logs"))
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+_testing = len(sys.argv) > 1 and sys.argv[1] == "test"
+if not _testing:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _file_handler(filename, level):
+    return {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": str(LOG_DIR / filename),
+        "maxBytes": 5 * 1024 * 1024,
+        "backupCount": 3,
+        "encoding": "utf-8",
+        "formatter": "detailed",
+        "level": level,
+    }
+
+
+_handlers = ["console"] if _testing else ["console", "app_file", "error_file"]
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "detailed": {
+            "()": "zkconnect.logging_utils.ISTFormatter",
+            "format": "[{asctime}] {levelname} {name} | {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "detailed",
+                    "level": "CRITICAL" if _testing else LOG_LEVEL},
+        **({} if _testing else {
+            "app_file": _file_handler("app.log", LOG_LEVEL),
+            "error_file": _file_handler("errors.log", "ERROR"),
+        }),
+    },
+    "loggers": {
+        # Unhandled exceptions in views (500) are logged here with traceback
+        "django.request": {"handlers": _handlers, "level": "ERROR", "propagate": False},
+        "django.db.backends": {"handlers": _handlers, "level": "WARNING", "propagate": False},
+        "zkconnect": {"handlers": _handlers, "level": LOG_LEVEL, "propagate": False},
+    },
+    "root": {"handlers": _handlers, "level": "WARNING"},
+}
