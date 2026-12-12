@@ -20,6 +20,7 @@ import {
   X,
   Sparkles,
 } from 'lucide-react';
+import { ClientBrandHubCard } from './ClientBrandHubCard';
 import {
   Client,
   MonthlyCalendar,
@@ -347,6 +348,9 @@ export const AdminClientDetailPage: React.FC<AdminClientDetailPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Brand Hub: guidelines the team must follow for this client */}
+      <ClientBrandHubCard client={client} />
 
       {/* Month Switcher & Next Month Creator Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">

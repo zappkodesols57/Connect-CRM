@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { TeamLoginPage } from './pages/TeamLoginPage';
@@ -32,6 +32,7 @@ import {
   INITIAL_SOCIAL_TRACKERS,
   INITIAL_SHOOT_SCHEDULES,
 } from './data/mockData';
+import { crmApi, ClientCreatePayload } from './api/crmApi';
 import {
   Client,
   CalendarItem,
@@ -56,6 +57,22 @@ const MainApp: React.FC = () => {
 
   // Master clients state initialized with realistic data imported from Oct Calender 2026.xlsx
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
+
+  // Load onboarded clients (with Brand Hub) from the Django DB on start
+  useEffect(() => {
+    crmApi
+      .getClients()
+      .then((dbClients) => {
+        setClients((prev) => {
+          const known = new Set(prev.map((c) => c.id));
+          const fresh = dbClients
+            .filter((c) => !known.has(c.id))
+            .map((c) => ({ ...c, calendars: c.calendars ?? [] }));
+          return [...prev, ...fresh];
+        });
+      })
+      .catch((err) => console.error('Could not load clients from server:', err));
+  }, []);
 
   // Agency Employees state with dynamic role and permission management
   const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
@@ -122,6 +139,10 @@ const MainApp: React.FC = () => {
     } else if (loginData.role === 'client') {
       const targetClient =
         clients.find((c) => c.id === loginData.clientId) || clients[0];
+      if (!targetClient) {
+        alert('No clients available yet. Please create a client from the Admin Portal first.');
+        return;
+      }
       setAuth({
         role: 'client',
         client: targetClient,
@@ -467,72 +488,16 @@ const MainApp: React.FC = () => {
     };
   };
 
-  // Handler to add a new client
-  const handleAddClient = async (data: {
-    name: string;
-    slug: string;
-    code: string;
-    target_creatives: number;
-    target_reels: number;
-    target_stories: number;
-    industry?: string;
-    special_notes?: string;
-  }) => {
-    const newId = Date.now();
-    const newClient: Client = {
-      id: newId,
-      name: data.name,
-      slug: data.slug || data.code.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      code: data.code,
-      primary_color: '#2563EB',
-      industry: data.industry || 'Healthcare & Services',
-      target_creatives: data.target_creatives,
-      target_reels: data.target_reels,
-      target_stories: data.target_stories,
-      special_notes: data.special_notes,
-      calendars: [
-        {
-          id: newId + 1,
-          client: newId,
-          month: 'October',
-          year: 2026,
-          title: `${data.name} - October 2026 Content Schedule`,
-          status: 'PLANNING',
-          target_creatives: data.target_creatives,
-          target_reels: data.target_reels,
-          target_stories: data.target_stories,
-          total_items: 1,
-          approved_items: 0,
-          items: [
-            {
-              id: newId + 2,
-              calendar: newId + 1,
-              sr_no: 1,
-              scheduled_date: '2026-10-01',
-              scheduled_time: '11:00 AM',
-              day_of_week: 'Thursday',
-              special_day: 'Launch Campaign',
-              content_pillar: 'Brand Introduction',
-              format: 'REEL',
-              visual_brief: `Welcome reel highlighting core services of ${data.name}.`,
-              reel_bytes_script: `Hook: "Introducing ${data.name} — your partner in success..."`,
-              caption: `We are thrilled to officially launch with ${data.name}! Follow for more updates.`,
-              status: 'READY_FOR_CLIENT',
-              media_type: 'reel',
-              media_url:
-                'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-              suggestion: null,
-            },
-          ],
-        },
-      ],
-    };
+  // Handler to add a new client: saves to Django DB first, then shows it in the UI
+  const handleAddClient = async (data: ClientCreatePayload) => {
+    // Errors bubble up to CreateClientModal, which shows them inline
+    const saved = await crmApi.createClient(data);
+    const newClient: Client = { ...saved, calendars: [] };
 
-    setClients([newClient, ...clients]);
+    setClients((prev) => [newClient, ...prev]);
     setAdminSelectedClient(newClient);
     setAdminTab('calendars');
     setIsAddClientOpen(false);
-    alert(`🎉 Client "${newClient.name}" created with October 2026 schedule!`);
   };
 
   // Handler to create a new monthly calendar (e.g. November 2026, December 2026)
@@ -658,6 +623,10 @@ const MainApp: React.FC = () => {
   // Handler for Exporting Excel (.csv)
   const handleExportExcel = () => {
     const activeC = adminSelectedClient || clients[0];
+    if (!activeC) {
+      alert('No client selected to export.');
+      return;
+    }
     const items = activeC.calendars?.[0]?.items || [];
 
     const headers = [
@@ -767,7 +736,7 @@ const MainApp: React.FC = () => {
                   onSelectClient={setAdminSelectedClient}
                   onOpenAddClient={() => setIsAddClientOpen(true)}
                   onOpenPlanPost={() => {
-                    if (!adminSelectedClient) {
+                    if (!adminSelectedClient && clients.length > 0) {
                       setAdminSelectedClient(clients[0]);
                     }
                   }}

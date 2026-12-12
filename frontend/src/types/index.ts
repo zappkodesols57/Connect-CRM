@@ -84,7 +84,15 @@ export interface Client {
   code: string;
   logo_url?: string | null;
   primary_color: string;
+  secondary_color?: string;
+  color_palette?: string;
   industry?: string;
+  website_url?: string;
+  moto?: string;
+  cta?: string;
+  brand_values?: string;
+  guidelines?: string;
+  created_at?: string;
   target_creatives: number;
   target_reels: number;
   target_stories: number;
