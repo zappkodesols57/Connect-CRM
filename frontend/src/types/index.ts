@@ -140,6 +140,25 @@ export interface ChatMessage {
   created_at: string;
 }
 
+export type UserRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'CLIENT';
+
+// The logged-in user as returned by GET /api/auth/me/
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  name: string;
+  role: UserRole;
+  mobile_number: string;
+  designation: string;
+  team_group: string;
+  avatar_color: string;
+  can_assign_tasks: boolean;
+  client: { id: number; slug: string; name: string } | null;
+}
+
 export type SocialPlatform = 'FACEBOOK' | 'INSTAGRAM' | 'LINKEDIN' | 'PINTEREST' | 'YOUTUBE';
 
 // A team member from the Django DB (assignable to social accounts)

@@ -1,4 +1,5 @@
 import { SocialAccount, SocialMonthlyMetric, TeamMember } from '../types';
+import { apiJson } from './http';
 
 const SOCIAL_BASE = '/api/social';
 
@@ -9,21 +10,6 @@ interface Paginated<T> {
   results: T[];
 }
 
-// Turns a DRF validation response ({ field: ["msg"] }) into one readable line
-const readError = async (res: Response, fallback: string): Promise<string> => {
-  try {
-    const body = await res.json();
-    if (body && typeof body === 'object') {
-      return Object.entries(body)
-        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(' ') : String(msgs)}`)
-        .join(' | ');
-    }
-  } catch {
-    // not JSON
-  }
-  return fallback;
-};
-
 const query = (params: Record<string, string | number | undefined>) => {
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -32,21 +18,11 @@ const query = (params: Record<string, string | number | undefined>) => {
   return qs.toString();
 };
 
-const getPage = async <T,>(path: string, params: Record<string, string | number | undefined>) => {
-  const res = await fetch(`${SOCIAL_BASE}/${path}/?${query(params)}`);
-  if (!res.ok) throw new Error(await readError(res, `Failed to load ${path}`));
-  return (await res.json()) as Paginated<T>;
-};
+const getPage = <T,>(path: string, params: Record<string, string | number | undefined>) =>
+  apiJson<Paginated<T>>(`${SOCIAL_BASE}/${path}/?${query(params)}`, {}, `Failed to load ${path}`);
 
-const send = async <T,>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> => {
-  const res = await fetch(`${SOCIAL_BASE}/${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(await readError(res, 'Save failed'));
-  return res.json();
-};
+const send = <T,>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> =>
+  apiJson<T>(`${SOCIAL_BASE}/${path}`, { method, body: JSON.stringify(body) }, 'Save failed');
 
 export type SocialAccountInput = Pick<SocialAccount, 'client' | 'platform' | 'handle' | 'profile_url' | 'assigned_to'>;
 

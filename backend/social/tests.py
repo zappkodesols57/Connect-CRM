@@ -21,6 +21,8 @@ class SocialTrackingApiTests(TestCase):
             username="shreya", first_name="Shreya", last_name="Thakur", role="EMPLOYEE", designation="Manager"
         )
         self.client_user = User.objects.create_user(username="cl", first_name="Client", role="CLIENT")
+        self.admin = User.objects.create_user(username="boss", first_name="Boss", role="ADMIN")
+        self.api.force_authenticate(self.admin)
 
     def make_account(self, platform="INSTAGRAM", handle="@brand", client=None):
         return SocialAccount.objects.create(client=client or self.client_obj, platform=platform, handle=handle)

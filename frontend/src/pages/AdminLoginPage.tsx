@@ -1,38 +1,34 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Shield, Lock, User, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Shield, User, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { AuthUser } from '../types';
+import { authApi } from '../api/authApi';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface AdminLoginPageProps {
-  onLogin: (name: string) => void;
+  onLogin: (user: AuthUser) => void;
 }
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLogin }) => {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    const u = username.trim().toLowerCase();
-    const p = password.trim();
-
-    if (
-      (u === 'admin' || u === 'admin@connectcrm.io' || u === 'admin@zapcode.in') &&
-      (p === 'admin' || p === 'admin123' || p === 'admin@zapcode')
-    ) {
-      onLogin('Tushar (Agency Director)');
+    setLoading(true);
+    try {
+      const user = await authApi.login('admin', username, password);
+      onLogin(user);
       navigate('/admin');
-    } else {
-      setError('Invalid admin credentials. Use username: "admin" and password: "admin123"');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const handleQuickDemo = () => {
-    onLogin('Tushar (Agency Director)');
-    navigate('/admin');
   };
 
   return (
@@ -78,7 +74,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLogin }) => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
-                placeholder="admin"
+                placeholder="Username or email"
+                autoComplete="username"
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
             </div>
@@ -86,38 +83,19 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLogin }) => {
 
           <div>
             <label className="block font-bold text-slate-300 mb-1.5">Admin Password</label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                placeholder="admin123"
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-            </div>
-            <p className="text-[10px] text-slate-500 mt-1">Default demo: admin / admin123</p>
+            <PasswordInput value={password} onChange={setPassword} ringClass="focus:ring-blue-500" />
           </div>
 
           <button
             type="submit"
-            className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center space-x-2 cursor-pointer text-sm"
+            disabled={loading}
+            className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition flex items-center justify-center space-x-2 cursor-pointer text-sm"
           >
-            <span>Login to Admin Dashboard</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Login to Admin Dashboard</span>}
+            {!loading && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
 
-        <div className="pt-4 border-t border-slate-800 text-center">
-          <button
-            type="button"
-            onClick={handleQuickDemo}
-            className="w-full py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition cursor-pointer border border-slate-700"
-          >
-            ⚡ 1-Click Fast Pass (Admin Demo)
-          </button>
-        </div>
       </div>
     </div>
   );

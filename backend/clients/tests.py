@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -30,6 +31,8 @@ def payload(**overrides):
 class ClientOnboardingApiTests(TestCase):
     def setUp(self):
         self.api = APIClient()
+        admin = get_user_model().objects.create_user(username="boss", password="x", role="ADMIN")
+        self.api.force_authenticate(admin)
 
     def test_create_client_saves_brand_hub(self):
         res = self.api.post(URL, payload(), format="json")

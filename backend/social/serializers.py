@@ -57,8 +57,8 @@ class SocialAccountSerializer(serializers.ModelSerializer):
         return value
 
     def validate_assigned_to(self, user):
-        if user and getattr(user, "role", "EMPLOYEE") == "CLIENT":
-            raise serializers.ValidationError("Assign a team member, not a client user.")
+        if user and getattr(user, "role", None) not in ("MANAGER", "EMPLOYEE"):
+            raise serializers.ValidationError("Assign a team member (manager or employee).")
         return user
 
 

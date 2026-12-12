@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
-import { X, Building2, Palette, Target, ImageOff } from 'lucide-react';
+import { X, Building2, Palette, Target, ImageOff, KeyRound } from 'lucide-react';
 import { ClientCreatePayload } from '../api/crmApi';
+import { PasswordInput } from './PasswordInput';
+
+export interface ClientPortalLogin {
+  username: string;
+  password: string;
+}
 
 interface CreateClientModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: ClientCreatePayload) => Promise<void>;
+  /** portalLogin is set when the admin also creates the client's review-portal login */
+  onSubmit: (data: ClientCreatePayload, portalLogin?: ClientPortalLogin) => Promise<void>;
 }
 
 const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -47,6 +54,10 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
   const [targetStories, setTargetStories] = useState(30);
   const [specialNotes, setSpecialNotes] = useState('');
 
+  // Client review-portal login (optional)
+  const [portalUsername, setPortalUsername] = useState('');
+  const [portalPassword, setPortalPassword] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,6 +81,8 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
     setTargetReels(20);
     setTargetStories(30);
     setSpecialNotes('');
+    setPortalUsername('');
+    setPortalPassword('');
     setError('');
   };
 
@@ -91,6 +104,12 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
     const cleanSecondary = (secondaryColor ?? '').trim();
     if (cleanSecondary && !HEX_RE.test(cleanSecondary)) {
       setError('Secondary color must be a hex code like #F59E0B.');
+      return;
+    }
+
+    const cleanPortalUser = (portalUsername ?? '').trim();
+    if (Boolean(cleanPortalUser) !== Boolean(portalPassword)) {
+      setError('For the client portal login, fill both username and password (or leave both empty).');
       return;
     }
 
@@ -116,7 +135,7 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
         target_reels: targetReels,
         target_stories: targetStories,
         special_notes: (specialNotes ?? '').trim(),
-      });
+      }, cleanPortalUser ? { username: cleanPortalUser, password: portalPassword } : undefined);
       resetForm();
       onClose();
     } catch (err) {
@@ -365,6 +384,36 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
               placeholder="e.g. Target audience, preferred themes, contract terms..."
               className={inputCls}
             />
+          </div>
+
+          {/* ---------- Client portal login ---------- */}
+          <SectionTitle
+            icon={<KeyRound className="w-3.5 h-3.5" />}
+            title="Client Portal Login"
+            hint="Optional: client uses this to review & approve"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-900">
+            <div>
+              <label className="font-semibold text-slate-300 block mb-1">Username</label>
+              <input
+                type="text"
+                value={portalUsername}
+                onChange={(e) => setPortalUsername(e.target.value)}
+                autoComplete="off"
+                placeholder="e.g. opterna"
+                className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-300 block mb-1">Password</label>
+              <PasswordInput
+                value={portalPassword}
+                onChange={setPortalPassword}
+                placeholder="Min 8 chars, not too common"
+                autoComplete="new-password"
+                required={false}
+              />
+            </div>
           </div>
 
           {error && (

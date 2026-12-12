@@ -1,4 +1,5 @@
 import { Client, MonthlyCalendar, CalendarItem } from '../types';
+import { apiJson } from './http';
 
 const API_BASE = '/api';
 // Django serves clients under /api/crm/ (see backend/zkconnect/urls.py)
@@ -24,37 +25,14 @@ export interface ClientCreatePayload {
   special_notes?: string;
 }
 
-// Turns a DRF validation response ({ field: ["msg"] }) into one readable line
-const readApiError = async (res: Response, fallback: string): Promise<string> => {
-  try {
-    const body = await res.json();
-    if (body && typeof body === 'object') {
-      return Object.entries(body)
-        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(' ') : String(msgs)}`)
-        .join(' | ');
-    }
-  } catch {
-    // response was not JSON
-  }
-  return fallback;
-};
-
 export const crmApi = {
   // Clients
-  async getClients(): Promise<Client[]> {
-    const res = await fetch(`${CLIENTS_BASE}/`);
-    if (!res.ok) throw new Error('Failed to fetch clients');
-    return res.json();
+  getClients(): Promise<Client[]> {
+    return apiJson<Client[]>(`${CLIENTS_BASE}/`, {}, 'Failed to fetch clients');
   },
 
-  async createClient(data: ClientCreatePayload): Promise<Client> {
-    const res = await fetch(`${CLIENTS_BASE}/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error(await readApiError(res, 'Failed to create client'));
-    return res.json();
+  createClient(data: ClientCreatePayload): Promise<Client> {
+    return apiJson<Client>(`${CLIENTS_BASE}/`, { method: 'POST', body: JSON.stringify(data) }, 'Failed to create client');
   },
 
   // Calendars
