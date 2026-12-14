@@ -175,9 +175,11 @@ class ContentAccessTests(RoleFixtures):
         self.cal = MonthlyCalendar.objects.create(client=self.brand, month="December", year=2026)
         self.other_cal = MonthlyCalendar.objects.create(client=self.other, month="December", year=2026)
         day = datetime.date(2026, 12, 15)
-        self.item = CalendarItem.objects.create(calendar=self.cal, scheduled_date=day, assigned_to=self.employee)
-        self.unassigned = CalendarItem.objects.create(calendar=self.cal, scheduled_date=day)
-        self.other_item = CalendarItem.objects.create(calendar=self.other_cal, scheduled_date=day)
+        ready = "READY_FOR_CLIENT"
+        self.item = CalendarItem.objects.create(calendar=self.cal, scheduled_date=day, assigned_to=self.employee, status=ready)
+        self.unassigned = CalendarItem.objects.create(calendar=self.cal, scheduled_date=day, status=ready)
+        self.draft = CalendarItem.objects.create(calendar=self.cal, scheduled_date=day)  # DRAFT: hidden from client
+        self.other_item = CalendarItem.objects.create(calendar=self.other_cal, scheduled_date=day, status=ready)
 
     def test_calendar_write_admin_or_manager(self):
         body = {"client": self.other.id, "month": "January", "year": 2027}
@@ -185,24 +187,36 @@ class ContentAccessTests(RoleFixtures):
         self.assertEqual(self.as_user(self.manager).post("/api/content/calendars/", body).status_code, 201)
 
     def test_client_sees_only_own_calendar_items(self):
-        ids = {i["id"] for i in self.as_user(self.client_user).get("/api/content/items/").json()}
+        ids = {i["id"] for i in self.as_user(self.client_user).get("/api/content/items/").json()["results"]}
         self.assertEqual(ids, {self.item.id, self.unassigned.id})
 
     def test_employee_updates_only_own_item_and_allowed_fields(self):
         api = self.as_user(self.employee)
-        self.assertEqual(api.patch(f"/api/content/items/{self.item.id}/", {"status": "SUBMITTED"}).status_code, 200)
-        self.assertEqual(api.patch(f"/api/content/items/{self.item.id}/", {"caption": "x"}).status_code, 403)
-        self.assertEqual(api.patch(f"/api/content/items/{self.unassigned.id}/", {"status": "SUBMITTED"}).status_code, 403)
-        self.assertEqual(api.delete(f"/api/content/items/{self.item.id}/").status_code, 403)
+        url = f"/api/content/items/{self.item.id}/"
+        self.assertEqual(api.patch(url, {"media_url": "https://drive.example/x.png"}).status_code, 400)  # in review: locked
+        CalendarItem.objects.filter(pk=self.item.pk).update(status="IN_PROGRESS")
+        self.assertEqual(api.patch(url, {"media_url": "https://drive.example/x.png"}).status_code, 200)
+        self.assertEqual(api.patch(url, {"status": "SUBMITTED"}).status_code, 400)  # status only via /transition/
+        self.assertEqual(api.patch(url, {"caption": "x"}).status_code, 403)
+        self.assertEqual(api.patch(f"/api/content/items/{self.unassigned.id}/", {"media_url": "https://x.io"}).status_code, 403)
+        self.assertEqual(api.delete(url).status_code, 403)
 
-    def test_client_can_only_approve_or_request_changes(self):
+    def test_client_reviews_through_transition_only(self):
         api = self.as_user(self.client_user)
         url = f"/api/content/items/{self.item.id}/"
-        self.assertEqual(api.patch(url, {"status": "APPROVED"}).status_code, 200)
-        self.assertEqual(api.patch(url, {"status": "CHANGES_REQ", "suggestion": "Bigger logo"}).status_code, 200)
-        self.assertEqual(api.patch(url, {"status": "PUBLISHED"}).status_code, 400)
         self.assertEqual(api.patch(url, {"caption": "hack"}).status_code, 403)
-        self.assertEqual(api.patch(f"/api/content/items/{self.other_item.id}/", {"status": "APPROVED"}).status_code, 404)
+        self.assertEqual(api.patch(url, {"status": "APPROVED"}).status_code, 400)
+        self.assertEqual(api.post(url + "transition/", {"action": "reject"}).status_code, 400)  # reason required
+        res = api.post(url + "transition/", {"action": "reject", "reason": "Bigger logo"})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.status, self.item.suggestion), ("CHANGES_REQ", "Bigger logo"))
+        res = api.post(f"/api/content/items/{self.unassigned.id}/transition/", {"action": "client_approve"})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["status"], "APPROVED")
+        other = api.post(f"/api/content/items/{self.other_item.id}/transition/", {"action": "client_approve"})
+        self.assertEqual(other.status_code, 404)
+        self.assertEqual(api.get(f"/api/content/items/{self.draft.id}/").status_code, 404)
 
     def test_comment_author_is_logged_in_user(self):
         api = self.as_user(self.client_user)
