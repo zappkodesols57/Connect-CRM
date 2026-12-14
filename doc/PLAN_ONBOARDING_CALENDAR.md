@@ -101,7 +101,7 @@ Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → co
 ### B5. Comments / chat per item
 - `ItemActivity` new field `visibility`: INTERNAL (team chat) or CLIENT (client suggestions).
 - New field `attachment_url` (link to an image, video, PDF or Drive file).
-- `GET /api/content/items/{id}/comments/?visibility=` and `POST` to the same URL.
+- `GET /api/content/items/{id}/comments/?visibility=` and `POST` to the same URL (paginated).
 - A CLIENT can read and write only CLIENT comments.
 - **Done when:** a client can never get INTERNAL comments (tested).
 
@@ -176,11 +176,12 @@ Each row has counts, not items:
   "content": "More than just a Diwali craft...", "visual_brief": "...", "reel_bytes_script": "...",
   "caption": "...", "hashtags": "...", "reference_url": "https://...",
   "status": "SUBMITTED", "assigned_to": {"id": 5, "name": "Prachi", "role": "EMPLOYEE"}, "due_date": "2026-12-01",
-  "posted_url": "", "activity_count": 3
+  "posted_url": "", "status_changed_at": "...", "waiting_hours": 5,
+  "allowed_actions": ["tl_approve", "reject"], "comment_counts": {"internal": 4, "client": 1}
 }
 ```
 Formats: `IMAGE`, `CAROUSEL`, `REEL`, `STORY`, `VIDEO`, `SHORT`. To assign, send `{"assigned_to": <user id>}` (or `null`).
-Coming later: `latest_version` (B6) and `comment_counts` per chat (B5).
+Coming later: `latest_version` (B6).
 Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields; status only through `transition`).
 
 **Excel import** (ADMIN, MANAGER; multipart form, only `.xlsx`, max 10 MB). It takes two calls:
@@ -223,12 +224,22 @@ Each row has `waiting_hours` and `status_changed_at`.
 
 **Client view**: a CLIENT user only gets items in READY_FOR_CLIENT, APPROVED and PUBLISHED, in lists, calendar details and counts.
 
-**Comments**: `GET|POST /api/content/items/{id}/comments/?visibility=INTERNAL`.
+**Comments / chat**: `GET /api/content/items/{id}/comments/?visibility=INTERNAL|CLIENT&page=1` (oldest first, paginated)
+and `POST` to the same URL with `{"text": "...", "visibility": "INTERNAL", "attachment_url": "https://..."}`.
 ```json
-{"id": 1, "visibility": "INTERNAL", "text": "@Prachi check PDF p.4", "attachment_url": "https://...",
- "user": {"id": 3, "name": "Shreya", "role": "MANAGER"}, "action": "COMMENT", "created_at": "2026-12-14T09:15:00+05:30"}
+{"id": 1, "item": 41, "visibility": "INTERNAL", "action": "COMMENT", "text": "@Prachi check PDF p.4",
+ "attachment_url": "https://...", "user": {"id": 3, "name": "Shreya", "role": "MANAGER"}, "created_at": "2026-12-14T09:15:00+05:30"}
 ```
-System rows (status changes) have `action` = `SUBMIT`, `TL_APPROVE`, `REJECT` and so on.
+- Two tabs: **Team chat · internal** (`INTERNAL`, the default for team posts) and **Client suggestions** (`CLIENT`).
+- Workflow events come in the same list with `action` = `SUBMIT`, `TL_APPROVE`, `REJECT` and so on (show them as small system lines).
+  `ADMIN_APPROVE`, `CLIENT_APPROVE`, `PUBLISH` and a client's `REJECT` are in the CLIENT thread; everything else is internal.
+- A CLIENT user only ever gets the CLIENT thread, and only for items it can see. Its posts always go to CLIENT.
+- Items carry `comment_counts`: `{"internal": 4, "client": 1}`. For a CLIENT user `internal` is `null`.
+- `attachment_url` must be an http(s) link (Drive, image, PDF). Real file upload comes later.
+
+**Edit lock**: while an item is `SUBMITTED` or later, `PATCH` cannot change `content`, `visual_brief`, `reel_bytes_script`, `caption`,
+`hashtags`, `reference_url`, `media_url`, `uploaded_asset_url`, `media_type`, `format` or `platform` (answer `400`).
+To change them, the reviewer rejects the item first (`CHANGES_REQ`). Planning fields (`assigned_to`, `due_date`, `scheduled_date`…) stay editable.
 
 **Versions**: `GET|POST /api/content/items/{id}/versions/` with `{"file_url": "...", "note": "..."}`.
 

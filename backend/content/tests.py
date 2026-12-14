@@ -469,3 +469,104 @@ class WorkflowApiTests(TestCase):
         row = self.api.get("/api/content/calendars/").json()[0]
         self.assertEqual(row["items_count"], 1)
         self.assertEqual(self.api.get("/api/content/items/approvals/").json()["count"], 1)
+
+
+# ---------------------------------------------------------------------------
+# Comments / chat (B5) and the review lock
+# ---------------------------------------------------------------------------
+
+
+class CommentsApiTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="boss", password="x", role="ADMIN")
+        self.lead = User.objects.create_user(username="lead", password="x", role="MANAGER", first_name="Shreya")
+        self.emp = User.objects.create_user(username="emp", password="x", role="EMPLOYEE")
+        self.brand = Client.objects.create(name="Prerna", slug="prerna", team_lead=self.lead)
+        self.client_user = User.objects.create_user(username="prerna", password="x", role="CLIENT", client_profile=self.brand)
+        cal = MonthlyCalendar.objects.create(client=self.brand, month="December", year=2026)
+        self.item = CalendarItem.objects.create(
+            calendar=cal, scheduled_date=datetime.date(2026, 12, 10), assigned_to=self.emp,
+            media_url="https://drive.example/v1.png",
+        )
+        self.api = APIClient()
+
+    def url(self, item=None):
+        return f"/api/content/items/{(item or self.item).id}/comments/"
+
+    def as_(self, user):
+        self.api.force_authenticate(user)
+        return self.api
+
+    def test_team_chat_is_internal_by_default(self):
+        res = self.as_(self.lead).post(self.url(), {"text": "  @emp check PDF p.4 ", "attachment_url": "https://drive.example/g.pdf"}, format="json")
+        self.assertEqual(res.status_code, 201, res.content)
+        data = res.json()
+        self.assertEqual((data["visibility"], data["text"], data["action"]), ("INTERNAL", "@emp check PDF p.4", "COMMENT"))
+        self.assertEqual(data["user"]["name"], "Shreya")
+
+    def test_bad_comments(self):
+        api = self.as_(self.emp)
+        self.assertEqual(api.post(self.url(), {"text": "   "}, format="json").status_code, 400)
+        res = api.post(self.url(), {"text": "x", "attachment_url": "javascript:alert(1)"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("attachment_url", res.json())
+        self.assertEqual(api.get(self.url(), {"visibility": "secret"}).status_code, 400)
+
+    def test_client_never_sees_internal_chat(self):
+        self.as_(self.emp).post(self.url(), {"text": "internal note"}, format="json")
+        self.as_(self.emp).post(self.url(), {"text": "dear client", "visibility": "CLIENT"}, format="json")
+        # still in internal review: the client cannot see the item or its comments at all
+        self.assertEqual(self.as_(self.client_user).get(self.url()).status_code, 404)
+        self.assertEqual(self.as_(self.client_user).get("/api/content/activities/").json(), [])
+        self.item.status = "READY_FOR_CLIENT"
+        self.item.save()
+        api = self.as_(self.client_user)
+        texts = [c["text"] for c in api.get(self.url()).json()["results"]]
+        self.assertEqual(texts, ["dear client"])
+        self.assertEqual(api.get(self.url(), {"visibility": "INTERNAL"}).json()["results"], [])
+        acts = [a["comment_text"] for a in api.get("/api/content/activities/").json()]
+        self.assertEqual(acts, ["dear client"])
+        # a client post always lands in the client thread, even if it asks for INTERNAL
+        res = api.post(self.url(), {"text": "Show the price", "visibility": "INTERNAL"}, format="json")
+        self.assertEqual(res.json()["visibility"], "CLIENT")
+        item = api.get(f"/api/content/items/{self.item.id}/").json()
+        self.assertEqual(item["comment_counts"], {"internal": None, "client": 2})
+        team_view = self.as_(self.lead).get(f"/api/content/items/{self.item.id}/").json()
+        self.assertEqual(team_view["comment_counts"], {"internal": 1, "client": 2})
+
+    def test_workflow_events_land_in_the_right_thread(self):
+        self.item.status = "SUBMITTED"
+        self.item.save()
+        apply = lambda user, action, **kw: self.as_(user).post(  # noqa: E731
+            f"/api/content/items/{self.item.id}/transition/", {"action": action, **kw}, format="json")
+        apply(self.lead, "reject", reason="Logo too close")   # TL reject: internal
+        apply(self.emp, "submit")
+        apply(self.lead, "tl_approve")
+        apply(self.admin, "admin_approve")                    # client thread
+        apply(self.client_user, "reject", reason="Add price")  # client thread
+        rows = list(self.item.activities.order_by("id").values_list("action", "visibility"))
+        self.assertEqual(rows, [
+            ("REJECT", "INTERNAL"), ("SUBMIT", "INTERNAL"), ("TL_APPROVE", "INTERNAL"),
+            ("ADMIN_APPROVE", "CLIENT"), ("REJECT", "CLIENT"),
+        ])
+
+    def test_client_cannot_post_via_activities_on_hidden_item(self):
+        res = self.as_(self.client_user).post(
+            "/api/content/activities/", {"item": self.item.id, "action": "COMMENT", "comment_text": "x"})
+        self.assertEqual(res.status_code, 403)
+
+    def test_content_locked_while_in_review(self):
+        url = f"/api/content/items/{self.item.id}/"
+        self.item.status = "INTERNAL_APPROVED"
+        self.item.save()
+        for user in (self.emp, self.lead, self.admin):
+            res = self.as_(user).patch(url, {"media_url": "https://drive.example/swapped.png"}, format="json")
+            self.assertEqual(res.status_code, 400, user.username)
+        res = self.as_(self.lead).patch(url, {"caption": "new"}, format="json")
+        self.assertIn("Request changes first", res.json()["detail"])
+        # planning fields stay editable for the Team Lead
+        self.assertEqual(self.as_(self.lead).patch(url, {"due_date": "2026-12-09"}, format="json").status_code, 200)
+        self.item.status = "CHANGES_REQ"
+        self.item.save()
+        self.assertEqual(self.as_(self.emp).patch(url, {"media_url": "https://drive.example/v2.png"}, format="json").status_code, 200)

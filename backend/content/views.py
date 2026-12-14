@@ -26,6 +26,7 @@ from .serializers import (
     MonthlyCalendarSerializer,
     SheetListSerializer,
     BulkTransitionSerializer,
+    CommentSerializer,
     TransitionSerializer,
 )
 from .workflow import BULK_ACTIONS, CLIENT_VISIBLE_STATUSES, STEP_STATUS, WorkflowError, apply_action
@@ -37,6 +38,18 @@ from .services import GenerateError, generate_calendar, month_name
 EMPLOYEE_ITEM_FIELDS = {"uploaded_asset_url", "media_url", "media_type"}
 CLIENT_ITEM_FIELDS = set()
 WORKFLOW_FIELDS = {"status", "status_changed_at"}
+# Once an item is in review, what was approved must not change silently. To change it, reject it first.
+EDITABLE_STATUSES = {"DRAFT", "IN_PROGRESS", "CHANGES_REQ"}
+LOCKED_IN_REVIEW_FIELDS = {
+    "content", "visual_brief", "reel_bytes_script", "caption", "hashtags", "reference_url",
+    "media_url", "uploaded_asset_url", "media_type", "format", "platform",
+}
+
+
+COMMENT_COUNTS = {
+    "internal_total": Count("activities", filter=Q(activities__visibility="INTERNAL"), distinct=True),
+    "client_total": Count("activities", filter=Q(activities__visibility="CLIENT"), distinct=True),
+}
 
 
 def _int_param(request, name):
@@ -188,7 +201,7 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     client_lookup = "calendar__client_id"
 
     pagination_class = ItemPagination
-    WORKFLOW_ACTIONS = ("transition", "bulk_transition", "approvals")
+    WORKFLOW_ACTIONS = ("transition", "bulk_transition", "approvals", "comments")
 
     def get_permissions(self):
         if self.action in self.WORKFLOW_ACTIONS:
@@ -198,7 +211,7 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = (
             CalendarItem.objects.select_related("calendar__client", "assigned_to")
-            .annotate(activity_total=Count("activities"))
+            .annotate(**COMMENT_COUNTS)
             .order_by("scheduled_date", "sr_no", "id")
         )
         params = self.request.query_params
@@ -230,6 +243,12 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             blocked = changed - allowed
             if blocked:
                 raise PermissionDenied(f"You may not change: {', '.join(sorted(blocked))}.")
+        locked = changed & LOCKED_IN_REVIEW_FIELDS
+        if locked and serializer.instance.status not in EDITABLE_STATUSES:
+            raise ValidationError({
+                "detail": f"This item is {serializer.instance.get_status_display()}. "
+                          f"Request changes first to edit: {', '.join(sorted(locked))}."
+            })
         serializer.save()
 
     # ---- approval workflow ----
@@ -246,9 +265,35 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             body = {exc.field: [str(exc)]} if exc.field else {"detail": str(exc)}
             return Response(body, status=exc.status_code)
         item = CalendarItem.objects.select_related("calendar__client", "assigned_to").annotate(
-            activity_total=Count("activities")
+            **COMMENT_COUNTS
         ).get(pk=item.pk)
         return Response(self.get_serializer(item).data)
+
+    @action(detail=True, methods=["get", "post"], url_path="comments")
+    def comments(self, request, pk=None):
+        """Chat on one item. ?visibility=INTERNAL|CLIENT filters the list.
+
+        Team: both threads. CLIENT: only the CLIENT thread, and its own posts always go there.
+        """
+        item = self.get_object()  # 404 when the user cannot see the item
+        client_user = is_client(request)
+        if request.method == "POST":
+            serializer = CommentSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            visibility = ItemActivity.VISIBILITY_CLIENT if client_user else serializer.validated_data["visibility"]
+            comment = serializer.save(item=item, user=request.user, action="COMMENT", visibility=visibility)
+            return Response(CommentSerializer(comment).data, status=status.HTTP_201_CREATED)
+
+        queryset = item.activities.select_related("user").order_by("created_at", "id")
+        wanted = (request.query_params.get("visibility") or "").strip().upper()
+        if wanted:
+            if wanted not in (ItemActivity.VISIBILITY_INTERNAL, ItemActivity.VISIBILITY_CLIENT):
+                raise ValidationError({"visibility": "Use INTERNAL or CLIENT."})
+            queryset = queryset.filter(visibility=wanted)
+        if client_user:
+            queryset = queryset.filter(visibility=ItemActivity.VISIBILITY_CLIENT)
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(CommentSerializer(page, many=True).data)
 
     @action(detail=False, methods=["post"], url_path="bulk-transition")
     def bulk_transition(self, request):
@@ -306,11 +351,19 @@ class ItemActivityViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     client_lookup = "item__calendar__client_id"
 
     def get_queryset(self):
-        return self.scope_to_client(ItemActivity.objects.select_related("item__calendar", "user"))
+        queryset = ItemActivity.objects.select_related("item__calendar", "user")
+        if is_client(self.request):  # never the internal team chat or items still in internal review
+            queryset = queryset.filter(
+                visibility=ItemActivity.VISIBILITY_CLIENT, item__status__in=CLIENT_VISIBLE_STATUSES
+            )
+        return self.scope_to_client(queryset)
 
     def perform_create(self, serializer):
         item = serializer.validated_data["item"]
-        if is_client(self.request) and item.calendar.client_id != self.request.user.client_profile_id:
-            raise PermissionDenied("You can only comment on your own calendar.")
+        extra = {}
+        if is_client(self.request):
+            if item.calendar.client_id != self.request.user.client_profile_id or item.status not in CLIENT_VISIBLE_STATUSES:
+                raise PermissionDenied("You can only comment on your own calendar.")
+            extra["visibility"] = ItemActivity.VISIBILITY_CLIENT
         # The author is always the logged-in user, never taken from the request body
-        serializer.save(user=self.request.user)
+        serializer.save(user=self.request.user, **extra)

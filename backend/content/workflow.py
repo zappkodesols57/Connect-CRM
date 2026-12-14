@@ -103,6 +103,16 @@ def can_do(user, item, action_name):
     return False
 
 
+# Events the client should see in its thread. Everything else (internal reviews, TL rejects) stays in team chat.
+CLIENT_EVENTS = ("admin_approve", "client_approve", "publish")
+
+
+def _event_visibility(user, action_name):
+    if action_name in CLIENT_EVENTS or (action_name == "reject" and _role(user) == CLIENT):
+        return ItemActivity.VISIBILITY_CLIENT
+    return ItemActivity.VISIBILITY_INTERNAL
+
+
 def allowed_actions(user, item):
     return [name for name in ACTIONS if can_do(user, item, name)]
 
@@ -146,5 +156,6 @@ def apply_action(user, item_id, action_name, reason="", posted_url=""):
     ItemActivity.objects.create(
         item=item, user=user, action=action.activity,
         comment_text=f"{action.message}: {reason}" if reason else action.message,
+        visibility=_event_visibility(user, action_name),
     )
     return item

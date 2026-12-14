@@ -193,6 +193,8 @@ class ContentAccessTests(RoleFixtures):
     def test_employee_updates_only_own_item_and_allowed_fields(self):
         api = self.as_user(self.employee)
         url = f"/api/content/items/{self.item.id}/"
+        self.assertEqual(api.patch(url, {"media_url": "https://drive.example/x.png"}).status_code, 400)  # in review: locked
+        CalendarItem.objects.filter(pk=self.item.pk).update(status="IN_PROGRESS")
         self.assertEqual(api.patch(url, {"media_url": "https://drive.example/x.png"}).status_code, 200)
         self.assertEqual(api.patch(url, {"status": "SUBMITTED"}).status_code, 400)  # status only via /transition/
         self.assertEqual(api.patch(url, {"caption": "x"}).status_code, 403)

@@ -29,6 +29,28 @@ class ItemActivitySerializer(serializers.ModelSerializer):
         read_only_fields = ['user', 'created_at']
 
 
+class CommentSerializer(serializers.ModelSerializer):
+    """A chat message on one item (GET/POST /items/<id>/comments/). Workflow events come in the same list."""
+
+    text = serializers.CharField(source="comment_text", max_length=5000, trim_whitespace=True)
+    user = serializers.SerializerMethodField()
+    visibility = serializers.ChoiceField(choices=ItemActivity.VISIBILITY_CHOICES, default=ItemActivity.VISIBILITY_INTERNAL)
+
+    class Meta:
+        model = ItemActivity
+        fields = ["id", "item", "visibility", "action", "text", "attachment_url", "user", "created_at"]
+        read_only_fields = ["id", "item", "action", "user", "created_at"]
+
+    def get_user(self, obj):
+        return user_brief(obj.user)
+
+    def validate_attachment_url(self, value):
+        value = (value or "").strip()
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise serializers.ValidationError("Attachment must be an http or https link.")
+        return value
+
+
 class CalendarItemSerializer(serializers.ModelSerializer):
     """One calendar slot. `assigned_to` is written as a user id and read back as {id, name, role}."""
 
@@ -38,7 +60,7 @@ class CalendarItemSerializer(serializers.ModelSerializer):
         error_messages={"does_not_exist": "Assign the item to an active team member."},
     )
     client = serializers.IntegerField(source="calendar.client_id", read_only=True)
-    activity_count = serializers.SerializerMethodField()
+    comment_counts = serializers.SerializerMethodField()
     allowed_actions = serializers.SerializerMethodField()
     waiting_hours = serializers.SerializerMethodField()
 
@@ -50,9 +72,9 @@ class CalendarItemSerializer(serializers.ModelSerializer):
             "content", "visual_brief", "reel_bytes_script", "caption", "hashtags", "reference_url",
             "status", "media_type", "media_url", "uploaded_asset_url", "posted_url", "suggestion",
             "assigned_to", "due_date", "status_changed_at", "waiting_hours", "allowed_actions",
-            "activity_count", "created_at", "updated_at",
+            "comment_counts", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "client", "status", "status_changed_at", "activity_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "client", "status", "status_changed_at", "comment_counts", "created_at", "updated_at"]
 
     def get_allowed_actions(self, obj):
         """Workflow buttons the logged-in user may press on this item right now."""
@@ -67,9 +89,18 @@ class CalendarItemSerializer(serializers.ModelSerializer):
             return None
         return int((timezone.now() - since).total_seconds() // 3600)
 
-    def get_activity_count(self, obj):
-        count = getattr(obj, "activity_total", None)
-        return count if count is not None else obj.activities.count()
+    def get_comment_counts(self, obj):
+        """{"internal": n, "client": n}. A CLIENT user never learns about the internal thread (internal = null)."""
+        internal = getattr(obj, "internal_total", None)
+        client = getattr(obj, "client_total", None)
+        if internal is None or client is None:  # not annotated: count the prefetched rows
+            rows = list(obj.activities.all())
+            internal = sum(1 for a in rows if a.visibility == ItemActivity.VISIBILITY_INTERNAL)
+            client = len(rows) - internal
+        request = self.context.get("request")
+        if request is not None and getattr(request.user, "role", None) == "CLIENT":
+            internal = None
+        return {"internal": internal, "client": client}
 
     def to_internal_value(self, data):
         if hasattr(data, "copy"):

@@ -112,9 +112,23 @@ class CalendarItem(models.Model):
         return f"#{self.sr_no} {self.scheduled_date} - {self.calendar.client.name}"
 
 class ItemActivity(models.Model):
+    """A comment or a workflow event on one item.
+
+    INTERNAL = team chat (clients never see it). CLIENT = the client-suggestions thread.
+    """
+
+    VISIBILITY_INTERNAL = 'INTERNAL'
+    VISIBILITY_CLIENT = 'CLIENT'
+    VISIBILITY_CHOICES = [
+        (VISIBILITY_INTERNAL, 'Team chat (internal)'),
+        (VISIBILITY_CLIENT, 'Client suggestions'),
+    ]
+
     item = models.ForeignKey(CalendarItem, on_delete=models.CASCADE, related_name='activities')
     action = models.CharField(max_length=50)
     comment_text = models.TextField()
+    visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default=VISIBILITY_INTERNAL, db_index=True)
+    attachment_url = models.URLField(max_length=1000, blank=True, default='')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
