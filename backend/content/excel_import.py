@@ -10,6 +10,7 @@ have no header. So each cell is read like this:
 
 import datetime
 import re
+import zipfile
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -21,6 +22,9 @@ from .models import CalendarItem, MonthlyCalendar
 from .services import MONTH_NAMES
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_UNZIPPED_BYTES = 60 * 1024 * 1024  # an .xlsx is a zip: refuse "zip bombs" before openpyxl expands them
+MAX_ZIP_RATIO = 100
+MAX_COLS = 60
 MAX_ROWS = 400
 HEADER_SCAN_ROWS = 40
 
@@ -98,10 +102,23 @@ def open_workbook(uploaded):
         uploaded.seek(0)
     if size > MAX_FILE_BYTES:
         raise SheetImportError("File is larger than 10 MB.")
+    _check_zip(uploaded, size)
     try:
         return load_workbook(uploaded, read_only=False, data_only=True)
     except Exception:  # openpyxl raises many kinds for a broken file
         raise SheetImportError("Could not read this Excel file. Save it again as .xlsx and retry.")
+
+
+def _check_zip(uploaded, size):
+    try:
+        with zipfile.ZipFile(uploaded) as archive:
+            unzipped = sum(info.file_size for info in archive.infolist())
+    except zipfile.BadZipFile:
+        raise SheetImportError("Could not read this Excel file. Save it again as .xlsx and retry.")
+    finally:
+        uploaded.seek(0)
+    if unzipped > MAX_UNZIPPED_BYTES or (size and unzipped / size > MAX_ZIP_RATIO):
+        raise SheetImportError("This Excel file is too large inside. Remove extra sheets or images and retry.")
 
 
 def sheet_names(workbook):
@@ -109,7 +126,7 @@ def sheet_names(workbook):
 
 
 def _find_header(ws):
-    for row in ws.iter_rows(min_row=1, max_row=HEADER_SCAN_ROWS):
+    for row in ws.iter_rows(min_row=1, max_row=HEADER_SCAN_ROWS, max_col=MAX_COLS):
         texts = [_norm(c.value) for c in row if c.value not in (None, "")]
         if any(t.startswith("sr") for t in texts) and "date" in texts:
             return row[0].row, {c.column: _norm(c.value) for c in row if c.value not in (None, "")}
@@ -118,7 +135,7 @@ def _find_header(ws):
 
 def _read_counts(ws, header_row):
     counts = {}
-    for row in ws.iter_rows(min_row=1, max_row=header_row - 1):
+    for row in ws.iter_rows(min_row=1, max_row=header_row - 1, max_col=MAX_COLS):
         cells = [c for c in row if c.value not in (None, "")]
         for i, cell in enumerate(cells[:-1]):
             fmt = COUNT_WORDS.get(_norm(cell.value))
@@ -178,7 +195,7 @@ def parse_sheet(workbook, sheet, year, month_number):
         if target:
             columns[col] = target
 
-    for row in ws.iter_rows(min_row=header_row + 1, max_row=header_row + MAX_ROWS):
+    for row in ws.iter_rows(min_row=header_row + 1, max_row=header_row + MAX_ROWS, max_col=MAX_COLS):
         cells = [c for c in row if c.value not in (None, "")]
         if not cells:
             continue

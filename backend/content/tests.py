@@ -1,5 +1,6 @@
 import datetime
 import io
+import zipfile
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -200,7 +201,9 @@ class ExcelImportApiTests(TestCase):
         User = get_user_model()
         self.manager = User.objects.create_user(username="lead", password="x", role="MANAGER")
         self.emp = User.objects.create_user(username="emp", password="x", role="EMPLOYEE")
-        self.client_obj = Client.objects.create(name="Kohinoor", slug="kohinoor", posting_time=datetime.time(11, 0))
+        self.client_obj = Client.objects.create(
+            name="Kohinoor", slug="kohinoor", posting_time=datetime.time(11, 0), team_lead=self.manager
+        )
         self.api = APIClient()
         self.api.force_authenticate(self.manager)
 
@@ -287,7 +290,182 @@ class ExcelImportApiTests(TestCase):
         self.assertEqual(res.status_code, 400)
         self.assertFalse(CalendarItem.objects.exists())
 
+    def test_other_manager_cannot_replace_or_set_deliverables(self):
+        other = get_user_model().objects.create_user(username="lead2", password="x", role="MANAGER")
+        self.api.force_authenticate(other)
+        self.assertEqual(self.post(dry_run="false").status_code, 201)  # a plain import is fine
+        self.assertEqual(self.post(dry_run="false", replace="true").status_code, 403)
+        self.assertEqual(self.post(dry_run="false", set_deliverables="true").status_code, 403)
+        self.assertFalse(self.client_obj.deliverables.exists())
+
+    def test_zip_bomb_refused(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("xl/huge.xml", b"0" * (61 * 1024 * 1024))
+        res = self.post(file=upload(buf.getvalue()))
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("too large inside", res.json()["detail"])
+
     def test_only_admin_or_manager(self):
         self.api.force_authenticate(self.emp)
         self.assertEqual(self.post().status_code, 403)
         self.assertEqual(self.api.post(SHEETS_URL, {"file": upload()}, format="multipart").status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Approval workflow (B4)
+# ---------------------------------------------------------------------------
+
+
+class WorkflowApiTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="boss", password="x", role="ADMIN")
+        self.lead = User.objects.create_user(username="lead", password="x", role="MANAGER")
+        self.other_lead = User.objects.create_user(username="lead2", password="x", role="MANAGER")
+        self.emp = User.objects.create_user(username="emp", password="x", role="EMPLOYEE")
+        self.emp2 = User.objects.create_user(username="emp2", password="x", role="EMPLOYEE")
+        self.brand = Client.objects.create(name="Prerna", slug="prerna", team_lead=self.lead)
+        self.client_user = User.objects.create_user(username="prerna", password="x", role="CLIENT", client_profile=self.brand)
+        self.cal = MonthlyCalendar.objects.create(client=self.brand, month="December", year=2026)
+        self.item = CalendarItem.objects.create(
+            calendar=self.cal, scheduled_date=datetime.date(2026, 12, 10), assigned_to=self.emp,
+            media_url="https://drive.example/creative.png",
+        )
+        self.api = APIClient()
+
+    def act(self, user, action, item=None, **extra):
+        self.api.force_authenticate(user)
+        item = item or self.item
+        return self.api.post(f"/api/content/items/{item.id}/transition/", {"action": action, **extra}, format="json")
+
+    def test_full_happy_path_writes_audit_trail(self):
+        steps = [
+            (self.emp, "start", "IN_PROGRESS"),
+            (self.emp, "submit", "SUBMITTED"),
+            (self.lead, "tl_approve", "INTERNAL_APPROVED"),
+            (self.admin, "admin_approve", "READY_FOR_CLIENT"),
+            (self.client_user, "client_approve", "APPROVED"),
+        ]
+        for user, action, expected in steps:
+            res = self.act(user, action)
+            self.assertEqual(res.status_code, 200, (action, res.content))
+            self.assertEqual(res.json()["status"], expected)
+        res = self.act(self.lead, "publish", posted_url="https://instagram.com/p/abc")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.status, self.item.posted_url), ("PUBLISHED", "https://instagram.com/p/abc"))
+        self.assertIsNotNone(self.item.status_changed_at)
+        log = list(self.item.activities.order_by("id").values_list("action", "user__username"))
+        self.assertEqual(log, [
+            ("START", "emp"), ("SUBMIT", "emp"), ("TL_APPROVE", "lead"), ("ADMIN_APPROVE", "boss"),
+            ("CLIENT_APPROVE", "prerna"), ("PUBLISH", "lead"),
+        ])
+
+    def test_wrong_people_are_blocked(self):
+        self.assertEqual(self.act(self.emp2, "start").status_code, 403)          # not assigned
+        self.assertEqual(self.act(self.client_user, "start").status_code, 404)   # client cannot even see a draft
+        self.act(self.emp, "submit")
+        self.assertEqual(self.act(self.emp, "tl_approve").status_code, 403)
+        self.assertEqual(self.act(self.other_lead, "tl_approve").status_code, 403)  # not this client's Team Lead
+        self.act(self.lead, "tl_approve")
+        self.assertEqual(self.act(self.lead, "admin_approve").status_code, 403)    # admin step
+        self.assertEqual(self.act(self.lead, "reject", reason="x").status_code, 403)
+        self.act(self.admin, "admin_approve")
+        self.assertEqual(self.act(self.lead, "client_approve").status_code, 403)
+        self.act(self.client_user, "client_approve")
+        self.assertEqual(self.act(self.emp, "publish", posted_url="https://x.io").status_code, 403)
+
+    def test_wrong_status_and_missing_data(self):
+        res = self.act(self.admin, "tl_approve")  # still DRAFT
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("action", res.json())
+        self.item.media_url = ""
+        self.item.save()
+        res = self.act(self.emp, "submit")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("media_url", res.json())
+        self.assertEqual(self.act(self.emp, "fly").status_code, 400)
+
+    def test_reject_needs_reason_and_goes_back(self):
+        self.act(self.emp, "submit")
+        res = self.act(self.lead, "reject", reason="   ")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("reason", res.json())
+        res = self.act(self.lead, "reject", reason="Logo too close to the edge")
+        self.assertEqual(res.json()["status"], "CHANGES_REQ")
+        self.assertIn("Logo too close", self.item.activities.get(action="REJECT").comment_text)
+        self.assertEqual(self.act(self.emp, "submit").json()["status"], "SUBMITTED")  # resubmit after changes
+
+    def test_publish_needs_link(self):
+        self.item.status = "APPROVED"
+        self.item.save()
+        res = self.act(self.lead, "publish", posted_url="instagram.com/p/x")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("posted_url", res.json())
+
+    def test_allowed_actions_follow_the_user(self):
+        self.api.force_authenticate(self.emp)
+        self.assertEqual(self.api.get(f"/api/content/items/{self.item.id}/").json()["allowed_actions"], ["start", "submit"])
+        self.api.force_authenticate(self.emp2)
+        self.assertEqual(self.api.get(f"/api/content/items/{self.item.id}/").json()["allowed_actions"], [])
+
+    def test_patch_cannot_change_status(self):
+        self.api.force_authenticate(self.admin)
+        res = self.api.patch(f"/api/content/items/{self.item.id}/", {"status": "PUBLISHED"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        res = self.api.post("/api/content/items/", {"calendar": self.cal.id, "scheduled_date": "2026-12-11", "status": "APPROVED"}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def make_submitted(self, n):
+        items = []
+        for i in range(n):
+            items.append(CalendarItem.objects.create(
+                calendar=self.cal, scheduled_date=datetime.date(2026, 12, 12 + i), status="SUBMITTED",
+                media_url="https://x.io/a.png",
+            ))
+        return items
+
+    def test_approval_queue(self):
+        a, b = self.make_submitted(2)
+        other_brand = Client.objects.create(name="Other", slug="other", team_lead=self.other_lead)
+        other_cal = MonthlyCalendar.objects.create(client=other_brand, month="December", year=2026)
+        CalendarItem.objects.create(calendar=other_cal, scheduled_date=datetime.date(2026, 12, 1), status="SUBMITTED")
+        self.api.force_authenticate(self.lead)
+        res = self.api.get("/api/content/items/approvals/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual([r["id"] for r in res.json()["results"]], [a.id, b.id])  # only my clients, oldest first
+        self.assertIn("waiting_hours", res.json()["results"][0])
+        self.api.force_authenticate(self.admin)
+        self.assertEqual(self.api.get("/api/content/items/approvals/", {"step": "tl"}).json()["count"], 3)
+        self.assertEqual(self.api.get("/api/content/items/approvals/").json()["count"], 0)  # admin step empty
+        self.assertEqual(self.api.get("/api/content/items/approvals/", {"step": "x"}).status_code, 400)
+        self.api.force_authenticate(self.emp)
+        self.assertEqual(self.api.get("/api/content/items/approvals/").status_code, 403)
+        self.api.force_authenticate(self.client_user)
+        self.assertEqual(self.api.get("/api/content/items/approvals/", {"step": "tl"}).status_code, 403)
+
+    def test_bulk_approve(self):
+        a, b = self.make_submitted(2)
+        self.api.force_authenticate(self.lead)
+        res = self.api.post("/api/content/items/bulk-transition/",
+                            {"ids": [a.id, b.id, self.item.id, 99999, a.id], "action": "tl_approve"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        body = res.json()
+        self.assertEqual(body["done"], [a.id, b.id])
+        self.assertEqual({f["id"] for f in body["failed"]}, {self.item.id, 99999})
+        a.refresh_from_db()
+        self.assertEqual(a.status, "INTERNAL_APPROVED")
+        res = self.api.post("/api/content/items/bulk-transition/", {"ids": [b.id], "action": "reject"}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+    def test_client_sees_only_review_ready_items(self):
+        ready = CalendarItem.objects.create(calendar=self.cal, scheduled_date=datetime.date(2026, 12, 20), status="READY_FOR_CLIENT")
+        self.api.force_authenticate(self.client_user)
+        ids = [r["id"] for r in self.api.get("/api/content/items/").json()["results"]]
+        self.assertEqual(ids, [ready.id])
+        cal = self.api.get(f"/api/content/calendars/{self.cal.id}/").json()
+        self.assertEqual([i["id"] for i in cal["items"]], [ready.id])
+        row = self.api.get("/api/content/calendars/").json()[0]
+        self.assertEqual(row["items_count"], 1)
+        self.assertEqual(self.api.get("/api/content/items/approvals/").json()["count"], 1)

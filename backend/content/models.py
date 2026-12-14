@@ -92,7 +92,8 @@ class CalendarItem(models.Model):
     caption = models.TextField(blank=True, null=True)
     hashtags = models.TextField(blank=True, null=True)
 
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='READY_FOR_CLIENT')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT')
+    status_changed_at = models.DateTimeField(null=True, blank=True)
     
     media_type = models.CharField(max_length=20, default='image')
     media_url = models.URLField(max_length=1000, blank=True, null=True)

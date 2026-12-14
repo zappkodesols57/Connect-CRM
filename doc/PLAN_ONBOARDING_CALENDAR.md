@@ -40,8 +40,8 @@ DRAFT ─► IN_PROGRESS ─► SUBMITTED ─► INTERNAL_APPROVED ─► READY_
 
 | Action | From status | To status | Who can do it | Extra |
 | :--- | :--- | :--- | :--- | :--- |
-| `start` | DRAFT, CHANGES_REQ | IN_PROGRESS | assigned EMPLOYEE, MANAGER, ADMIN | |
-| `submit` | IN_PROGRESS, CHANGES_REQ | SUBMITTED | assigned EMPLOYEE, MANAGER, ADMIN | needs a version link (from B6), or `media_url` until B6 |
+| `start` | DRAFT, CHANGES_REQ | IN_PROGRESS | assigned EMPLOYEE, the client's Team Lead, ADMIN | |
+| `submit` | DRAFT, IN_PROGRESS, CHANGES_REQ | SUBMITTED | assigned EMPLOYEE, the client's Team Lead, ADMIN | needs a version link (from B6), or `media_url` until B6 |
 | `tl_approve` | SUBMITTED | INTERNAL_APPROVED | MANAGER of that client, ADMIN | |
 | `admin_approve` | INTERNAL_APPROVED | READY_FOR_CLIENT | ADMIN | client can see it from now on |
 | `client_approve` | READY_FOR_CLIENT | APPROVED | CLIENT (own client only) | |
@@ -95,7 +95,7 @@ Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → co
 ### B4. Approval workflow
 - `POST /api/content/items/{id}/transition/` with `{action, reason?, posted_url?}` follows the table in section 2.
 - `POST /api/content/items/bulk-transition/` with `{ids:[], action}` (approve only, no reject).
-- `GET /api/content/approvals/?step=tl|admin|client` returns the role's queue with `waiting_hours`.
+- `GET /api/content/items/approvals/?step=tl|admin|client` returns the role's queue with `waiting_hours`.
 - **Done when:** every allowed and blocked move is tested per role, a reject without a reason gives 400, and the audit rows are written.
 
 ### B5. Comments / chat per item
@@ -206,8 +206,22 @@ Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields
 - **"Upload Excel"**: the 2 import calls above for the new client id, with `set_deliverables=true`, so the deliverables
   come from the sheet when the deliverables step was skipped.
 
-**Approval**: `POST /api/content/items/{id}/transition/` with `{"action": "reject", "reason": "Logo too close to edge"}`.
-The response is the updated item. Use `POST /api/content/items/bulk-transition/` and `GET /api/content/approvals/?step=tl` as in B4.
+**Approval**: `POST /api/content/items/{id}/transition/` with `{"action": "reject", "reason": "Logo too close to edge"}`
+(`posted_url` too for `publish`). The response is the updated item.
+- Every item has `allowed_actions` for the logged-in user (e.g. `["start", "submit"]`). **Show only those buttons.**
+- Errors: `400 {"action": ["Cannot tl approve an item that is Draft."]}`, `400 {"reason": ["Please write what needs to change."]}`,
+  `400 {"media_url": [...]}` (submit needs the creative link), `400 {"posted_url": [...]}`, `403 {"detail": "You are not allowed..."}`.
+- `PATCH` with `status` gives `400`: status changes only through `transition`.
+- When a Team Lead is not set on a client, any manager may act as its Team Lead.
+
+**Bulk approve**: `POST /api/content/items/bulk-transition/` with `{"ids": [1, 2, 3], "action": "tl_approve"}` (also `admin_approve` and `client_approve`; max 100).
+Each item passes or fails on its own: `{"done": [1, 2], "failed": [{"id": 3, "message": "..."}]}`.
+
+**Approval queue**: `GET /api/content/items/approvals/?step=tl|admin|client&page=1` (paginated, oldest waiting first).
+The default step comes from the role (MANAGER → tl, ADMIN → admin, CLIENT → client). A manager sees only its own clients. EMPLOYEE gets `403`.
+Each row has `waiting_hours` and `status_changed_at`.
+
+**Client view**: a CLIENT user only gets items in READY_FOR_CLIENT, APPROVED and PUBLISHED, in lists, calendar details and counts.
 
 **Comments**: `GET|POST /api/content/items/{id}/comments/?visibility=INTERNAL`.
 ```json

@@ -1,9 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework import serializers
 
 from clients.models import Client
 
 from .models import CalendarItem, ItemActivity, MonthlyCalendar
+from .workflow import ACTIONS, BULK_ACTIONS, allowed_actions
 
 User = get_user_model()
 
@@ -37,6 +39,8 @@ class CalendarItemSerializer(serializers.ModelSerializer):
     )
     client = serializers.IntegerField(source="calendar.client_id", read_only=True)
     activity_count = serializers.SerializerMethodField()
+    allowed_actions = serializers.SerializerMethodField()
+    waiting_hours = serializers.SerializerMethodField()
 
     class Meta:
         model = CalendarItem
@@ -45,9 +49,23 @@ class CalendarItemSerializer(serializers.ModelSerializer):
             "content_pillar", "platform", "format", "post_category", "priority", "brand",
             "content", "visual_brief", "reel_bytes_script", "caption", "hashtags", "reference_url",
             "status", "media_type", "media_url", "uploaded_asset_url", "posted_url", "suggestion",
-            "assigned_to", "due_date", "activity_count", "created_at", "updated_at",
+            "assigned_to", "due_date", "status_changed_at", "waiting_hours", "allowed_actions",
+            "activity_count", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "client", "activity_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "client", "status", "status_changed_at", "activity_count", "created_at", "updated_at"]
+
+    def get_allowed_actions(self, obj):
+        """Workflow buttons the logged-in user may press on this item right now."""
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return []
+        return allowed_actions(request.user, obj)
+
+    def get_waiting_hours(self, obj):
+        since = obj.status_changed_at or obj.updated_at
+        if since is None:
+            return None
+        return int((timezone.now() - since).total_seconds() // 3600)
 
     def get_activity_count(self, obj):
         count = getattr(obj, "activity_total", None)
@@ -117,3 +135,17 @@ class ImportCalendarSerializer(serializers.Serializer):
 
 class SheetListSerializer(serializers.Serializer):
     file = serializers.FileField()
+
+
+class TransitionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=list(ACTIONS))
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=2000, trim_whitespace=True)
+    posted_url = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=True)
+
+
+class BulkTransitionSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=100)
+    action = serializers.ChoiceField(choices=list(BULK_ACTIONS))
+
+    def validate_ids(self, value):
+        return list(dict.fromkeys(value))  # drop repeats, keep order

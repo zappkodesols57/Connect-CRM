@@ -1,4 +1,5 @@
-from django.db.models import Count, Q
+from django.db.models import Count, F, Prefetch, Q
+from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -24,14 +25,18 @@ from .serializers import (
     MonthlyCalendarListSerializer,
     MonthlyCalendarSerializer,
     SheetListSerializer,
+    BulkTransitionSerializer,
+    TransitionSerializer,
 )
+from .workflow import BULK_ACTIONS, CLIENT_VISIBLE_STATUSES, STEP_STATUS, WorkflowError, apply_action
 from .excel_import import SheetImportError, open_workbook, parse_sheet, preview, save_import, sheet_names
 from .services import GenerateError, generate_calendar, month_name
 
-# What each role may change on a calendar item (admin/manager may change everything)
-EMPLOYEE_ITEM_FIELDS = {"status", "uploaded_asset_url", "media_url", "media_type"}
-CLIENT_ITEM_FIELDS = {"status", "suggestion"}
-CLIENT_ITEM_STATUSES = {"APPROVED", "CHANGES_REQ"}
+# What each role may change on a calendar item with PATCH (admin/manager may change every field except status).
+# Status always changes through POST /items/<id>/transition/.
+EMPLOYEE_ITEM_FIELDS = {"uploaded_asset_url", "media_url", "media_type"}
+CLIENT_ITEM_FIELDS = set()
+WORKFLOW_FIELDS = {"status", "status_changed_at"}
 
 
 def _int_param(request, name):
@@ -67,9 +72,11 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = MonthlyCalendar.objects.select_related("client").order_by("-year", "client__name", "id")
+        client_user = is_client(self.request)
         if self.action == "list":
+            visible = Q(items__status__in=CLIENT_VISIBLE_STATUSES) if client_user else Q()
             queryset = queryset.annotate(
-                items_count=Count("items"),
+                items_count=Count("items", filter=visible),
                 posted_count=Count("items", filter=Q(items__status="PUBLISHED")),
             )
             client_id = _int_param(self.request, "client")
@@ -85,7 +92,10 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
                 except GenerateError as exc:
                     raise ValidationError({"month": str(exc)})
         else:
-            queryset = queryset.prefetch_related("items__assigned_to", "items__activities")
+            items = CalendarItem.objects.select_related("assigned_to").prefetch_related("activities")
+            if client_user:
+                items = items.filter(status__in=CLIENT_VISIBLE_STATUSES)
+            queryset = queryset.prefetch_related(Prefetch("items", queryset=items))
         return self.scope_to_client(queryset)
 
     @action(detail=False, methods=["post"], url_path="generate")
@@ -100,7 +110,7 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
         cal = MonthlyCalendar.objects.select_related("client").prefetch_related(
             "items__assigned_to", "items__activities"
         ).get(pk=cal.pk)
-        return Response(MonthlyCalendarSerializer(cal).data, status=status.HTTP_201_CREATED)
+        return Response(MonthlyCalendarSerializer(cal, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["post"], url_path="import/sheets", parser_classes=[MultiPartParser, FormParser])
     def import_sheets(self, request):
@@ -133,6 +143,14 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
                 "calendar": None,
             }
             if not data["dry_run"]:
+                # Overwriting a month or the client's deliverables = editing the client: admin or its Team Lead only.
+                if (data["replace"] or data["set_deliverables"]) and not (
+                    is_admin(request) or data["client"].team_lead_id == request.user.id
+                ):
+                    return Response(
+                        {"detail": "Only an admin or this client's Team Lead can replace a calendar or set deliverables."},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
                 if not parsed.rows:
                     return Response({"detail": "No valid rows to import."}, status=status.HTTP_400_BAD_REQUEST)
                 cal = save_import(
@@ -170,10 +188,16 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     client_lookup = "calendar__client_id"
 
     pagination_class = ItemPagination
+    WORKFLOW_ACTIONS = ("transition", "bulk_transition", "approvals")
+
+    def get_permissions(self):
+        if self.action in self.WORKFLOW_ACTIONS:
+            return [IsAuthenticated()]  # who may do what is checked in content/workflow.py
+        return super().get_permissions()
 
     def get_queryset(self):
         queryset = (
-            CalendarItem.objects.select_related("calendar", "assigned_to")
+            CalendarItem.objects.select_related("calendar__client", "assigned_to")
             .annotate(activity_total=Count("activities"))
             .order_by("scheduled_date", "sr_no", "id")
         )
@@ -187,19 +211,84 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             value = (params.get(param) or "").strip().upper()
             if value:
                 queryset = queryset.filter(**{f"{field}__in": [v for v in value.split(",") if v]})
+        if is_client(self.request):
+            queryset = queryset.filter(status__in=CLIENT_VISIBLE_STATUSES)
         return self.scope_to_client(queryset)
+
+    def perform_create(self, serializer):
+        if WORKFLOW_FIELDS & set(self.request.data.keys()):
+            raise ValidationError({"status": "New items start as DRAFT. Change status with /transition/."})
+        serializer.save()
 
     def perform_update(self, serializer):
         request = self.request
+        changed = set(request.data.keys())
+        if WORKFLOW_FIELDS & changed:
+            raise ValidationError({"status": "Change status with POST /api/content/items/<id>/transition/."})
         if not is_manager_or_admin(request):
-            changed = set(request.data.keys())
             allowed = CLIENT_ITEM_FIELDS if is_client(request) else EMPLOYEE_ITEM_FIELDS
             blocked = changed - allowed
             if blocked:
                 raise PermissionDenied(f"You may not change: {', '.join(sorted(blocked))}.")
-            if is_client(request) and "status" in changed and request.data.get("status") not in CLIENT_ITEM_STATUSES:
-                raise ValidationError({"status": "Client can only approve or request changes."})
         serializer.save()
+
+    # ---- approval workflow ----
+    @action(detail=True, methods=["post"], url_path="transition")
+    def transition(self, request, pk=None):
+        """Move one item one step: {action, reason?, posted_url?}. See content/workflow.py for the rules."""
+        item = self.get_object()  # 404 when the user cannot see the item
+        serializer = TransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            item = apply_action(request.user, item.pk, data["action"], data.get("reason", ""), data.get("posted_url", ""))
+        except WorkflowError as exc:
+            body = {exc.field: [str(exc)]} if exc.field else {"detail": str(exc)}
+            return Response(body, status=exc.status_code)
+        item = CalendarItem.objects.select_related("calendar__client", "assigned_to").annotate(
+            activity_total=Count("activities")
+        ).get(pk=item.pk)
+        return Response(self.get_serializer(item).data)
+
+    @action(detail=False, methods=["post"], url_path="bulk-transition")
+    def bulk_transition(self, request):
+        """Approve many items at once: {ids: [...], action}. Approve actions only. Each item succeeds or fails alone."""
+        serializer = BulkTransitionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        visible = set(self.get_queryset().filter(pk__in=data["ids"]).values_list("pk", flat=True))
+        done, failed = [], []
+        for item_id in data["ids"]:
+            if item_id not in visible:
+                failed.append({"id": item_id, "message": "Item not found."})
+                continue
+            try:
+                apply_action(request.user, item_id, data["action"])
+                done.append(item_id)
+            except WorkflowError as exc:
+                failed.append({"id": item_id, "message": str(exc)})
+        return Response({"done": done, "failed": failed})
+
+    @action(detail=False, methods=["get"], url_path="approvals")
+    def approvals(self, request):
+        """Review queue, oldest first. ?step=tl|admin|client (default by role). Employees have no queue."""
+        role = getattr(request.user, "role", None)
+        default_step = {"ADMIN": "admin", "MANAGER": "tl", "CLIENT": "client"}.get(role)
+        if default_step is None:
+            return Response({"detail": "Only reviewers have an approval queue."}, status=403)
+        step = (request.query_params.get("step") or default_step).strip().lower()
+        if step not in STEP_STATUS:
+            raise ValidationError({"step": "Use tl, admin or client."})
+        if role == "CLIENT" and step != "client":
+            return Response({"detail": "Clients only see their own review queue."}, status=403)
+        queryset = self.get_queryset().filter(status=STEP_STATUS[step])
+        if role == "MANAGER" and step == "tl":
+            queryset = queryset.filter(Q(calendar__client__team_lead=request.user) | Q(calendar__client__team_lead__isnull=True))
+        queryset = queryset.annotate(waiting_since=Coalesce("status_changed_at", "updated_at")).order_by(
+            F("waiting_since").asc(), "id"
+        )
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
 
 class ItemActivityPermission(BasePermission):
