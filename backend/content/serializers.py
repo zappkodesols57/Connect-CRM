@@ -99,3 +99,21 @@ class GenerateCalendarSerializer(serializers.Serializer):
     client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all())
     month = serializers.IntegerField(min_value=1, max_value=12)
     year = serializers.IntegerField(min_value=2000, max_value=2100)
+
+
+class ImportCalendarSerializer(serializers.Serializer):
+    """Form fields for the Excel import (multipart)."""
+
+    file = serializers.FileField()
+    sheet = serializers.CharField(max_length=100)
+    client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all())
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    year = serializers.IntegerField(min_value=2000, max_value=2100)
+    platform = serializers.ChoiceField(choices=CalendarItem.PLATFORM_CHOICES, default="INSTAGRAM")
+    dry_run = serializers.BooleanField(default=True)
+    replace = serializers.BooleanField(default=False)
+    set_deliverables = serializers.BooleanField(default=False)
+
+
+class SheetListSerializer(serializers.Serializer):
+    file = serializers.FileField()

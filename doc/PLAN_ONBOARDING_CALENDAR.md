@@ -183,11 +183,28 @@ Formats: `IMAGE`, `CAROUSEL`, `REEL`, `STORY`, `VIDEO`, `SHORT`. To assign, send
 Coming later: `latest_version` (B6) and `comment_counts` per chat (B5).
 Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields; status only through `transition`).
 
-**Excel import**: `POST /api/content/calendars/import/` (multipart: `file`, `sheet`, `client`, `month`, `year`, `dry_run`).
+**Excel import** (ADMIN, MANAGER; multipart form, only `.xlsx`, max 10 MB). It takes two calls:
+1. `POST /api/content/calendars/import/sheets/` with `file` returns `{"sheets": ["international calender", "kohinoor ", ...]}`. Show these as a dropdown.
+2. `POST /api/content/calendars/import/` with `file`, `sheet`, `client`, `month` (1-12), `year`, `platform` (default `INSTAGRAM`),
+   `dry_run` (default `true`), `replace` (default `false`) and `set_deliverables` (default `false`).
+   - `dry_run=true` returns `200` with a preview, and saves nothing:
 ```json
-{"sheet": "international calender", "rows_ok": 30, "rows_failed": 1,
- "errors": [{"row": 34, "message": "Date missing"}], "preview": [ /* items */ ], "saved": false}
+{"sheet": "kohinoor ", "rows_ok": 25, "rows_failed": 1, "saved": false, "calendar": null,
+ "content_count": {"POST": 20, "REEL": 10, "STORY": 30},
+ "errors": [{"row": 34, "message": "Date missing or not a date."}],
+ "preview": [{"sr_no": 1, "row": 21, "scheduled_date": "2026-11-01", "day_of_week": "Sunday", "format": "CAROUSEL",
+              "status": "IN_PROGRESS", "content": "...", "visual_brief": "...", "special_day": "", "reference_url": "..."}]}
 ```
+   - `dry_run=false` saves and returns `201` with `"saved": true, "calendar": <id>` and an empty `preview`.
+   - If the month already has items, the answer is `400` `{"detail": "... Send replace=true to overwrite."}`. Ask the user, then resend with `replace=true`.
+   - `set_deliverables=true` copies the sheet's "Content count" (creatives / reel / stories) into the client's deliverables for that platform.
+   - A file problem gives `400` `{"detail": "..."}`; a missing field gives `400` `{"field": ["..."]}`.
+   - Status from the sheet: `DONE` → `PUBLISHED`, `PENDING` → `IN_PROGRESS`, empty → `DRAFT`.
+
+**Onboarding + Excel (wizard step 6):** after `POST /api/crm/clients/onboard/` succeeds, offer two choices for the first month:
+- **"Generate calendar"**: `POST /api/content/calendars/generate/` (empty slots from the deliverables).
+- **"Upload Excel"**: the 2 import calls above for the new client id, with `set_deliverables=true`, so the deliverables
+  come from the sheet when the deliverables step was skipped.
 
 **Approval**: `POST /api/content/items/{id}/transition/` with `{"action": "reject", "reason": "Logo too close to edge"}`.
 The response is the updated item. Use `POST /api/content/items/bulk-transition/` and `GET /api/content/approvals/?step=tl` as in B4.
@@ -218,7 +235,7 @@ Use the design's look:
 | # | Task | Screen in the design | API | Done when |
 | :--- | :--- | :--- | :--- | :--- |
 | F1 | Theme + new white sidebar (nav: Dashboard, Content calendar, Clients, Approvals + count, Team, Social growth, Reports; "My clients" list) | Calendar (left nav) | none | All admin and team pages use the new theme; nothing broken |
-| F2 | Onboarding wizard, 6 steps (business, audience, deliverables per platform with live total, brand, team + client login, review → "Save & generate calendar") | Onboarding | onboard, generate | New client saved, calendar generated, errors shown per field |
+| F2 | Onboarding wizard, 6 steps (business, audience, deliverables per platform with live total, brand, team + client login, review → "Save & generate calendar" or "Save & upload Excel") | Onboarding | onboard, generate, import | New client saved, calendar generated, errors shown per field |
 | F3 | Content calendar: month grid, platform badges, status colours, quota bars, platform / status / member filters, right "Selected item" panel, Month / List views | Calendar | calendars, items | Real items show; filters work; clicking an item opens the panel |
 | F4 | Excel import: upload → pick sheet → preview with error rows → confirm | (new) | import (`dry_run` then save) | The November sheet shows a preview; confirm saves it |
 | F5 | Creative workspace: brief, caption, specs, 7-step tracker, versions, Approve / Request changes (reason box), chat with "Team chat · internal" and "Client suggestions" tabs | Creative | items, transition, comments, versions | Each role sees only its allowed buttons; reject needs a reason |
@@ -247,5 +264,5 @@ Merge to `main` only when Tushar says so.
 ## 7. Open questions (defaults used until answered)
 
 1. Which 2 clients to import first? Default: **International School** and **Kohinoor**.
-2. Excel status: default **DONE → PUBLISHED** and **PENDING / empty → IN_PROGRESS** (November is a past month).
+2. Excel status: **DONE → PUBLISHED**, **PENDING → IN_PROGRESS**, **empty → DRAFT** (so a future month imports as a plan).
 3. Should the admin step be ADMIN only, or can a MANAGER also do `admin_approve`? Default: **ADMIN only**.

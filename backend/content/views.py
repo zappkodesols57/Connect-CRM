@@ -3,6 +3,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
@@ -18,10 +19,13 @@ from .models import CalendarItem, ItemActivity, MonthlyCalendar
 from .serializers import (
     CalendarItemSerializer,
     GenerateCalendarSerializer,
+    ImportCalendarSerializer,
     ItemActivitySerializer,
     MonthlyCalendarListSerializer,
     MonthlyCalendarSerializer,
+    SheetListSerializer,
 )
+from .excel_import import SheetImportError, open_workbook, parse_sheet, preview, save_import, sheet_names
 from .services import GenerateError, generate_calendar, month_name
 
 # What each role may change on a calendar item (admin/manager may change everything)
@@ -97,6 +101,48 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             "items__assigned_to", "items__activities"
         ).get(pk=cal.pk)
         return Response(MonthlyCalendarSerializer(cal).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="import/sheets", parser_classes=[MultiPartParser, FormParser])
+    def import_sheets(self, request):
+        """Step 1 of the Excel import: list the sheet names in the uploaded file."""
+        serializer = SheetListSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            workbook = open_workbook(serializer.validated_data["file"])
+        except SheetImportError as exc:
+            return Response({"file": [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"sheets": sheet_names(workbook)})
+
+    @action(detail=False, methods=["post"], url_path="import", parser_classes=[MultiPartParser, FormParser])
+    def import_excel(self, request):
+        """Step 2: dry_run=true (default) returns a preview + row errors; dry_run=false saves the calendar."""
+        serializer = ImportCalendarSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            workbook = open_workbook(data["file"])
+            parsed = parse_sheet(workbook, data["sheet"], data["year"], data["month"])
+            result = {
+                "sheet": parsed.sheet,
+                "rows_ok": len(parsed.rows),
+                "rows_failed": len(parsed.errors),
+                "errors": parsed.errors,
+                "content_count": parsed.counts,
+                "preview": preview(parsed),
+                "saved": False,
+                "calendar": None,
+            }
+            if not data["dry_run"]:
+                if not parsed.rows:
+                    return Response({"detail": "No valid rows to import."}, status=status.HTTP_400_BAD_REQUEST)
+                cal = save_import(
+                    parsed, data["client"], data["year"], data["month"], data["platform"],
+                    replace=data["replace"], set_deliverables=data["set_deliverables"],
+                )
+                result.update(saved=True, calendar=cal.id, preview=[])
+        except SheetImportError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(result, status=status.HTTP_201_CREATED if result["saved"] else status.HTTP_200_OK)
 
 
 class CalendarItemPermission(BasePermission):
