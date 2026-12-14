@@ -1,0 +1,230 @@
+# Connect CRM: Client Onboarding + Content Calendar + Approvals (plan)
+
+Date: 14/12/2026
+Design reference: "connectCRM UI design" (6 screens: Main, Calendar, Creative, Onboarding, Admin, Client).
+Data reference: `november calender.xlsx` (the team's real monthly calendars, 13 client sheets).
+
+Who does what:
+- **Backend** (Tushar + Claude): Django / DRF, tasks B1–B7.
+- **Frontend** (frontend dev): React, tasks F1–F7.
+
+How we work in parallel: **contract first.** Section 4 fixes the API shape now. The frontend dev builds
+against it (mock data with the same JSON). When a backend task is done, the frontend task switches to the
+real API. If the contract has to change, the backend side updates this file first and tells the frontend dev.
+
+---
+
+## 1. Decisions (fixed)
+
+| Topic | Decision |
+| :--- | :--- |
+| Roles | ADMIN, MANAGER, EMPLOYEE, CLIENT. **Team Lead = MANAGER** (no new role). |
+| Platforms | Same as Social: INSTAGRAM, FACEBOOK, YOUTUBE, LINKEDIN, PINTEREST. |
+| Approval | **Every** item (post, carousel, reel, story, video) goes through the full chain. |
+| Excel | The team's current sheet format is the import format. Columns are found by **header name**, not by position. |
+| Dates | API sends ISO (`2026-11-01`). UI shows DD/MM/YYYY. Time zone IST (Asia/Kolkata). |
+| Lists | Server-side pagination everywhere (`page`, `page_size`, max 100). |
+
+Defaults still to confirm (see section 7): the 2 clients to import, the meaning of DONE / PENDING, and the branch name.
+
+---
+
+## 2. Approval flow (every item)
+
+```
+DRAFT ─► IN_PROGRESS ─► SUBMITTED ─► INTERNAL_APPROVED ─► READY_FOR_CLIENT ─► APPROVED ─► PUBLISHED
+            ▲            (Manager       (Admin review)      (Client review)     (client ok)  (posted link)
+            │             / TL review)
+            └──────────── CHANGES_REQ ◄── a reject from any review step (reason required)
+```
+
+| Action | From status | To status | Who can do it | Extra |
+| :--- | :--- | :--- | :--- | :--- |
+| `start` | DRAFT, CHANGES_REQ | IN_PROGRESS | assigned EMPLOYEE, MANAGER, ADMIN | |
+| `submit` | IN_PROGRESS, CHANGES_REQ | SUBMITTED | assigned EMPLOYEE, MANAGER, ADMIN | needs a version link (from B6), or `media_url` until B6 |
+| `tl_approve` | SUBMITTED | INTERNAL_APPROVED | MANAGER of that client, ADMIN | |
+| `admin_approve` | INTERNAL_APPROVED | READY_FOR_CLIENT | ADMIN | client can see it from now on |
+| `client_approve` | READY_FOR_CLIENT | APPROVED | CLIENT (own client only) | |
+| `reject` | SUBMITTED, INTERNAL_APPROVED, READY_FOR_CLIENT | CHANGES_REQ | the reviewer of that step | `reason` **required** |
+| `publish` | APPROVED | PUBLISHED | MANAGER, ADMIN | `posted_url` required |
+
+Rules:
+- Every action writes one `ItemActivity` row (who, what, when, reason). This is the audit trail.
+- A CLIENT sees only items in READY_FOR_CLIENT, APPROVED and PUBLISHED, and only CLIENT-visible comments.
+
+---
+
+## 3. Backend tasks (Tushar + Claude)
+
+Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → code → tests (when Tushar says "run test") → short note.
+
+### B1. Client onboarding (full)
+- `Client` new fields:
+  - about, location, contact_name, contact_email, contact_phone
+  - contract_start, contract_end
+  - target_audience, goals, tone_of_voice (comma list), fonts, dos, donts
+  - posting_days (e.g. `MON,WED,FRI,SAT`), posting_time (e.g. `18:30`)
+  - `team_lead` (FK → MANAGER user), `team_members` (M2M → EMPLOYEE users)
+- New table `ClientDeliverable` (prefix rule): client, platform, format, count_per_month. Unique on (client, platform, format).
+- Formats: POST, CAROUSEL, REEL, STORY, VIDEO, SHORT.
+- Old fields `target_creatives / target_reels / target_stories` are filled from the deliverables, so the old screens keep working.
+- One API call creates or updates client + deliverables + team + client login.
+- **Done when:** the onboarding API saves everything, a wrong value gives a clear field error, and tests pass.
+
+### B2. Calendar create
+- `CalendarItem` new fields: `platform`, `content` (the idea or copy text), `reference_url`, `posted_url`, `due_date`.
+- `POST /api/content/calendars/generate/`: from the deliverables and posting days, create one item per deliverable in the month.
+  - Spread items over the posting days.
+  - Mark Indian festival / special days only if they are filled in by hand (no external API).
+- The calendar list and detail return the items, with `?client=&month=&year=` filters.
+- **Done when:** generate for a client with 20 creatives + 10 reels gives 30 items on the right days. Running it twice does not create duplicates.
+
+### B3. Excel import + 2 real clients
+- `POST /api/content/calendars/import/` (multipart: file, sheet, client, month, year, `dry_run`).
+  - Finds the header row ("Sr. No" + "Date").
+  - Maps columns by header name: Date, Days, Special Day, Content Pillar, Type, Content, Script, Visual, Status, Reference / Link, Reel bytes, Caption.
+  - Columns without a header are guessed from their data: DONE/PENDING → status, http links → reference_url.
+  - Reads "Content count" at the top (creatives / reel / stories) into the deliverables.
+  - Type mapping: IMAGE / post → POST, Crousel Post → CAROUSEL, REEL → REEL, STORY → STORY.
+  - `dry_run=true` returns a preview and a row-wise error list, and saves nothing.
+- Command: `uv run python manage.py import_calendar "<file>" --sheet "<name>" --client <slug> --month 11 --year 2026`.
+- Import November 2026 for **2 real clients** (default: International School and Kohinoor) into the local DB, then check them.
+- A clean template `doc/templates/calendar_template.xlsx` for the team to use from next month.
+- **Done when:** both sheets import with the right dates, types and statuses, the error list is correct for bad rows, and running it again does not duplicate.
+
+### B4. Approval workflow
+- `POST /api/content/items/{id}/transition/` with `{action, reason?, posted_url?}` follows the table in section 2.
+- `POST /api/content/items/bulk-transition/` with `{ids:[], action}` (approve only, no reject).
+- `GET /api/content/approvals/?step=tl|admin|client` returns the role's queue with `waiting_hours`.
+- **Done when:** every allowed and blocked move is tested per role, a reject without a reason gives 400, and the audit rows are written.
+
+### B5. Comments / chat per item
+- `ItemActivity` new field `visibility`: INTERNAL (team chat) or CLIENT (client suggestions).
+- New field `attachment_url` (link to an image, video, PDF or Drive file).
+- `GET /api/content/items/{id}/comments/?visibility=` and `POST` to the same URL.
+- A CLIENT can read and write only CLIENT comments.
+- **Done when:** a client can never get INTERNAL comments (tested).
+
+### B6. Versions (link first)
+- New table `CreativeVersion`: item, version_no (auto 1, 2, 3…), file_url, note, uploaded_by, created_at.
+- `GET/POST /api/content/items/{id}/versions/`.
+- Real file upload comes later, because server storage must be decided first.
+
+### B7. Dashboard API
+- `GET /api/content/dashboard/?month=12&year=2026` returns:
+  - KPIs: active clients, items this month, posted count, waiting for my approval, overdue, first-time client approval %
+  - pipeline counts per status
+  - client progress (done / total / late)
+  - team workload (open items per member)
+
+---
+
+## 4. API contract (frontend builds on this)
+
+All calls use the session cookie and the `X-CSRFToken` header (already done in `frontend/src/api/http.ts`).
+Errors look like this: `{"field_name": ["message"]}` or `{"detail": "message"}`.
+
+**Onboard client**: `POST /api/clients/onboard/` (ADMIN, MANAGER). Use `PATCH /api/clients/{id}/onboard/` to edit.
+```json
+{
+  "name": "Prerna International School", "industry": "Education", "website_url": "https://...",
+  "about": "...", "location": "Nagpur", "contact_name": "...", "contact_email": "...", "contact_phone": "9xxxxxxxxx",
+  "contract_start": "2026-12-01", "contract_end": "2027-11-30",
+  "target_audience": "...", "goals": "...", "tone_of_voice": ["Warm", "Local"],
+  "primary_color": "#7A2E0E", "secondary_color": "#F79009", "fonts": "Poppins, Lora",
+  "dos": "...", "donts": "...", "guidelines": "...",
+  "posting_days": ["MON", "WED", "FRI", "SAT"], "posting_time": "18:30",
+  "deliverables": [
+    {"platform": "INSTAGRAM", "format": "POST", "count_per_month": 20},
+    {"platform": "INSTAGRAM", "format": "REEL", "count_per_month": 10},
+    {"platform": "INSTAGRAM", "format": "STORY", "count_per_month": 30}
+  ],
+  "team_lead": 3, "team_members": [5, 7],
+  "client_login": {"username": "prerna", "password": "..."}
+}
+```
+Response `201`: the full client with `id`, `slug`, `deliverables`, `team_lead`, `team_members`.
+
+**Generate calendar**: `POST /api/content/calendars/generate/` with `{"client": 5, "month": 12, "year": 2026}`.
+The response is the calendar with `items`.
+
+**Calendar + items**: `GET /api/content/calendars/?client=5&month=12&year=2026` and `GET /api/content/items/?calendar=9&platform=&status=&assigned_to=&page=1`.
+```json
+{
+  "id": 41, "calendar": 9, "sr_no": 3, "scheduled_date": "2026-12-03", "scheduled_time": "18:30",
+  "special_day": "", "content_pillar": "Festive", "platform": "INSTAGRAM", "format": "REEL",
+  "content": "More than just a Diwali craft...", "visual_brief": "...", "reel_bytes_script": "...",
+  "caption": "...", "hashtags": "...", "reference_url": "https://...",
+  "status": "SUBMITTED", "assigned_to": {"id": 5, "name": "Prachi"}, "due_date": "2026-12-01",
+  "latest_version": {"version_no": 2, "file_url": "https://..."}, "posted_url": null,
+  "comment_counts": {"internal": 4, "client": 1}
+}
+```
+Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields; status only through `transition`).
+
+**Excel import**: `POST /api/content/calendars/import/` (multipart: `file`, `sheet`, `client`, `month`, `year`, `dry_run`).
+```json
+{"sheet": "international calender", "rows_ok": 30, "rows_failed": 1,
+ "errors": [{"row": 34, "message": "Date missing"}], "preview": [ /* items */ ], "saved": false}
+```
+
+**Approval**: `POST /api/content/items/{id}/transition/` with `{"action": "reject", "reason": "Logo too close to edge"}`.
+The response is the updated item. Use `POST /api/content/items/bulk-transition/` and `GET /api/content/approvals/?step=tl` as in B4.
+
+**Comments**: `GET|POST /api/content/items/{id}/comments/?visibility=INTERNAL`.
+```json
+{"id": 1, "visibility": "INTERNAL", "text": "@Prachi check PDF p.4", "attachment_url": "https://...",
+ "user": {"id": 3, "name": "Shreya", "role": "MANAGER"}, "action": "COMMENT", "created_at": "2026-12-14T09:15:00+05:30"}
+```
+System rows (status changes) have `action` = `SUBMIT`, `TL_APPROVE`, `REJECT` and so on.
+
+**Versions**: `GET|POST /api/content/items/{id}/versions/` with `{"file_url": "...", "note": "..."}`.
+
+**Dashboard**: `GET /api/content/dashboard/?month=12&year=2026`.
+
+---
+
+## 5. Frontend tasks (frontend dev)
+
+Use the design's look:
+- Background `#F5F6F8`; white cards with a 1px `#E4E7EC` border and 14px radius.
+- Primary colour indigo `#4F46E5`.
+- Fonts: Inter (text) and Space Grotesk (headings).
+- Status colours as in the design's Calendar legend.
+- Use the real data and names, not the design's sample data (Brew Haven and so on).
+- Follow the project rules: DD/MM/YYYY dates, an eye toggle on every password field, server-side pagination, and `.strip()`-safe inputs.
+
+| # | Task | Screen in the design | API | Done when |
+| :--- | :--- | :--- | :--- | :--- |
+| F1 | Theme + new white sidebar (nav: Dashboard, Content calendar, Clients, Approvals + count, Team, Social growth, Reports; "My clients" list) | Calendar (left nav) | none | All admin and team pages use the new theme; nothing broken |
+| F2 | Onboarding wizard, 6 steps (business, audience, deliverables per platform with live total, brand, team + client login, review → "Save & generate calendar") | Onboarding | onboard, generate | New client saved, calendar generated, errors shown per field |
+| F3 | Content calendar: month grid, platform badges, status colours, quota bars, platform / status / member filters, right "Selected item" panel, Month / List views | Calendar | calendars, items | Real items show; filters work; clicking an item opens the panel |
+| F4 | Excel import: upload → pick sheet → preview with error rows → confirm | (new) | import (`dry_run` then save) | The November sheet shows a preview; confirm saves it |
+| F5 | Creative workspace: brief, caption, specs, 7-step tracker, versions, Approve / Request changes (reason box), chat with "Team chat · internal" and "Client suggestions" tabs | Creative | items, transition, comments, versions | Each role sees only its allowed buttons; reject needs a reason |
+| F6 | Admin dashboard: KPI cards, pipeline bar, approval queue with checkboxes + bulk approve, client progress, team workload | Admin | dashboard, approvals, bulk-transition | The numbers match the DB; bulk approve works |
+| F7 | Client portal: "Ready for your review" list, big preview, Approve / Suggest changes, suggestion thread; tabs To review / Calendar / Posted | Client | items, transition, comments | The client sees only items ready for them, never internal chat |
+
+Order: F1 now (needs no API), then F2 + F3 (after B1 + B2), then F4 (B3), then F5 + F7 (B4 + B5), then F6 (B7).
+
+---
+
+## 6. Timeline (order, not dates)
+
+| Step | Backend | Frontend |
+| :--- | :--- | :--- |
+| 1 | B1 onboarding | F1 theme + sidebar |
+| 2 | B2 calendar generate | F2 wizard (on mock data, then the real API) |
+| 3 | B3 Excel import + 2 real clients | F3 calendar (real data from the 2 clients) |
+| 4 | B4 approvals + B5 comments | F4 import screen, F5 creative workspace |
+| 5 | B7 dashboard, B6 versions | F6 dashboard, F7 client portal |
+
+Branches: backend `feature/onboarding-calendar`; frontend `feature/ui-redesign`. Both start from `feature/team-members`.
+Merge to `main` only when Tushar says so.
+
+---
+
+## 7. Open questions (defaults used until answered)
+
+1. Which 2 clients to import first? Default: **International School** and **Kohinoor**.
+2. Excel status: default **DONE → PUBLISHED** and **PENDING / empty → IN_PROGRESS** (November is a past month).
+3. Should the admin step be ADMIN only, or can a MANAGER also do `admin_approve`? Default: **ADMIN only**.
