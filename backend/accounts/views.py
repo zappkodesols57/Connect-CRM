@@ -2,15 +2,23 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.db.models import Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
-from rest_framework import status
+from rest_framework import status, viewsets
 from rest_framework.generics import get_object_or_404
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .permissions import IsAdminRole
-from .serializers import ClientUserCreateSerializer, LoginSerializer, MeSerializer, SetPasswordSerializer
+from .permissions import IsAdminRole, is_admin, is_team
+from .serializers import (
+    TEAM_MEMBER_ROLES,
+    ClientUserCreateSerializer,
+    LoginSerializer,
+    MeSerializer,
+    SetPasswordSerializer,
+    TeamMemberAdminSerializer,
+)
 
 User = get_user_model()
 
@@ -115,3 +123,44 @@ class SetPasswordView(APIView):
         user.set_password(serializer.validated_data["password"])
         user.save(update_fields=["password"])
         return Response({"detail": "Password updated."})
+
+
+class TeamMemberPagination(PageNumberPagination):
+    page_size = 25
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+class TeamMemberPermission(IsAdminRole):
+    """The whole team may read the list (task assignment); only ADMIN may add or edit."""
+
+    message = "Only an admin can add or change team members."
+
+    def has_permission(self, request, view):
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return is_team(request)
+        return is_admin(request)
+
+
+class TeamMemberViewSet(viewsets.ModelViewSet):
+    """GET/POST /api/auth/team-members/, GET/PATCH /api/auth/team-members/<id>/.
+
+    No delete: set is_active=false instead, so the member cannot log in but past work keeps its owner.
+    Non-admins see active members only. Filter with ?active=true|false.
+    """
+
+    serializer_class = TeamMemberAdminSerializer
+    permission_classes = [TeamMemberPermission]
+    pagination_class = TeamMemberPagination
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        qs = User.objects.filter(role__in=TEAM_MEMBER_ROLES).order_by("-is_active", "first_name", "last_name")
+        active = (self.request.query_params.get("active") or "").strip().lower()
+        if not is_admin(self.request):
+            return qs.filter(is_active=True)
+        if active in ("true", "1"):
+            qs = qs.filter(is_active=True)
+        elif active in ("false", "0"):
+            qs = qs.filter(is_active=False)
+        return qs

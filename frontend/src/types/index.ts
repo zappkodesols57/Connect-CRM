@@ -60,6 +60,7 @@ export interface Employee {
   avatar_color?: string;
   is_manager?: boolean;
   can_assign_tasks?: boolean;
+  is_active?: boolean;
 }
 
 export interface MonthlyCalendar {
@@ -218,4 +219,34 @@ export interface ShootSchedule {
   status: 'UPCOMING' | 'COMPLETED' | 'CANCELLED';
   reminder_note?: string;
   created_at: string;
+}
+
+// Agency team member as the admin manages it (/api/auth/team-members/)
+export interface TeamMemberRecord {
+  id: number;
+  username: string;
+  name: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  mobile_number: string;
+  designation: string;
+  team_group: string;
+  role: 'MANAGER' | 'EMPLOYEE';
+  can_assign_tasks: boolean;
+  is_active: boolean;
+  avatar_color: string;
+  date_joined: string;
+}
+
+export interface TeamMemberCreatePayload {
+  first_name: string;
+  last_name: string;
+  email: string;
+  mobile_number: string;
+  designation: string;
+  team_group: string;
+  role: 'MANAGER' | 'EMPLOYEE';
+  can_assign_tasks: boolean;
+  password: string;
 }

@@ -15,10 +15,10 @@
 | 3 | Backend Auth, Roles & Permissions (Phase A) | `feature/backend-auth` | `04ec2aa` | ✅ Done, pushed |
 | 4 | Simple Dev Error Logging | `feature/error-logging` | `d1d266c` | ✅ Done, **not pushed yet** |
 
-**Branch chain:** `main` → `feature/client-onboarding` → `feature/backend-auth` → `feature/error-logging`.
-Each branch contains the previous one. **`feature/error-logging` has everything.** Nothing is merged into `main` yet.
+**Branch chain:** `main` → `feature/client-onboarding` → `feature/backend-auth` → `feature/error-logging` → `feature/team-members`.
+Each branch contains the previous one. **`feature/team-members` has everything.** Nothing is merged into `main` yet.
 
-**Tests:** `cd backend && uv run python manage.py test` → 52 tests, all pass. `cd frontend && npm run build` → passes.
+**Tests:** `cd backend && uv run python manage.py test` → 59 tests, all pass. `cd frontend && npm run build` → passes.
 
 ---
 
@@ -88,3 +88,22 @@ Each branch contains the previous one. **`feature/error-logging` has everything.
 - `frontend/src/api/devLogger.ts`: catches JS errors, unhandled promises, API 5xx and network failures. Runs only in `npm run dev`.
 - Live view: `Get-Content backend/logs/errors.log -Wait -Tail 20`
 - Tests: `backend/zkconnect/tests.py`.
+
+## 5. Team Members: admin adds employees (branch `feature/team-members`, not committed yet)
+- Replaces the fake "ZEMS Live Sync" (there was no real ZEMS API). Admin manages the team in the CRM itself.
+- Backend: `TeamMemberViewSet` at `/api/auth/team-members/` (`backend/accounts/views.py`, `TeamMemberAdminSerializer` in `serializers.py`).
+  - ADMIN can list, add and PATCH.
+  - Team members can only read the active list. Clients get 403.
+  - No delete: `is_active=false` blocks login and keeps past work.
+  - Mobile must be 10 digits and unique; it is the Team portal login ID.
+  - Username = email, or `team<mobile>` when there is no email.
+  - Password is set only when creating; later use set-password.
+- Frontend:
+  - `api/teamApi.ts`, `components/AddTeamMemberModal.tsx` (password field with eye toggle).
+  - `AdminTeamView.tsx`: Add button, Active/Inactive badge, Deactivate/Activate. The Manager toggle now saves `can_assign_tasks` to the DB.
+  - `App.tsx` loads the team from the DB after login (no more `INITIAL_EMPLOYEES`). Inactive members are hidden from assign lists.
+- Tests: 7 new tests in `backend/accounts/tests.py` (`TeamMemberApiTests`). Browser E2E checked:
+  - add member; duplicate mobile shows an error;
+  - Manager toggle survives a refresh;
+  - the new member can log in;
+  - after Deactivate, login is blocked.

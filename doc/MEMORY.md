@@ -21,7 +21,7 @@ Stack: `frontend/` React 19 + Vite + TypeScript + Tailwind · `backend/` Django 
 ```powershell
 cd backend;  uv run python manage.py migrate;  uv run python manage.py runserver 8001
 cd frontend; npm install; npm run dev        # http://localhost:5174
-cd backend;  uv run python manage.py test    # 52 tests, all must pass
+cd backend;  uv run python manage.py test    # 59 tests, all must pass
 cd frontend; npm run build                   # tsc + vite build, must pass
 ```
 Errors while developing are written to `backend/logs/errors.log` (backend tracebacks + `[FRONTEND]` browser errors).
@@ -43,10 +43,11 @@ Errors while developing are written to `backend/logs/errors.log` (backend traceb
 - `POST /api/auth/login/` with `{portal: admin|team|client, identifier, password}`.
   admin = username/email (role ADMIN) · team = mobile number (MANAGER/EMPLOYEE) · client = username (CLIENT linked to a client).
 - `GET /api/auth/me/` restores the session on refresh. `POST /api/auth/logout/`. `GET /api/auth/csrf/` sets the cookie.
-- Admin only: `POST /api/auth/client-users/` (create a client login), `POST /api/auth/users/<id>/set-password/`.
+- Admin only: `POST /api/auth/client-users/` (create a client login), `POST /api/auth/users/<id>/set-password/`,
+  `POST/PATCH /api/auth/team-members/` (add/edit team member, Manager rights, deactivate; no delete). Team may GET (active only).
 - Frontend: always call APIs through `frontend/src/api/http.ts` (`apiJson` / `apiFetch`). It adds the cookie and CSRF and handles 401.
 - `App.tsx`: `startSession(user)` maps the server role to UI roles (`admin` / `team` / `client`).
-  A team user is matched to `INITIAL_EMPLOYEES` by mobile number.
+  The team list comes from `GET /api/auth/team-members/` (`frontend/src/api/teamApi.ts`); the logged-in team user is matched by DB id.
 
 ### Roles and access (enforced in backend, `backend/accounts/permissions.py`)
 | Feature | Admin | Manager | Employee | Client |
@@ -65,7 +66,7 @@ Use `ClientScopedQuerysetMixin` + `client_lookup` on every new client-related vi
 `/api/content/calendars|items|activities/` · `/api/dev/frontend-log/` (DEBUG only) · `/admin/` (Django admin)
 
 ### Data that is still ONLY in browser state (lost on refresh!)
-Calendars, posts/reels (calendar items), ad-hoc tasks, team chat, shoot schedules, attendance, employees list.
+Calendars, posts/reels (calendar items), ad-hoc tasks, team chat, shoot schedules, attendance.
 The backend models for calendars/items/tasks exist, but the frontend does not use them yet.
 
 ## 5. NEXT WORK (in this order) — pending list
@@ -87,8 +88,8 @@ The backend models for calendars/items/tasks exist, but the frontend does not us
 8. **Audit log**: who changed social numbers, and when.
 9. **AI phase (later)**: AI auto-fill for Brand Hub, AI next-month calendar planning, AI client review.
 
-Small cleanups: `frontend/src/components/ClientLogin.tsx` is unused (old login). The team portal still uses mock
-`INITIAL_EMPLOYEES` IDs (1634...), which differ from the DB user IDs (1–8).
+Small cleanups: `frontend/src/components/ClientLogin.tsx` is unused (old login). `INITIAL_EMPLOYEES` in mockData.ts is no
+longer used by App (team now comes from the DB). DB user `zappadmin` is an EMPLOYEE with no name or password set (deactivate it?).
 
 ## 6. Gotchas
 - The `runserver` autoreload keeps `backend/logs/*.log` open on Windows, so the files cannot be deleted while it runs (use `Clear-Content`).

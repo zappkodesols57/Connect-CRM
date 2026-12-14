@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { TeamLoginPage } from './pages/TeamLoginPage';
@@ -26,7 +26,6 @@ import { PrivacyPolicy } from './pages/PrivacyPolicy';
 import { TermsOfService } from './pages/TermsOfService';
 import {
   INITIAL_CLIENTS,
-  INITIAL_EMPLOYEES,
   INITIAL_ADHOC_TASKS,
   INITIAL_CHAT_MESSAGES,
   INITIAL_SHOOT_SCHEDULES,
@@ -34,6 +33,7 @@ import {
 import { crmApi, ClientCreatePayload } from './api/crmApi';
 import { authApi } from './api/authApi';
 import { setUnauthorizedHandler } from './api/http';
+import { teamApi, toEmployee as memberToEmployee } from './api/teamApi';
 import {
   AuthUser,
   Client,
@@ -44,6 +44,8 @@ import {
   MediaFormat,
   ChatMessage,
   ShootSchedule,
+  TeamMemberCreatePayload,
+  TeamMemberRecord,
 } from './types';
 
 interface AuthSession {
@@ -61,7 +63,9 @@ const MainApp: React.FC = () => {
 
 
   // Agency Employees state with dynamic role and permission management
-  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  // Inactive members stay visible on the admin Team page only, never in assign lists
+  const activeEmployees = useMemo(() => employees.filter((e) => e.is_active !== false), [employees]);
 
   // Authentication session (restored from the Django session cookie on page load)
   const [auth, setAuth] = useState<AuthSession | null>(null);
@@ -115,9 +119,21 @@ const MainApp: React.FC = () => {
     return withCalendars;
   };
 
-  // Team member from the server, matched to the local employee profile by mobile number
-  const toEmployee = (user: AuthUser): Employee => {
-    const local = employees.find((e) => e.mobile_number === user.mobile_number);
+  // Agency team from the DB (admin and team only; clients never get this list)
+  const loadEmployees = async (): Promise<Employee[]> => {
+    try {
+      const list = (await teamApi.list()).map(memberToEmployee);
+      setEmployees(list);
+      return list;
+    } catch (err) {
+      console.error('Could not load team members from server:', err);
+      return [];
+    }
+  };
+
+  // Logged-in team member, taken from the loaded team list (falls back to the session user)
+  const toEmployee = (user: AuthUser, team: Employee[]): Employee => {
+    const local = team.find((e) => e.id === user.id);
     const base: Employee = local ?? {
       id: user.id,
       user_id: user.mobile_number,
@@ -141,6 +157,8 @@ const MainApp: React.FC = () => {
       console.error('Could not load clients from server:', err);
     }
 
+    const team = user.role === 'CLIENT' ? [] : await loadEmployees();
+
     if (user.role === 'ADMIN') {
       setAuth({ role: 'admin', name: user.name });
       setAdminTab('dashboard');
@@ -154,7 +172,7 @@ const MainApp: React.FC = () => {
       setClientTab('calendar');
       return '/client';
     }
-    const emp = toEmployee(user);
+    const emp = toEmployee(user, team);
     setAuth({ role: 'team', employee: emp, name: `${emp.first_name} ${emp.last_name}`.trim() || user.name });
     return '/team';
   };
@@ -172,6 +190,7 @@ const MainApp: React.FC = () => {
   const clearSession = () => {
     setAuth(null);
     setClients(INITIAL_CLIENTS); // never show the previous user's data
+    setEmployees([]);
     setAdminSelectedClient(null);
   };
 
@@ -455,24 +474,37 @@ const MainApp: React.FC = () => {
     setShootSchedules((prev) => [created, ...prev]);
   };
 
-  // Handler for Admin toggling manager/task assignment access for an employee
-  const handleToggleManagerAccess = (employeeId: number) => {
-    setEmployees((prev) =>
-      prev.map((emp) => {
-        if (emp.id !== employeeId) return emp;
-        const newIsManager = !(emp.is_manager || emp.can_assign_tasks);
-        const updated: Employee = {
-          ...emp,
-          is_manager: newIsManager,
-          can_assign_tasks: newIsManager,
-        };
-        // Also update live session if this employee is currently logged in
-        if (auth?.role === 'team' && auth.employee?.id === employeeId) {
-          setAuth((prevAuth) => (prevAuth ? { ...prevAuth, employee: updated } : null));
-        }
-        return updated;
-      })
-    );
+  // Admin changes a team member on the server, then updates the list (and the live session if it is them)
+  const applyMemberUpdate = (record: TeamMemberRecord) => {
+    const updated = memberToEmployee(record);
+    setEmployees((prev) => prev.map((emp) => (emp.id === updated.id ? updated : emp)));
+    if (auth?.role === 'team' && auth.employee?.id === updated.id) {
+      setAuth((prevAuth) => (prevAuth ? { ...prevAuth, employee: updated } : null));
+    }
+  };
+
+  const handleToggleManagerAccess = async (employeeId: number) => {
+    const emp = employees.find((e) => e.id === employeeId);
+    if (!emp) return;
+    try {
+      applyMemberUpdate(await teamApi.update(employeeId, { can_assign_tasks: !emp.can_assign_tasks }));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not update team member');
+    }
+  };
+
+  const handleSetMemberActive = async (employeeId: number, isActive: boolean) => {
+    try {
+      applyMemberUpdate(await teamApi.update(employeeId, { is_active: isActive }));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not update team member');
+    }
+  };
+
+  // Errors bubble up to AddTeamMemberModal, which shows them inline
+  const handleAddTeamMember = async (payload: TeamMemberCreatePayload) => {
+    const created = memberToEmployee(await teamApi.create(payload));
+    setEmployees((prev) => [...prev, created].sort((a, b) => a.first_name.localeCompare(b.first_name)));
   };
 
   // Helper to determine active user identity and role for internal chat drawer
@@ -608,7 +640,7 @@ const MainApp: React.FC = () => {
               ? 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
               : 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=800&q=80',
           uploaded_asset_url: null,
-          assigned_to: INITIAL_EMPLOYEES[1],
+          assigned_to: activeEmployees[0] ?? null,
         });
         sr++;
       }
@@ -724,7 +756,7 @@ const MainApp: React.FC = () => {
         <Route path="/terms" element={<TermsOfService />} />
         
         {/* Landing Hub */}
-        <Route path="/" element={<LandingHubPage clients={clients} employees={employees} />} />
+        <Route path="/" element={<LandingHubPage clients={clients} employees={activeEmployees} />} />
 
         {/* Dedicated Login Routes */}
         <Route
@@ -765,7 +797,7 @@ const MainApp: React.FC = () => {
                   }}
                   onExportExcel={handleExportExcel}
                   onSignOut={handleSignOut}
-                  teamCount={employees.length}
+                  teamCount={activeEmployees.length}
                   onOpenChat={() => {
                     setChatInitialClient('ALL');
                     setIsChatOpen(true);
@@ -778,7 +810,7 @@ const MainApp: React.FC = () => {
                   {adminTab === 'dashboard' && (
                     <AdminDashboard
                       clients={clients}
-                      employees={employees}
+                      employees={activeEmployees}
                       onOpenClient={(client) => {
                         setAdminSelectedClient(client);
                         setAdminTab('calendars');
@@ -845,6 +877,8 @@ const MainApp: React.FC = () => {
                         setAdminTab('calendars');
                       }}
                       onToggleManagerAccess={handleToggleManagerAccess}
+                      onSetMemberActive={handleSetMemberActive}
+                      onAddTeamMember={handleAddTeamMember}
                     />
                   )}
                 </main>
@@ -862,7 +896,7 @@ const MainApp: React.FC = () => {
             auth?.role === 'team' && auth.employee ? (
               <TeamPortalView
                 currentEmployee={auth.employee}
-                employees={employees}
+                employees={activeEmployees}
                 clients={clients}
                 adHocTasks={adHocTasks}
                 onUpdateCalendarItem={handleUpdateCalendarItem}

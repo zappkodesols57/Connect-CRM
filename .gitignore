@@ -90,3 +90,6 @@ scratch/
 ehthumbs.db
 Thumbs.db
 desktop.ini
+
+# Design export from the UI designer (kept local)
+connectCRM UI design-project.zip
