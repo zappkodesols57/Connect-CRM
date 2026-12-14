@@ -28,6 +28,7 @@ from .serializers import (
     MonthlyCalendarSerializer,
     SheetListSerializer,
     BulkTransitionSerializer,
+    ClientVersionSerializer,
     CommentSerializer,
     VersionCreateSerializer,
     VersionSerializer,
@@ -321,8 +322,9 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             return Response(VersionSerializer(version).data, status=status.HTTP_201_CREATED)
 
         queryset = item.versions.select_related("uploaded_by").order_by("-version_no")
-        queryset = queryset[:1] if is_client(request) else queryset[:MAX_VERSIONS_LISTED]
-        return Response(VersionSerializer(queryset, many=True).data)
+        if is_client(request):  # latest version only, without the internal note or the uploader
+            return Response(ClientVersionSerializer(queryset[:1], many=True).data)
+        return Response(VersionSerializer(queryset[:MAX_VERSIONS_LISTED], many=True).data)
 
     @action(detail=False, methods=["post"], url_path="bulk-transition")
     def bulk_transition(self, request):

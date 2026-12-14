@@ -246,7 +246,7 @@ To change them, the reviewer rejects the item first (`CHANGES_REQ`). Planning fi
 {"id": 3, "item": 41, "version_no": 2, "file_url": "https://...", "note": "...",
  "uploaded_by": {"id": 5, "name": "Prachi", "role": "EMPLOYEE"}, "created_at": "..."}
 ```
-- GET returns newest first (max 50). A CLIENT gets only the latest version.
+- GET returns newest first (max 50). A CLIENT gets only the latest version, and only `id`, `item`, `version_no`, `file_url`, `created_at` (no `note`, no `uploaded_by`).
 - Who can upload: the assigned member, the client's Team Lead, an admin. Only while the item is DRAFT, IN_PROGRESS or CHANGES_REQ (else `400 {"file_url": [...]}`).
 - A new version becomes the item's `media_url`, so `submit` works after it. It also adds an internal `VERSION` line in team chat.
 - Items carry `latest_version`: `{"version_no": 2, "file_url": "...", "created_at": "..."}` or `null`.

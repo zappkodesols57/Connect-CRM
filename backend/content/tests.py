@@ -722,9 +722,12 @@ class VersionApiTests(TestCase):
 
     def test_client_sees_only_latest(self):
         self.upload(self.emp, "https://drive.example/v1.png")
-        self.upload(self.emp, "https://drive.example/v2.png")
+        self.upload(self.emp, "https://drive.example/v2.png", "client hated blue, swapped")
         self.item.status = "READY_FOR_CLIENT"
         self.item.save()
         api = self.as_(self.client_user)
-        self.assertEqual([v["version_no"] for v in api.get(self.url).json()], [2])
+        rows = api.get(self.url).json()
+        self.assertEqual([v["version_no"] for v in rows], [2])
+        self.assertNotIn("note", rows[0])  # internal note stays internal
+        self.assertNotIn("uploaded_by", rows[0])
         self.assertEqual(api.post(self.url, {"file_url": "https://x.io/a.png"}, format="json").status_code, 403)

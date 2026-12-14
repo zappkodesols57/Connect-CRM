@@ -204,6 +204,15 @@ class VersionSerializer(serializers.ModelSerializer):
         return user_brief(obj.uploaded_by)
 
 
+class ClientVersionSerializer(serializers.ModelSerializer):
+    """What a CLIENT may see of a version: the file only, never the team's note or who made it."""
+
+    class Meta:
+        model = CreativeVersion
+        fields = ["id", "item", "version_no", "file_url", "created_at"]
+        read_only_fields = fields
+
+
 class VersionCreateSerializer(serializers.Serializer):
     file_url = serializers.URLField(max_length=1000)
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000, trim_whitespace=True)
