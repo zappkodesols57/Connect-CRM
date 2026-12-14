@@ -17,7 +17,8 @@ export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
 log() { echo "[deploy $(TZ=Asia/Kolkata date '+%d/%m/%Y %H:%M:%S')] $*"; }
 
 # Only one deploy at a time.
-exec 9>/tmp/connect-crm-deploy.lock
+# Lock lives in root-only /run/lock (not world-writable /tmp); >> opens without truncating.
+exec 9>>/run/lock/connect-crm-deploy.lock
 flock -n 9 || { log "Another deploy is running. Stop."; exit 1; }
 
 cd "$APP_DIR"
@@ -32,7 +33,10 @@ cd "$APP_DIR/backend"
 uv sync --frozen
 
 log "3/7 Database backup ($DB_NAME)"
-mkdir -p "$BACKUP_DIR"
+# Backups hold all client data: root-only folder (700) and files (600).
+umask 077
+install -d -m 700 "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 backup="$BACKUP_DIR/${DB_NAME}_$(TZ=Asia/Kolkata date +%Y%m%d_%H%M%S).dump"
 runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$backup"
 log "Backup: $backup ($(du -h "$backup" | cut -f1))"
