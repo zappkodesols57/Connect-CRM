@@ -29,10 +29,12 @@ from .serializers import (
     SheetListSerializer,
     BulkTransitionSerializer,
     CommentSerializer,
+    VersionCreateSerializer,
+    VersionSerializer,
     TransitionSerializer,
 )
 from . import dashboard
-from .workflow import BULK_ACTIONS, CLIENT_VISIBLE_STATUSES, STEP_STATUS, WorkflowError, apply_action
+from .workflow import add_version, BULK_ACTIONS, CLIENT_VISIBLE_STATUSES, STEP_STATUS, WorkflowError, apply_action
 from .excel_import import SheetImportError, open_workbook, parse_sheet, preview, save_import, sheet_names
 from .services import GenerateError, generate_calendar, month_name
 
@@ -48,6 +50,8 @@ LOCKED_IN_REVIEW_FIELDS = {
     "media_url", "uploaded_asset_url", "media_type", "format", "platform",
 }
 
+
+MAX_VERSIONS_LISTED = 50  # newest first; an item rarely has more than a few
 
 COMMENT_COUNTS = {
     "internal_total": Count("activities", filter=Q(activities__visibility="INTERNAL"), distinct=True),
@@ -108,7 +112,7 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
                 except GenerateError as exc:
                     raise ValidationError({"month": str(exc)})
         else:
-            items = CalendarItem.objects.select_related("assigned_to").prefetch_related("activities")
+            items = CalendarItem.objects.select_related("assigned_to").prefetch_related("activities", "versions")
             if client_user:
                 items = items.filter(status__in=CLIENT_VISIBLE_STATUSES)
             queryset = queryset.prefetch_related(Prefetch("items", queryset=items))
@@ -124,7 +128,7 @@ class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
         except GenerateError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         cal = MonthlyCalendar.objects.select_related("client").prefetch_related(
-            "items__assigned_to", "items__activities"
+            "items__assigned_to", "items__activities", "items__versions"
         ).get(pk=cal.pk)
         return Response(MonthlyCalendarSerializer(cal, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
@@ -204,7 +208,7 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     client_lookup = "calendar__client_id"
 
     pagination_class = ItemPagination
-    WORKFLOW_ACTIONS = ("transition", "bulk_transition", "approvals", "comments")
+    WORKFLOW_ACTIONS = ("transition", "bulk_transition", "approvals", "comments", "versions")
 
     def get_permissions(self):
         if self.action in self.WORKFLOW_ACTIONS:
@@ -214,6 +218,7 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = (
             CalendarItem.objects.select_related("calendar__client", "assigned_to")
+            .prefetch_related("versions")
             .annotate(**COMMENT_COUNTS)
             .order_by("scheduled_date", "sr_no", "id")
         )
@@ -267,9 +272,9 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
         except WorkflowError as exc:
             body = {exc.field: [str(exc)]} if exc.field else {"detail": str(exc)}
             return Response(body, status=exc.status_code)
-        item = CalendarItem.objects.select_related("calendar__client", "assigned_to").annotate(
-            **COMMENT_COUNTS
-        ).get(pk=item.pk)
+        item = CalendarItem.objects.select_related("calendar__client", "assigned_to").prefetch_related(
+            "versions"
+        ).annotate(**COMMENT_COUNTS).get(pk=item.pk)
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["get", "post"], url_path="comments")
@@ -297,6 +302,27 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(visibility=ItemActivity.VISIBILITY_CLIENT)
         page = self.paginate_queryset(queryset)
         return self.get_paginated_response(CommentSerializer(page, many=True).data)
+
+    @action(detail=True, methods=["get", "post"], url_path="versions")
+    def versions(self, request, pk=None):
+        """Creative versions. POST {file_url, note?} adds the next one. A CLIENT sees only the latest version."""
+        item = self.get_object()  # 404 when the user cannot see the item
+        if request.method == "POST":
+            if is_client(request):
+                return Response({"detail": "Clients cannot upload versions."}, status=status.HTTP_403_FORBIDDEN)
+            serializer = VersionCreateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            data = serializer.validated_data
+            try:
+                version = add_version(request.user, item.pk, data["file_url"], data.get("note", ""))
+            except WorkflowError as exc:
+                body = {exc.field: [str(exc)]} if exc.field else {"detail": str(exc)}
+                return Response(body, status=exc.status_code)
+            return Response(VersionSerializer(version).data, status=status.HTTP_201_CREATED)
+
+        queryset = item.versions.select_related("uploaded_by").order_by("-version_no")
+        queryset = queryset[:1] if is_client(request) else queryset[:MAX_VERSIONS_LISTED]
+        return Response(VersionSerializer(queryset, many=True).data)
 
     @action(detail=False, methods=["post"], url_path="bulk-transition")
     def bulk_transition(self, request):

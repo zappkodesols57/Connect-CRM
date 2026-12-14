@@ -660,3 +660,71 @@ class DashboardApiTests(TestCase):
         self.api.force_authenticate(self.admin)
         data = self.api.get(DASH_URL).json()
         self.assertEqual((data["period"]["month"], data["period"]["year"]), (1, 2027))
+
+
+# ---------------------------------------------------------------------------
+# Versions (B6)
+# ---------------------------------------------------------------------------
+
+
+class VersionApiTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="boss", password="x", role="ADMIN")
+        self.lead = User.objects.create_user(username="lead", password="x", role="MANAGER")
+        self.emp = User.objects.create_user(username="emp", password="x", role="EMPLOYEE", first_name="Prachi")
+        self.emp2 = User.objects.create_user(username="emp2", password="x", role="EMPLOYEE")
+        brand = Client.objects.create(name="Prerna", slug="prerna", team_lead=self.lead)
+        self.client_user = User.objects.create_user(username="prerna", password="x", role="CLIENT", client_profile=brand)
+        cal = MonthlyCalendar.objects.create(client=brand, month="December", year=2026)
+        self.item = CalendarItem.objects.create(calendar=cal, scheduled_date=datetime.date(2026, 12, 10), assigned_to=self.emp)
+        self.url = f"/api/content/items/{self.item.id}/versions/"
+        self.api = APIClient()
+
+    def as_(self, user):
+        self.api.force_authenticate(user)
+        return self.api
+
+    def upload(self, user, url, note=""):
+        return self.as_(user).post(self.url, {"file_url": url, "note": note}, format="json")
+
+    def test_versions_number_up_and_set_media(self):
+        res = self.upload(self.emp, "https://drive.example/v1.png", "first cut")
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual((res.json()["version_no"], res.json()["uploaded_by"]["name"]), (1, "Prachi"))
+        self.assertEqual(self.upload(self.lead, "https://drive.example/v2.png").json()["version_no"], 2)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.media_url, "https://drive.example/v2.png")
+        listed = self.as_(self.emp).get(self.url).json()
+        self.assertEqual([v["version_no"] for v in listed], [2, 1])
+        item = self.as_(self.emp).get(f"/api/content/items/{self.item.id}/").json()
+        self.assertEqual(item["latest_version"]["version_no"], 2)
+        log = self.item.activities.filter(action="VERSION").order_by("id")
+        self.assertEqual([a.comment_text for a in log], ["Uploaded v1: first cut", "Uploaded v2"])
+        self.assertTrue(all(a.visibility == "INTERNAL" for a in log))
+        # submit works now that a version exists
+        res = self.as_(self.emp).post(f"/api/content/items/{self.item.id}/transition/", {"action": "submit"}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_who_can_upload(self):
+        self.assertEqual(self.upload(self.emp2, "https://x.io/a.png").status_code, 403)
+        self.assertEqual(self.upload(self.admin, "https://x.io/a.png").status_code, 201)
+        self.assertEqual(self.upload(self.client_user, "https://x.io/a.png").status_code, 404)  # draft is hidden
+
+    def test_locked_in_review_and_bad_links(self):
+        self.assertEqual(self.upload(self.emp, "ftp://x.io/a.png").status_code, 400)
+        self.assertEqual(self.upload(self.emp, "not a link").status_code, 400)
+        self.item.status = "SUBMITTED"
+        self.item.save()
+        res = self.upload(self.emp, "https://x.io/a.png")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Request changes first", res.json()["file_url"][0])
+
+    def test_client_sees_only_latest(self):
+        self.upload(self.emp, "https://drive.example/v1.png")
+        self.upload(self.emp, "https://drive.example/v2.png")
+        self.item.status = "READY_FOR_CLIENT"
+        self.item.save()
+        api = self.as_(self.client_user)
+        self.assertEqual([v["version_no"] for v in api.get(self.url).json()], [2])
+        self.assertEqual(api.post(self.url, {"file_url": "https://x.io/a.png"}, format="json").status_code, 403)

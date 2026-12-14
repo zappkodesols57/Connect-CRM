@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from clients.models import Client
 
-from .models import CalendarItem, ItemActivity, MonthlyCalendar
+from .models import CalendarItem, CreativeVersion, ItemActivity, MonthlyCalendar
 from .workflow import ACTIONS, BULK_ACTIONS, allowed_actions
 
 User = get_user_model()
@@ -61,6 +61,7 @@ class CalendarItemSerializer(serializers.ModelSerializer):
     )
     client = serializers.IntegerField(source="calendar.client_id", read_only=True)
     comment_counts = serializers.SerializerMethodField()
+    latest_version = serializers.SerializerMethodField()
     allowed_actions = serializers.SerializerMethodField()
     waiting_hours = serializers.SerializerMethodField()
 
@@ -72,9 +73,11 @@ class CalendarItemSerializer(serializers.ModelSerializer):
             "content", "visual_brief", "reel_bytes_script", "caption", "hashtags", "reference_url",
             "status", "media_type", "media_url", "uploaded_asset_url", "posted_url", "suggestion",
             "assigned_to", "due_date", "status_changed_at", "waiting_hours", "allowed_actions",
-            "comment_counts", "created_at", "updated_at",
+            "latest_version", "comment_counts", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "client", "status", "status_changed_at", "comment_counts", "created_at", "updated_at"]
+        read_only_fields = [
+            "id", "client", "status", "status_changed_at", "latest_version", "comment_counts", "created_at", "updated_at",
+        ]
 
     def get_allowed_actions(self, obj):
         """Workflow buttons the logged-in user may press on this item right now."""
@@ -88,6 +91,13 @@ class CalendarItemSerializer(serializers.ModelSerializer):
         if since is None:
             return None
         return int((timezone.now() - since).total_seconds() // 3600)
+
+    def get_latest_version(self, obj):
+        versions = list(obj.versions.all())  # prefetched by the views
+        if not versions:
+            return None
+        latest = max(versions, key=lambda v: v.version_no)
+        return {"version_no": latest.version_no, "file_url": latest.file_url, "created_at": latest.created_at}
 
     def get_comment_counts(self, obj):
         """{"internal": n, "client": n}. A CLIENT user never learns about the internal thread (internal = null)."""
@@ -180,3 +190,26 @@ class BulkTransitionSerializer(serializers.Serializer):
 
     def validate_ids(self, value):
         return list(dict.fromkeys(value))  # drop repeats, keep order
+
+
+class VersionSerializer(serializers.ModelSerializer):
+    uploaded_by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CreativeVersion
+        fields = ["id", "item", "version_no", "file_url", "note", "uploaded_by", "created_at"]
+        read_only_fields = fields
+
+    def get_uploaded_by(self, obj):
+        return user_brief(obj.uploaded_by)
+
+
+class VersionCreateSerializer(serializers.Serializer):
+    file_url = serializers.URLField(max_length=1000)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=2000, trim_whitespace=True)
+
+    def validate_file_url(self, value):
+        value = value.strip()
+        if not value.lower().startswith(("http://", "https://")):
+            raise serializers.ValidationError("Use an http or https link.")
+        return value

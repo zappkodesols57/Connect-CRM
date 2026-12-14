@@ -134,3 +134,23 @@ class ItemActivity(models.Model):
 
     def __str__(self):
         return f"{self.action} on Item #{self.item.sr_no}"
+
+
+class CreativeVersion(models.Model):
+    """One uploaded version of an item's creative (v1, v2, v3...). For now a link (Drive, image, video, PDF)."""
+
+    item = models.ForeignKey(CalendarItem, on_delete=models.CASCADE, related_name='versions')
+    version_no = models.PositiveIntegerField()
+    file_url = models.URLField(max_length=1000)
+    note = models.TextField(blank=True, default='')
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['item_id', 'version_no']
+        constraints = [
+            models.UniqueConstraint(fields=['item', 'version_no'], name='uniq_item_version_no'),
+        ]
+
+    def __str__(self):
+        return f"Item #{self.item_id} v{self.version_no}"

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
-from .models import CalendarItem, ItemActivity
+from .models import CalendarItem, CreativeVersion, ItemActivity
 
 ADMIN, MANAGER, EMPLOYEE, CLIENT = "ADMIN", "MANAGER", "EMPLOYEE", "CLIENT"
 
@@ -159,3 +159,39 @@ def apply_action(user, item_id, action_name, reason="", posted_url=""):
         visibility=_event_visibility(user, action_name),
     )
     return item
+
+
+# ---------------------------------------------------------------------------
+# Versions (v1, v2, v3...)
+# ---------------------------------------------------------------------------
+
+VERSION_EDITABLE_STATUSES = ("DRAFT", "IN_PROGRESS", "CHANGES_REQ")
+
+
+def can_upload_version(user, item):
+    if _role(user) == ADMIN:
+        return True
+    return _is_assignee(user, item) or _is_team_lead(user, item)
+
+
+@transaction.atomic
+def add_version(user, item_id, file_url, note=""):
+    """Save the next version, make it the item's current creative (media_url) and log it in team chat."""
+    item = CalendarItem.objects.select_for_update().select_related("calendar__client").get(pk=item_id)
+    if not can_upload_version(user, item):
+        raise WorkflowError("Only the assigned member, the Team Lead or an admin can upload a version.", status_code=403)
+    if item.status not in VERSION_EDITABLE_STATUSES:
+        raise WorkflowError(
+            f"This item is {item.get_status_display()}. Request changes first to upload a new version.", field="file_url"
+        )
+    last = item.versions.order_by("-version_no").values_list("version_no", flat=True).first() or 0
+    version = CreativeVersion.objects.create(
+        item=item, version_no=last + 1, file_url=file_url, note=note, uploaded_by=user,
+    )
+    item.media_url = file_url
+    item.save(update_fields=["media_url", "updated_at"])
+    ItemActivity.objects.create(
+        item=item, user=user, action="VERSION", visibility=ItemActivity.VISIBILITY_INTERNAL,
+        comment_text=f"Uploaded v{version.version_no}" + (f": {note}" if note else ""), attachment_url=file_url,
+    )
+    return version

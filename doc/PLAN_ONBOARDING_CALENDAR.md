@@ -177,11 +177,11 @@ Each row has counts, not items:
   "caption": "...", "hashtags": "...", "reference_url": "https://...",
   "status": "SUBMITTED", "assigned_to": {"id": 5, "name": "Prachi", "role": "EMPLOYEE"}, "due_date": "2026-12-01",
   "posted_url": "", "status_changed_at": "...", "waiting_hours": 5,
-  "allowed_actions": ["tl_approve", "reject"], "comment_counts": {"internal": 4, "client": 1}
+  "allowed_actions": ["tl_approve", "reject"], "comment_counts": {"internal": 4, "client": 1},
+  "latest_version": {"version_no": 2, "file_url": "https://...", "created_at": "..."}
 }
 ```
 Formats: `IMAGE`, `CAROUSEL`, `REEL`, `STORY`, `VIDEO`, `SHORT`. To assign, send `{"assigned_to": <user id>}` (or `null`).
-Coming later: `latest_version` (B6).
 Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields; status only through `transition`).
 
 **Excel import** (ADMIN, MANAGER; multipart form, only `.xlsx`, max 10 MB). It takes two calls:
@@ -241,7 +241,16 @@ and `POST` to the same URL with `{"text": "...", "visibility": "INTERNAL", "atta
 `hashtags`, `reference_url`, `media_url`, `uploaded_asset_url`, `media_type`, `format` or `platform` (answer `400`).
 To change them, the reviewer rejects the item first (`CHANGES_REQ`). Planning fields (`assigned_to`, `due_date`, `scheduled_date`…) stay editable.
 
-**Versions**: `GET|POST /api/content/items/{id}/versions/` with `{"file_url": "...", "note": "..."}`.
+**Versions**: `GET|POST /api/content/items/{id}/versions/`. POST `{"file_url": "https://drive...", "note": "first cut"}` adds the next version (v1, v2…).
+```json
+{"id": 3, "item": 41, "version_no": 2, "file_url": "https://...", "note": "...",
+ "uploaded_by": {"id": 5, "name": "Prachi", "role": "EMPLOYEE"}, "created_at": "..."}
+```
+- GET returns newest first (max 50). A CLIENT gets only the latest version.
+- Who can upload: the assigned member, the client's Team Lead, an admin. Only while the item is DRAFT, IN_PROGRESS or CHANGES_REQ (else `400 {"file_url": [...]}`).
+- A new version becomes the item's `media_url`, so `submit` works after it. It also adds an internal `VERSION` line in team chat.
+- Items carry `latest_version`: `{"version_no": 2, "file_url": "...", "created_at": "..."}` or `null`.
+- `file_url` is a link for now (Drive, image, video, PDF). Real file upload comes later.
 
 **Dashboard**: `GET /api/content/dashboard/?month=12&year=2026` (default: this month, IST). Team only; a CLIENT gets `403`.
 ADMIN sees all clients (`scope: "all"`), a MANAGER the clients it leads (`"my_clients"`), an EMPLOYEE its own items (`"my_items"`).
