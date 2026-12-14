@@ -1,6 +1,7 @@
 import datetime
 import io
 import zipfile
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,7 +11,7 @@ from rest_framework.test import APIClient
 
 from clients.models import Client, ClientDeliverable
 
-from .models import CalendarItem, MonthlyCalendar
+from .models import CalendarItem, ItemActivity, MonthlyCalendar
 from .services import build_slots
 
 GENERATE_URL = "/api/content/calendars/generate/"
@@ -570,3 +571,92 @@ class CommentsApiTests(TestCase):
         self.item.status = "CHANGES_REQ"
         self.item.save()
         self.assertEqual(self.as_(self.emp).patch(url, {"media_url": "https://drive.example/v2.png"}, format="json").status_code, 200)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard (B7)
+# ---------------------------------------------------------------------------
+
+DASH_URL = "/api/content/dashboard/"
+
+
+class DashboardApiTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="boss", password="x", role="ADMIN")
+        self.lead = User.objects.create_user(username="lead", password="x", role="MANAGER")
+        self.emp = User.objects.create_user(username="emp", password="x", role="EMPLOYEE", first_name="Prachi")
+        self.a = Client.objects.create(name="Alpha", slug="alpha", team_lead=self.lead)
+        self.b = Client.objects.create(name="Beta", slug="beta")
+        self.client_user = User.objects.create_user(username="alpha", password="x", role="CLIENT", client_profile=self.a)
+        cal_a = MonthlyCalendar.objects.create(client=self.a, month="December", year=2026)
+        cal_b = MonthlyCalendar.objects.create(client=self.b, month="December", year=2026)
+        d = datetime.date
+        mk = CalendarItem.objects.create
+        self.late = mk(calendar=cal_a, scheduled_date=d(2026, 12, 5), due_date=d(2026, 12, 3), status="IN_PROGRESS", assigned_to=self.emp)
+        mk(calendar=cal_a, scheduled_date=d(2026, 12, 20), due_date=d(2026, 12, 18), status="SUBMITTED", assigned_to=self.emp)
+        mk(calendar=cal_a, scheduled_date=d(2026, 12, 2), status="PUBLISHED", assigned_to=self.emp)
+        self.reviewed_ok = mk(calendar=cal_a, scheduled_date=d(2026, 12, 6), status="APPROVED")
+        self.reviewed_bad = mk(calendar=cal_a, scheduled_date=d(2026, 12, 7), status="CHANGES_REQ")
+        mk(calendar=cal_b, scheduled_date=d(2026, 12, 9), due_date=d(2026, 12, 1), status="DRAFT")
+        mk(calendar=cal_b, scheduled_date=d(2026, 12, 10), status="INTERNAL_APPROVED")
+        mk(calendar=cal_b, scheduled_date=d(2026, 11, 30), status="PUBLISHED")  # other month
+        for item in (self.reviewed_ok, self.reviewed_bad):
+            ItemActivity.objects.create(item=item, action="ADMIN_APPROVE", comment_text="ok", visibility="CLIENT")
+        ItemActivity.objects.create(item=self.reviewed_bad, action="REJECT", comment_text="no", visibility="CLIENT")
+        self.api = APIClient()
+        patcher = mock.patch("content.dashboard.today_ist", return_value=d(2027, 1, 14))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def get(self, user, **params):
+        self.api.force_authenticate(user)
+        params = {"month": 12, "year": 2026, **params}
+        return self.api.get(DASH_URL, params)
+
+    def test_admin_sees_everything(self):
+        res = self.get(self.admin)
+        self.assertEqual(res.status_code, 200, res.content)
+        data = res.json()
+        k = data["kpis"]
+        self.assertEqual(data["scope"], "all")
+        self.assertEqual((k["items"], k["posted"], k["active_clients"]), (7, 1, 2))
+        self.assertEqual(k["posted_pct"], 14)
+        self.assertEqual((k["overdue"], k["overdue_clients"]), (2, 2))
+        self.assertEqual(k["waiting_for_me"], 1)  # INTERNAL_APPROVED waits for the admin
+        self.assertEqual(k["first_time_client_approval_pct"], 50)
+        pipeline = {p["status"]: p["count"] for p in data["pipeline"]}
+        self.assertEqual(pipeline["DRAFT"], 1)
+        self.assertEqual(pipeline["PUBLISHED"], 1)
+        self.assertEqual(len(data["pipeline"]), 8)
+        alpha = next(c for c in data["clients"] if c["slug"] == "alpha")
+        self.assertEqual((alpha["done"], alpha["total"], alpha["late"], alpha["pct"]), (1, 5, 1, 20))
+        prachi = next(t for t in data["team"] if t["id"] == self.emp.id)
+        self.assertEqual((prachi["open"], prachi["late"], prachi["clients"]), (2, 1, 1))
+
+    def test_manager_sees_only_its_clients(self):
+        data = self.get(self.lead).json()
+        self.assertEqual(data["scope"], "my_clients")
+        self.assertEqual([c["slug"] for c in data["clients"]], ["alpha"])
+        self.assertEqual(data["kpis"]["items"], 5)
+        self.assertEqual(data["kpis"]["waiting_for_me"], 1)  # the SUBMITTED one
+        self.assertIsNone(data["kpis"]["onboarded_this_month"])
+
+    def test_employee_sees_own_items(self):
+        data = self.get(self.emp).json()
+        self.assertEqual(data["scope"], "my_items")
+        self.assertEqual(data["kpis"]["items"], 3)
+        self.assertEqual(data["kpis"]["waiting_for_me"], 1)  # its open to-do
+        self.assertEqual(data["team"], [])
+
+    def test_client_and_bad_input(self):
+        self.assertEqual(self.get(self.client_user).status_code, 403)
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.get(DASH_URL).status_code, 403)
+        self.assertEqual(self.get(self.admin, month=13).status_code, 400)
+        self.assertEqual(self.get(self.admin, year="20x6").status_code, 400)
+
+    def test_defaults_to_this_month(self):
+        self.api.force_authenticate(self.admin)
+        data = self.api.get(DASH_URL).json()
+        self.assertEqual((data["period"]["month"], data["period"]["year"]), (1, 2027))

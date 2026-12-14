@@ -243,7 +243,23 @@ To change them, the reviewer rejects the item first (`CHANGES_REQ`). Planning fi
 
 **Versions**: `GET|POST /api/content/items/{id}/versions/` with `{"file_url": "...", "note": "..."}`.
 
-**Dashboard**: `GET /api/content/dashboard/?month=12&year=2026`.
+**Dashboard**: `GET /api/content/dashboard/?month=12&year=2026` (default: this month, IST). Team only; a CLIENT gets `403`.
+ADMIN sees all clients (`scope: "all"`), a MANAGER the clients it leads (`"my_clients"`), an EMPLOYEE its own items (`"my_items"`).
+```json
+{"period": {"month": 12, "year": 2026, "start": "2026-12-01", "end": "2026-12-31", "today": "2026-12-14"},
+ "scope": "all",
+ "kpis": {"active_clients": 2, "onboarded_this_month": 1, "items": 55, "posted": 16, "posted_pct": 29,
+          "waiting_for_me": 7, "waiting_oldest_since": "2026-12-13T08:10:00Z", "overdue": 9, "overdue_clients": 4,
+          "unassigned": 3, "first_time_client_approval_pct": 86},
+ "pipeline": [{"status": "DRAFT", "count": 37}, {"status": "IN_PROGRESS", "count": 2}, ...8 statuses in flow order],
+ "clients": [{"id": 7, "name": "Kohinoor", "slug": "kohinoor", "primary_color": "#B45309", "done": 7, "total": 25, "late": 3, "pct": 28}],
+ "team": [{"id": 5, "name": "Prachi", "role": "EMPLOYEE", "designation": "...", "open": 11, "late": 2, "clients": 3}]}
+```
+- `waiting_for_me`: ADMIN = items in Admin review, MANAGER = items in TL review, EMPLOYEE = its open to-dos.
+- `overdue`: `due_date` before today and still with the maker (DRAFT, IN_PROGRESS, CHANGES_REQ).
+- `first_time_client_approval_pct`: of the items the client reviewed, the share approved without a client reject (`null` when none).
+- `onboarded_this_month` is only for ADMIN (`null` for others). `team` is empty for an EMPLOYEE.
+- `clients` and `team` are capped at 100 rows each.
 
 ---
 

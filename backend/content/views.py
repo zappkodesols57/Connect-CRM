@@ -7,10 +7,12 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts.permissions import (
     ClientScopedQuerysetMixin,
     IsManagerOrReadOnly,
+    IsTeamMember,
     is_admin,
     is_client,
     is_manager_or_admin,
@@ -29,6 +31,7 @@ from .serializers import (
     CommentSerializer,
     TransitionSerializer,
 )
+from . import dashboard
 from .workflow import BULK_ACTIONS, CLIENT_VISIBLE_STATUSES, STEP_STATUS, WorkflowError, apply_action
 from .excel_import import SheetImportError, open_workbook, parse_sheet, preview, save_import, sheet_names
 from .services import GenerateError, generate_calendar, month_name
@@ -367,3 +370,22 @@ class ItemActivityViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
             extra["visibility"] = ItemActivity.VISIBILITY_CLIENT
         # The author is always the logged-in user, never taken from the request body
         serializer.save(user=self.request.user, **extra)
+
+
+class DashboardView(APIView):
+    """GET /api/content/dashboard/?month=12&year=2026 (default: this month in IST).
+
+    ADMIN sees everything, a MANAGER its own clients, an EMPLOYEE its own items. Clients get 403.
+    """
+
+    permission_classes = [IsTeamMember]
+
+    def get(self, request):
+        today = dashboard.today_ist()
+        month = _int_param(request, "month") or today.month
+        year = _int_param(request, "year") or today.year
+        if not 1 <= month <= 12:
+            raise ValidationError({"month": "Month must be between 1 and 12."})
+        if not 2000 <= year <= 2100:
+            raise ValidationError({"year": "Year looks wrong."})
+        return Response(dashboard.build_dashboard(request.user, year, month))
