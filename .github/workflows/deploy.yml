@@ -1,0 +1,117 @@
+# Connect CRM CI/CD (same shape as the Zems pipeline).
+#  - Every push / PR: tests (backend on PostgreSQL + frontend build).
+#  - Push to main (or manual run): tests first, then deploy to the server over SSH.
+# Repo secrets (Settings -> Secrets and variables -> Actions): SERVER_HOST, SERVER_USER, SERVER_SSH_KEY.
+name: Connect CRM CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # never stop a main deploy half way
+
+jobs:
+  # ─── 1. Validation & Test Job ──────────────────────────────
+  test_and_lint:
+    name: Run Checks & Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: connect_crm
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      USE_POSTGRES: "True"
+      DB_NAME: connect_crm
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DEBUG: "False"
+      SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+      ALLOWED_HOSTS: localhost,127.0.0.1
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up uv (Python)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Backend - install dependencies (exactly as uv.lock)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Backend - Django system check
+        working-directory: backend
+        run: uv run python manage.py check
+
+      - name: Backend - no missing migrations
+        working-directory: backend
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Backend - migrations apply on PostgreSQL
+        working-directory: backend
+        run: uv run python manage.py migrate --noinput
+
+      - name: Backend - run tests
+        working-directory: backend
+        run: uv run python manage.py test --noinput
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend - install (exactly as package-lock.json)
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend - type check + build
+        working-directory: frontend
+        run: npm run build
+
+  # ─── 2. Deployment Job ──────────────────────────────────────
+  deploy:
+    name: Deploy to Server via SSH Key
+    needs: test_and_lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Executing Remote SSH Commands
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: 22
+          command_timeout: 15m
+          script: |
+            set -e
+            cd /var/www/connect-crm
+            # Pull first, so the server always runs the NEW deploy.sh.
+            # --ff-only: fails (red) if the server has local commits, instead of merging.
+            git pull --ff-only origin main
+            bash deploy/deploy.sh
