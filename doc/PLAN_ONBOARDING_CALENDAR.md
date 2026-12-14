@@ -14,6 +14,82 @@ real API. If the contract has to change, the backend side updates this file firs
 
 ---
 
+## 0. API index: every endpoint and where it is used
+
+Base URL in dev: the Vite proxy sends `/api/...` to Django on `127.0.0.1:8001`. Call everything through
+`frontend/src/api/http.ts` (`apiFetch` / `apiJson`): it sends the session cookie and the `X-CSRFToken` header.
+Roles: **A** = ADMIN, **M** = MANAGER (Team Lead), **E** = EMPLOYEE, **C** = CLIENT. "Team" = A + M + E.
+Details and JSON examples for the new APIs are in section 4.
+
+### 0.1 Login and users (already used by the app)
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `GET /api/auth/csrf/` | anyone | App start | Sets the CSRF cookie |
+| `POST /api/auth/login/` `{portal: admin\|team\|client, identifier, password}` | anyone | Admin / Team / Client login pages | Team logs in with the mobile number; client with its username |
+| `POST /api/auth/logout/` | logged in | Sidebar "Sign out" | Ends the session |
+| `GET /api/auth/me/` | logged in | App start (who am I, role) | Current user, role, client |
+| `GET /api/auth/team-members/?active=true\|false&page=` | Team (A: all, others: active only) | Team page, every "assign to" dropdown | Team list (MANAGER + EMPLOYEE) |
+| `POST /api/auth/team-members/` · `PATCH /api/auth/team-members/{id}/` | A | Team page: Add / Edit / Deactivate member | Create or edit a member |
+| `POST /api/auth/client-users/` | A | Old client form (onboarding now does this) | Create a client portal login |
+| `POST /api/auth/users/{id}/set-password/` | A | Team page, client settings | Reset a password |
+
+### 0.2 Clients and onboarding
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `GET /api/crm/clients/` · `GET /api/crm/clients/{id}/` | logged in (C: own only) | Sidebar "My clients", client lists, Brand Hub | Clients + brand fields |
+| `POST/PATCH /api/crm/clients/...` | A | Old Brand Hub edit | Basic client edit |
+| `POST /api/crm/clients/onboard/` | A, M | **F2 Onboarding wizard** (save) | Client + deliverables + team + client login in one call |
+| `GET /api/crm/clients/{id}/onboard/` | Team | **F2** edit mode, client profile | Full onboarding data |
+| `PATCH /api/crm/clients/{id}/onboard/` | A, client's TL | **F2** edit mode | Change only the fields sent |
+
+### 0.3 Calendar and items
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `POST /api/content/calendars/generate/` | A, M | **F2** last step "Generate calendar"; **F3** "New month" | Month slots from deliverables (all DRAFT) |
+| `GET /api/content/calendars/?client=&month=&year=` | logged in (C: own) | **F3** month picker, client calendar list | Calendars with counts (not paginated: one row per client-month) |
+| `GET /api/content/calendars/{id}/` | logged in (C: own, review-ready items only) | **F3** month grid | One calendar with its items |
+| `POST /api/content/calendars/` | A, M | (rare) empty calendar by hand | Create a calendar |
+| `GET /api/content/items/?calendar=&client=&platform=&status=&item_format=&assigned_to=&page=` | logged in (C: own, review-ready only) | **F3** list view + filters, "My tasks" (`assigned_to=me`), **F7** client lists | Items, paginated |
+| `GET /api/content/items/{id}/` | logged in | **F3** side panel, **F5** creative page | One item with `allowed_actions`, `latest_version`, `comment_counts` |
+| `PATCH /api/content/items/{id}/` | A, M: all fields; E (assigned): media fields only | **F5** brief / caption edit, **F3** assign + due date | Edit item (never `status`; content locked while in review) |
+| `POST /api/content/items/` | A, M | **F3** "+ New creative" | Add one item (starts DRAFT) |
+
+### 0.4 Excel import
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `POST /api/content/calendars/import/sheets/` (file) | A, M | **F4** step 1, **F2** "Upload Excel" | Sheet names for the dropdown |
+| `POST /api/content/calendars/import/` (file, sheet, client, month, year, …) | A, M (`replace` / `set_deliverables`: A or client's TL) | **F4** preview (`dry_run=true`) then save (`dry_run=false`) | Preview with row errors, then save |
+
+### 0.5 Approval, chat and versions
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `POST /api/content/items/{id}/transition/` `{action, reason?, posted_url?}` | depends on the step (section 2) | **F5** Approve / Request changes / Submit / Publish buttons, **F7** client Approve / Suggest changes | Moves the item one step |
+| `POST /api/content/items/bulk-transition/` `{ids, action}` | the reviewer of that step | **F6** "Bulk approve selected" | Approve many at once |
+| `GET /api/content/items/approvals/?step=tl\|admin\|client` | A, M, C (E gets 403) | **F6** approval queue, sidebar "Approvals" count (`count`), **F7** "To review" | Review queue, oldest first |
+| `GET/POST /api/content/items/{id}/comments/?visibility=INTERNAL\|CLIENT` | Team: both; C: CLIENT only | **F5** right panel tabs "Team chat · internal" / "Client suggestions", **F7** suggestion thread | Chat + workflow events |
+| `GET/POST /api/content/items/{id}/versions/` | GET: logged in (C: latest only); POST: assigned E, client's TL, A | **F5** version buttons v1/v2/v3 + "Upload new version" | Creative versions (links) |
+| `GET /api/content/activities/` | logged in | **Old screens only.** New screens use `/comments/` | Legacy activity list |
+
+### 0.6 Dashboard and social
+
+| Method + URL | Who | Used on screen | What it does |
+| :--- | :--- | :--- | :--- |
+| `GET /api/content/dashboard/?month=&year=` | Team (C: 403) | **F6** KPI cards, pipeline bar, client progress, team workload; Team Lead and member home | Monthly numbers, scoped by role |
+| `GET/POST/PATCH /api/social/accounts/` · `/api/social/metrics/` | read: logged in (C: own); write: A | Social Media Growth page (already built) | Followers / reach targets vs actuals |
+| `GET /api/social/team-members/` | Team | Social page "assign" dropdown | Assignable members |
+
+### 0.7 Test logins (local only)
+
+Logins are in `doc/LOCAL_CREDENTIALS.md` (kept out of git; ask Tushar). Local data has 2 real clients with
+November 2026 imported: **Prerna International School** (30 items) and **Kohinoor** (25 items), Team Lead Shreya.
+
+---
+
 ## 1. Decisions (fixed)
 
 | Topic | Decision |
@@ -25,7 +101,8 @@ real API. If the contract has to change, the backend side updates this file firs
 | Dates | API sends ISO (`2026-11-01`). UI shows DD/MM/YYYY. Time zone IST (Asia/Kolkata). |
 | Lists | Server-side pagination everywhere (`page`, `page_size`, max 100). |
 
-Defaults still to confirm (see section 7): the 2 clients to import, the meaning of DONE / PENDING, and the branch name.
+**Backend status (14/12/2026): B1–B7 all done** on branch `feature/onboarding-calendar` (115 tests pass).
+Start with **section 0** below: every API, who can call it and on which screen it is used.
 
 ---
 
@@ -41,11 +118,11 @@ DRAFT ─► IN_PROGRESS ─► SUBMITTED ─► INTERNAL_APPROVED ─► READY_
 | Action | From status | To status | Who can do it | Extra |
 | :--- | :--- | :--- | :--- | :--- |
 | `start` | DRAFT, CHANGES_REQ | IN_PROGRESS | assigned EMPLOYEE, the client's Team Lead, ADMIN | |
-| `submit` | DRAFT, IN_PROGRESS, CHANGES_REQ | SUBMITTED | assigned EMPLOYEE, the client's Team Lead, ADMIN | needs a version link (from B6), or `media_url` until B6 |
-| `tl_approve` | SUBMITTED | INTERNAL_APPROVED | MANAGER of that client, ADMIN | |
+| `submit` | DRAFT, IN_PROGRESS, CHANGES_REQ | SUBMITTED | assigned EMPLOYEE, the client's Team Lead, ADMIN | needs a creative link: upload a version first (it sets `media_url`) |
+| `tl_approve` | SUBMITTED | INTERNAL_APPROVED | the client's Team Lead (any MANAGER if none is set), ADMIN | |
 | `admin_approve` | INTERNAL_APPROVED | READY_FOR_CLIENT | ADMIN | client can see it from now on |
 | `client_approve` | READY_FOR_CLIENT | APPROVED | CLIENT (own client only) | |
-| `reject` | SUBMITTED, INTERNAL_APPROVED, READY_FOR_CLIENT | CHANGES_REQ | the reviewer of that step | `reason` **required** |
+| `reject` | SUBMITTED, INTERNAL_APPROVED, READY_FOR_CLIENT | CHANGES_REQ | the reviewer of that step (TL / ADMIN / CLIENT); ADMIN at any step | `reason` **required** |
 | `publish` | APPROVED | PUBLISHED | MANAGER, ADMIN | `posted_url` required |
 
 Rules:
@@ -56,7 +133,7 @@ Rules:
 
 ## 3. Backend tasks (Tushar + Claude)
 
-Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → code → tests (when Tushar says "run test") → short note.
+Branch: `feature/onboarding-calendar`. Status: **all done** (B1 `c76eca5`, B2 `279532f`, B3 `c1249b9`, B4 `bfd7979`, B5 `c11d59e`, B7 `be81e62`, B6 `bd625de` + fix `ff3fb35`).
 
 ### B1. Client onboarding (full)
 - `Client` new fields:
@@ -89,7 +166,7 @@ Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → co
   - `dry_run=true` returns a preview and a row-wise error list, and saves nothing.
 - Command: `uv run python manage.py import_calendar "<file>" --sheet "<name>" --client <slug> --month 11 --year 2026`.
 - Import November 2026 for **2 real clients** (default: International School and Kohinoor) into the local DB, then check them.
-- A clean template `doc/templates/calendar_template.xlsx` for the team to use from next month.
+- A clean template `doc/templates/calendar_template.xlsx` for the team to use from next month (sheet "calendar" + a "how to fill" sheet; Type and Status have dropdowns).
 - **Done when:** both sheets import with the right dates, types and statuses, the error list is correct for bad rows, and running it again does not duplicate.
 
 ### B4. Approval workflow
@@ -311,8 +388,15 @@ Merge to `main` only when Tushar says so.
 
 ---
 
-## 7. Open questions (defaults used until answered)
+## 7. Decisions taken (were open questions)
 
-1. Which 2 clients to import first? Default: **International School** and **Kohinoor**.
+1. First 2 clients imported: **Prerna International School** and **Kohinoor** (November 2026).
 2. Excel status: **DONE → PUBLISHED**, **PENDING → IN_PROGRESS**, **empty → DRAFT** (so a future month imports as a plan).
-3. Should the admin step be ADMIN only, or can a MANAGER also do `admin_approve`? Default: **ADMIN only**.
+3. The admin step (`admin_approve`) is **ADMIN only**.
+
+## 8. Known gaps (later)
+
+- Real file upload (versions, chat attachments) needs server storage: links only for now.
+- No "reopen" after a client approves; a change then needs a new item or an admin fix.
+- `settings.TIME_ZONE` is still `UTC`; the dashboard uses IST on purpose. Switching the whole project to IST is a separate change.
+- Notifications (email / WhatsApp) and the monthly PDF report are not built yet.
