@@ -124,7 +124,7 @@ Branch: `feature/onboarding-calendar`. Each task: plan → OK from Tushar → co
 All calls use the session cookie and the `X-CSRFToken` header (already done in `frontend/src/api/http.ts`).
 Errors look like this: `{"field_name": ["message"]}` or `{"detail": "message"}`.
 
-**Onboard client**: `POST /api/clients/onboard/` (ADMIN, MANAGER). Use `PATCH /api/clients/{id}/onboard/` to edit.
+**Onboard client**: `POST /api/crm/clients/onboard/` (ADMIN, MANAGER). Read with `GET /api/crm/clients/{id}/onboard/` (any team user). Edit with `PATCH /api/crm/clients/{id}/onboard/` (ADMIN, or the client's Team Lead). `slug` is optional (made from the name). PATCH changes only the fields sent; `deliverables` and `team_members`, when sent, replace the old list.
 ```json
 {
   "name": "Prerna International School", "industry": "Education", "website_url": "https://...",
@@ -143,7 +143,15 @@ Errors look like this: `{"field_name": ["message"]}` or `{"detail": "message"}`.
   "client_login": {"username": "prerna", "password": "..."}
 }
 ```
-Response `201`: the full client with `id`, `slug`, `deliverables`, `team_lead`, `team_members`.
+Response `201`: the full client. Related fields come back like this:
+```json
+{"id": 7, "slug": "prerna-international-school", "tone_of_voice": ["Warm", "Local"], "posting_days": ["MON", "WED", "SAT"],
+ "posting_time": "18:30", "deliverables_total": 60,
+ "team_lead": {"id": 3, "name": "Shreya", "role": "MANAGER"},
+ "team_members": [{"id": 5, "name": "Prachi", "role": "EMPLOYEE"}],
+ "client_login": {"username": "prerna", "is_active": true}}
+```
+`client_login` is `null` when the client has no portal login yet. It can be sent only once (when there is no login).
 
 **Generate calendar**: `POST /api/content/calendars/generate/` with `{"client": 5, "month": 12, "year": 2026}`.
 The response is the calendar with `items`.
