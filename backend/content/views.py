@@ -1,6 +1,10 @@
-from rest_framework import viewsets
+from django.db.models import Count, Q
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
+from rest_framework.response import Response
 
 from accounts.permissions import (
     ClientScopedQuerysetMixin,
@@ -11,7 +15,14 @@ from accounts.permissions import (
 )
 
 from .models import CalendarItem, ItemActivity, MonthlyCalendar
-from .serializers import CalendarItemSerializer, ItemActivitySerializer, MonthlyCalendarSerializer
+from .serializers import (
+    CalendarItemSerializer,
+    GenerateCalendarSerializer,
+    ItemActivitySerializer,
+    MonthlyCalendarListSerializer,
+    MonthlyCalendarSerializer,
+)
+from .services import GenerateError, generate_calendar, month_name
 
 # What each role may change on a calendar item (admin/manager may change everything)
 EMPLOYEE_ITEM_FIELDS = {"status", "uploaded_asset_url", "media_url", "media_type"}
@@ -19,15 +30,73 @@ CLIENT_ITEM_FIELDS = {"status", "suggestion"}
 CLIENT_ITEM_STATUSES = {"APPROVED", "CHANGES_REQ"}
 
 
+def _int_param(request, name):
+    value = (request.query_params.get(name) or "").strip()
+    if not value:
+        return None
+    if not value.isdigit():
+        raise ValidationError({name: "Must be a number."})
+    return int(value)
+
+
+class ItemPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class MonthlyCalendarViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
-    """Read: logged-in users (CLIENT only its own). Write: ADMIN or MANAGER."""
+    """Read: logged-in users (CLIENT only its own). Write: ADMIN or MANAGER.
+
+    Filters: ?client=<id>&month=<1-12 or name>&year=<yyyy>. The list shows counts; the detail shows items.
+    POST /generate/ {client, month, year} makes the month's slots from the client's deliverables.
+    """
 
     serializer_class = MonthlyCalendarSerializer
     permission_classes = [IsManagerOrReadOnly]
     client_lookup = "client_id"
 
+    def get_serializer_class(self):
+        if self.action == "list":
+            return MonthlyCalendarListSerializer
+        return MonthlyCalendarSerializer
+
     def get_queryset(self):
-        return self.scope_to_client(MonthlyCalendar.objects.select_related("client"))
+        queryset = MonthlyCalendar.objects.select_related("client").order_by("-year", "client__name", "id")
+        if self.action == "list":
+            queryset = queryset.annotate(
+                items_count=Count("items"),
+                posted_count=Count("items", filter=Q(items__status="PUBLISHED")),
+            )
+            client_id = _int_param(self.request, "client")
+            year = _int_param(self.request, "year")
+            month = (self.request.query_params.get("month") or "").strip()
+            if client_id:
+                queryset = queryset.filter(client_id=client_id)
+            if year:
+                queryset = queryset.filter(year=year)
+            if month:
+                try:
+                    queryset = queryset.filter(month=month_name(month))
+                except GenerateError as exc:
+                    raise ValidationError({"month": str(exc)})
+        else:
+            queryset = queryset.prefetch_related("items__assigned_to", "items__activities")
+        return self.scope_to_client(queryset)
+
+    @action(detail=False, methods=["post"], url_path="generate")
+    def generate(self, request):
+        serializer = GenerateCalendarSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            cal = generate_calendar(data["client"], data["year"], data["month"])
+        except GenerateError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        cal = MonthlyCalendar.objects.select_related("client").prefetch_related(
+            "items__assigned_to", "items__activities"
+        ).get(pk=cal.pk)
+        return Response(MonthlyCalendarSerializer(cal).data, status=status.HTTP_201_CREATED)
 
 
 class CalendarItemPermission(BasePermission):
@@ -54,8 +123,25 @@ class CalendarItemViewSet(ClientScopedQuerysetMixin, viewsets.ModelViewSet):
     permission_classes = [CalendarItemPermission]
     client_lookup = "calendar__client_id"
 
+    pagination_class = ItemPagination
+
     def get_queryset(self):
-        return self.scope_to_client(CalendarItem.objects.select_related("calendar", "assigned_to"))
+        queryset = (
+            CalendarItem.objects.select_related("calendar", "assigned_to")
+            .annotate(activity_total=Count("activities"))
+            .order_by("scheduled_date", "sr_no", "id")
+        )
+        params = self.request.query_params
+        for param, lookup in (("calendar", "calendar_id"), ("client", "calendar__client_id"), ("assigned_to", "assigned_to_id")):
+            value = _int_param(self.request, param)
+            if value:
+                queryset = queryset.filter(**{lookup: value})
+        # `item_format`, not `format`: DRF keeps ?format= for choosing JSON / HTML output.
+        for param, field in (("platform", "platform"), ("status", "status"), ("item_format", "format")):
+            value = (params.get(param) or "").strip().upper()
+            if value:
+                queryset = queryset.filter(**{f"{field}__in": [v for v in value.split(",") if v]})
+        return self.scope_to_client(queryset)
 
     def perform_update(self, serializer):
         request = self.request

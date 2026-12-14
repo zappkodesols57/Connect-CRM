@@ -185,7 +185,7 @@ class ContentAccessTests(RoleFixtures):
         self.assertEqual(self.as_user(self.manager).post("/api/content/calendars/", body).status_code, 201)
 
     def test_client_sees_only_own_calendar_items(self):
-        ids = {i["id"] for i in self.as_user(self.client_user).get("/api/content/items/").json()}
+        ids = {i["id"] for i in self.as_user(self.client_user).get("/api/content/items/").json()["results"]}
         self.assertEqual(ids, {self.item.id, self.unassigned.id})
 
     def test_employee_updates_only_own_item_and_allowed_fields(self):

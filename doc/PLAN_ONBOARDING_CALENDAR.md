@@ -154,20 +154,33 @@ Response `201`: the full client. Related fields come back like this:
 `client_login` is `null` when the client has no portal login yet. It can be sent only once (when there is no login).
 
 **Generate calendar**: `POST /api/content/calendars/generate/` with `{"client": 5, "month": 12, "year": 2026}`.
-The response is the calendar with `items`.
+The response (`201`) is the calendar with all its `items`, every item in status `DRAFT`. Posts, reels and videos
+fall on the client's posting days; stories are spread over every day of the month. `due_date` = 2 days before the
+post. If that month already has items, the answer is `400` with `{"detail": "December 2026 already has 60 items..."}`.
+If the client has no deliverables, it is also `400`.
 
-**Calendar + items**: `GET /api/content/calendars/?client=5&month=12&year=2026` and `GET /api/content/items/?calendar=9&platform=&status=&assigned_to=&page=1`.
+**Calendar list**: `GET /api/content/calendars/?client=5&month=12&year=2026` (`month` may be `12`, `dec` or `December`).
+Each row has counts, not items:
+```json
+[{"id": 9, "client": 5, "client_name": "Prerna", "month": "December", "year": 2026, "title": "...", "status": "PLANNING",
+  "target_creatives": 20, "target_reels": 10, "target_stories": 30, "items_count": 60, "posted_count": 0}]
+```
+`GET /api/content/calendars/{id}/` returns one calendar with `items`.
+
+**Items (paginated)**: `GET /api/content/items/?calendar=9&client=5&platform=INSTAGRAM&status=DRAFT,SUBMITTED&item_format=REEL&assigned_to=5&page=1&page_size=50`.
+`platform`, `status` and `item_format` accept comma lists (the param is `item_format` because DRF reserves `?format=`). The answer is `{"count", "next", "previous", "results": [...]}`, and one item looks like this:
 ```json
 {
-  "id": 41, "calendar": 9, "sr_no": 3, "scheduled_date": "2026-12-03", "scheduled_time": "18:30",
-  "special_day": "", "content_pillar": "Festive", "platform": "INSTAGRAM", "format": "REEL",
+  "id": 41, "calendar": 9, "client": 5, "sr_no": 3, "scheduled_date": "2026-12-03", "scheduled_time": "06:30 PM",
+  "day_of_week": "Thursday", "special_day": "", "content_pillar": "General", "platform": "INSTAGRAM", "format": "REEL",
   "content": "More than just a Diwali craft...", "visual_brief": "...", "reel_bytes_script": "...",
   "caption": "...", "hashtags": "...", "reference_url": "https://...",
-  "status": "SUBMITTED", "assigned_to": {"id": 5, "name": "Prachi"}, "due_date": "2026-12-01",
-  "latest_version": {"version_no": 2, "file_url": "https://..."}, "posted_url": null,
-  "comment_counts": {"internal": 4, "client": 1}
+  "status": "SUBMITTED", "assigned_to": {"id": 5, "name": "Prachi", "role": "EMPLOYEE"}, "due_date": "2026-12-01",
+  "posted_url": "", "activity_count": 3
 }
 ```
+Formats: `IMAGE`, `CAROUSEL`, `REEL`, `STORY`, `VIDEO`, `SHORT`. To assign, send `{"assigned_to": <user id>}` (or `null`).
+Coming later: `latest_version` (B6) and `comment_counts` per chat (B5).
 Edit an item with `PATCH /api/content/items/{id}/` (the brief and caption fields; status only through `transition`).
 
 **Excel import**: `POST /api/content/calendars/import/` (multipart: `file`, `sheet`, `client`, `month`, `year`, `dry_run`).

@@ -1,5 +1,24 @@
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
-from .models import MonthlyCalendar, CalendarItem, ItemActivity
+
+from clients.models import Client
+
+from .models import CalendarItem, ItemActivity, MonthlyCalendar
+
+User = get_user_model()
+
+ITEM_TEXT_FIELDS = (
+    "special_day", "content_pillar", "brand", "content", "visual_brief", "reel_bytes_script",
+    "caption", "hashtags", "suggestion", "scheduled_time", "day_of_week",
+)
+
+
+def user_brief(user):
+    if user is None:
+        return None
+    name = f"{user.first_name} {user.last_name}".strip() or user.username
+    return {"id": user.id, "name": name, "role": user.role}
+
 
 class ItemActivitySerializer(serializers.ModelSerializer):
     class Meta:
@@ -7,14 +26,76 @@ class ItemActivitySerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['user', 'created_at']
 
+
 class CalendarItemSerializer(serializers.ModelSerializer):
-    activities = ItemActivitySerializer(many=True, read_only=True)
+    """One calendar slot. `assigned_to` is written as a user id and read back as {id, name, role}."""
+
+    assigned_to = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role__in=("ADMIN", "MANAGER", "EMPLOYEE"), is_active=True),
+        required=False, allow_null=True,
+        error_messages={"does_not_exist": "Assign the item to an active team member."},
+    )
+    client = serializers.IntegerField(source="calendar.client_id", read_only=True)
+    activity_count = serializers.SerializerMethodField()
+
     class Meta:
         model = CalendarItem
-        fields = '__all__'
+        fields = [
+            "id", "calendar", "client", "sr_no", "scheduled_date", "scheduled_time", "day_of_week", "special_day",
+            "content_pillar", "platform", "format", "post_category", "priority", "brand",
+            "content", "visual_brief", "reel_bytes_script", "caption", "hashtags", "reference_url",
+            "status", "media_type", "media_url", "uploaded_asset_url", "posted_url", "suggestion",
+            "assigned_to", "due_date", "activity_count", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "client", "activity_count", "created_at", "updated_at"]
+
+    def get_activity_count(self, obj):
+        count = getattr(obj, "activity_total", None)
+        return count if count is not None else obj.activities.count()
+
+    def to_internal_value(self, data):
+        if hasattr(data, "copy"):
+            data = data.copy()
+            for field in ITEM_TEXT_FIELDS:
+                value = data.get(field)
+                if isinstance(value, str):
+                    data[field] = value.strip()
+        return super().to_internal_value(data)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["assigned_to"] = user_brief(instance.assigned_to)
+        return data
+
 
 class MonthlyCalendarSerializer(serializers.ModelSerializer):
+    """Calendar with its items (detail, create, generate)."""
+
     items = CalendarItemSerializer(many=True, read_only=True)
+    client_name = serializers.CharField(source="client.name", read_only=True)
+
     class Meta:
         model = MonthlyCalendar
         fields = '__all__'
+
+
+class MonthlyCalendarListSerializer(serializers.ModelSerializer):
+    """Calendar row for lists: counts instead of every item."""
+
+    client_name = serializers.CharField(source="client.name", read_only=True)
+    items_count = serializers.IntegerField(read_only=True)
+    posted_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = MonthlyCalendar
+        fields = [
+            "id", "client", "client_name", "month", "year", "title", "status",
+            "target_creatives", "target_reels", "target_stories",
+            "items_count", "posted_count", "created_at", "updated_at",
+        ]
+
+
+class GenerateCalendarSerializer(serializers.Serializer):
+    client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all())
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    year = serializers.IntegerField(min_value=2000, max_value=2100)

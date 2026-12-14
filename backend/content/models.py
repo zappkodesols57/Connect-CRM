@@ -35,6 +35,16 @@ class CalendarItem(models.Model):
         ('REEL', 'Vertical Video Reel'),
         ('CAROUSEL', 'Multi-Slide Carousel'),
         ('STORY', 'Story Graphic'),
+        ('VIDEO', 'Long Video'),
+        ('SHORT', 'Short Video'),
+    ]
+
+    PLATFORM_CHOICES = [
+        ('INSTAGRAM', 'Instagram'),
+        ('FACEBOOK', 'Facebook'),
+        ('YOUTUBE', 'YouTube'),
+        ('LINKEDIN', 'LinkedIn'),
+        ('PINTEREST', 'Pinterest'),
     ]
 
     STATUS_CHOICES = [
@@ -70,6 +80,12 @@ class CalendarItem(models.Model):
     post_category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='REGULAR')
     priority = models.CharField(max_length=20, choices=PRIORITY_CHOICES, default='NORMAL')
     brand = models.CharField(max_length=100, blank=True, null=True)
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES, blank=True, default='')
+
+    content = models.TextField(blank=True, default='', help_text='Post idea / on-creative text (Excel "Content")')
+    reference_url = models.URLField(max_length=1000, blank=True, default='')
+    posted_url = models.URLField(max_length=1000, blank=True, default='')
+    due_date = models.DateField(null=True, blank=True)
     
     visual_brief = models.TextField(blank=True, null=True)
     reel_bytes_script = models.TextField(blank=True, null=True)
