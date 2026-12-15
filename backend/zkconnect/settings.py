@@ -175,6 +175,10 @@ MAILERS = {
 
 AUTH_USER_MODEL = 'accounts.CustomUser'
 
+# One-time code login. Keep it off until a real email backend is set (the console backend prints
+# the code in the server log) and wrong codes are limited per account.
+OTP_LOGIN_ENABLED = os.getenv("OTP_LOGIN_ENABLED", "False").lower() in ("true", "1", "yes")
+
 # ---------------------------------------------------------------------------
 # API authentication (session cookie + CSRF) and default access rules
 # ---------------------------------------------------------------------------

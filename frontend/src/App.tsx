@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import V2App from './v2/App';
+import { AuthProvider as V2AuthProvider } from './v2/auth/AuthContext';
+import { ToastProvider as V2ToastProvider } from './v2/components/Toast';
+import './v2/styles/styles.css';
+import './v2/calendar/calendar.css';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { TeamLoginPage } from './pages/TeamLoginPage';
 import { ClientLoginPage } from './pages/ClientLoginPage';
@@ -755,7 +760,7 @@ const MainApp: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
         
-        {/* Landing Hub */}
+        {/* Landing Hub. Point "/" to /v2/login once /v2/portal and /v2/creative/:id work with the real API */}
         <Route path="/" element={<LandingHubPage clients={clients} employees={activeEmployees} />} />
 
         {/* Dedicated Login Routes */}
@@ -974,6 +979,18 @@ const MainApp: React.FC = () => {
         />
 
         {/* Fallback to Landing Hub */}
+        {/* New React 19 Reference App (v2) */}
+        <Route
+          path="/v2/*"
+          element={
+            <V2AuthProvider>
+              <V2ToastProvider>
+                <V2App />
+              </V2ToastProvider>
+            </V2AuthProvider>
+          }
+        />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 

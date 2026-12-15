@@ -98,7 +98,7 @@ export const LandingHubPage: React.FC<LandingHubPageProps> = ({ clients, employe
                 </h3>
               </div>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Login with ZEMS mobile & formula password (<code className="text-purple-300 font-mono">name4@mobile3</code>). View assigned deliverables, upload creatives/reels, and submit for review.
+                Login with your registered mobile number and password. View assigned deliverables, upload creatives/reels, and submit for review.
               </p>
               <div className="pt-2">
                 <code className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-purple-300 font-mono">

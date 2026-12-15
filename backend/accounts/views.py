@@ -1,5 +1,10 @@
+import secrets
+
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
+from django.core.mail import send_mail
 from django.db.models import Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -86,6 +91,64 @@ class LoginView(APIView):
             # Same message for "no such user" and "wrong password" (no account guessing)
             return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
 
+        login(request, user)
+        return Response(MeSerializer(user).data)
+
+
+class OneTimeCodeRequestView(APIView):
+    """POST {identifier} -> sends a 6-digit OTP to the user's registered email."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        identifier = (request.data.get("identifier") or "").strip()
+        if not identifier:
+            return Response({"detail": "Email or username is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(
+            Q(username__iexact=identifier) | Q(email__iexact=identifier),
+            is_active=True,
+        ).first()
+        if user and user.email:
+            code = f"{secrets.randbelow(1000000):06d}"
+            cache.set(f"otp:login:{user.pk}", code, timeout=600)
+            send_mail(
+                subject="Your ConnectCRM sign-in code",
+                message=f"Your one-time sign-in code is: {code}\nIt expires in 10 minutes.",
+                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@connectcrm.local"),
+                recipient_list=[user.email],
+                fail_silently=True,
+            )
+        # Always return 200 to prevent account enumeration
+        return Response({"detail": "If an account with an email exists, a one-time code has been sent."})
+
+
+class OneTimeCodeVerifyView(APIView):
+    """POST {identifier, code} -> verifies OTP and logs the user in."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        identifier = (request.data.get("identifier") or "").strip()
+        code = (request.data.get("code") or "").strip()
+        if not identifier or not code:
+            return Response({"detail": "Email/username and code are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(
+            Q(username__iexact=identifier) | Q(email__iexact=identifier),
+            is_active=True,
+        ).first()
+        expected = cache.get(f"otp:login:{user.pk}") if user else None
+        if not user or not expected or not secrets.compare_digest(str(expected), code):
+            return Response({"detail": "Invalid or expired code."}, status=status.HTTP_400_BAD_REQUEST)
+
+        cache.delete(f"otp:login:{user.pk}")
         login(request, user)
         return Response(MeSerializer(user).data)
 
