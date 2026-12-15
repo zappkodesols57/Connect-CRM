@@ -40,6 +40,7 @@ const router = createBrowserRouter([
       { path: "clients", element: <Guard roles={INTERNAL}><ClientsListPage /></Guard> },
       { path: "clients/new", element: <Guard roles={["admin", "manager"]}><OnboardingPage /></Guard> },
       { path: "clients/:id/edit", element: <Guard roles={["admin", "manager"]}><OnboardingPage /></Guard> },
+      { path: "v2/onboarding", element: <Guard roles={["admin", "manager"]}><OnboardingPage /></Guard> },
       { path: "clients/:id", element: <Guard roles={INTERNAL}><ClientPage tab="overview" /></Guard> },
       { path: "clients/:id/calendars", element: <Guard roles={INTERNAL}><ClientPage tab="calendars" /></Guard> },
       { path: "clients/:id/calendar/:month", element: <Guard roles={INTERNAL}><ClientCalendarPage /></Guard> },

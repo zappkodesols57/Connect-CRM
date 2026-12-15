@@ -76,7 +76,6 @@ export function CommentsPanel({ task, events }: { task: TaskDetail; events: Task
           <button role="tab" aria-selected={tab === "comments"} className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Comments{list ? ` (${list.filter((c) => !c.deleted).length})` : ""}</button>
           <button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "on" : ""} onClick={() => setTab("activity")}>Activity</button>
         </div>
-        {tab === "comments" && <div className="tm-internal"><Icon name="lock" size={14} />Internal — clients never see task comments</div>}
       </div>
       <div className="tm-thread" ref={thread}>
         {tab === "comments" ? (

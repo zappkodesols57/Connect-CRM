@@ -77,7 +77,9 @@ def client_row(c, user, full=False):
             "postingDays": c.posting_days or [],
             "postingTime": c.posting_time.strftime("%H:%M") if c.posting_time else None,
             "approvalRule": c.approval_rule,
-            "brandColors": c.brand_colors or [], "fonts": c.fonts, "dos": c.dos, "donts": c.donts,
+            "brandColors": c.brand_colors or [], "secondaryColor": c.secondary_color, "moto": c.moto, "cta": c.cta,
+            "brandValues": c.brand_values, "guidelines": c.guidelines, "specialNotes": c.special_notes,
+            "fonts": c.fonts, "dos": c.dos, "donts": c.donts,
             "files": [client_file_row(f) for f in c.files.select_related("uploaded_by__profile")],
             "teamLead": user_brief(c.team_lead), "approvingManager": user_brief(c.approving_manager),
             "members": [user_brief(u) for u in c.members.select_related("profile")],
@@ -110,6 +112,8 @@ def _apply(c, d):
     for key, attr in (("name", "name"), ("industry", "industry"), ("website", "website"), ("locations", "locations"),
                       ("contactName", "contact_name"), ("contactEmail", "contact_email"), ("contactPhone", "contact_phone"),
                       ("about", "about"), ("audience", "audience"), ("goals", "goals"),
+                      ("secondaryColor", "secondary_color"), ("moto", "moto"), ("cta", "cta"),
+                      ("brandValues", "brand_values"), ("guidelines", "guidelines"), ("specialNotes", "special_notes"),
                       ("fonts", "fonts"), ("dos", "dos"), ("donts", "donts"),
                       ("approvalRule", "approval_rule"), ("color", "color")):
         if key in d:

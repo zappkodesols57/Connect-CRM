@@ -40,7 +40,9 @@ export interface ClientFull extends ClientRow {
   contractStart: string | null; contractEnd: string | null; handles: Partial<Record<Platform, string>>;
   platforms: Platform[]; deliverables: DeliverableQuota[]; postingDays: Weekday[]; postingTime: string | null;
   approvalRule: "all" | "video" | "none"; about: string; audience: string; goals: string; tone: string[];
-  brandColors: string[]; fonts: string; dos: string; donts: string; files: ClientFileRow[];
+  brandColors: string[]; secondaryColor: string; moto: string; cta: string;
+  brandValues: string; guidelines: string; specialNotes: string;
+  fonts: string; dos: string; donts: string; files: ClientFileRow[];
   teamLead: UserBrief | null; approvingManager: UserBrief | null; members: UserBrief[];
   portalUsers: (UserBrief & { email: string; username: string })[];
   isActive: boolean; createdAt: string; canCreateTasks: boolean; canImport: boolean; canEdit: boolean;

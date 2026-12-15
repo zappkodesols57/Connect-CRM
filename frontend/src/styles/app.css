@@ -792,3 +792,46 @@ button.cc-agenda-date:hover b { color: var(--cc-primary-hover); }
 .cc-ob-steps li.is-active button { border-color: var(--cc-primary); background: var(--cc-primary-soft, #eef2ff); color: var(--cc-primary); font-weight: 600; }
 .cc-ob-steps li.is-done button span { background: var(--cc-primary); color: #fff; border-radius: 999px; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
 .cc-ob-body { padding: 20px; }
+
+/* Single-page client onboarding */
+.cc-ob-page { display: flex; flex-direction: column; gap: 16px; }
+.cc-ob-card { padding: 20px; }
+.cc-ob-card h3 { margin: 0 0 14px; font-size: 16px; }
+.cc-ob-biz { display: flex; gap: 18px; align-items: flex-start; }
+.cc-ob-logo-box { width: 108px; height: 108px; flex-shrink: 0; border: 1.5px dashed var(--cc-border); border-radius: 12px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--cc-muted); cursor: pointer; overflow: hidden; background: var(--cc-bg); }
+.cc-ob-logo-box img { width: 100%; height: 100%; object-fit: cover; }
+.cc-ob-biz-fields { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cc-ob-deliv { border-color: rgba(79, 70, 229, 0.35); }
+.cc-ob-plat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cc-ob-plat-card { border: 1px solid var(--cc-border); border-radius: 10px; padding: 12px; background: var(--cc-surface); }
+.cc-ob-num { width: 64px; text-align: center; padding: 6px 8px; }
+.cc-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cc-ob-brand-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cc-ob-team-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 960px) {
+  .cc-ob-biz { flex-direction: column; }
+  .cc-ob-biz-fields, .cc-ob-plat-grid, .cc-ob-brand-grid, .cc-ob-team-grid, .cc-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .cc-ob-biz-fields, .cc-ob-plat-grid, .cc-ob-brand-grid, .cc-ob-team-grid, .cc-grid-3 { grid-template-columns: 1fr; }
+}
+
+/* Onboarding form-grid, logo-drop, form-actions */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.logo-drop { width: 108px; height: 108px; flex-shrink: 0; border: 1.5px dashed var(--cc-border); border-radius: 14px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--cc-muted); cursor: pointer; overflow: hidden; background: var(--cc-bg); }
+.logo-drop img { width: 100%; height: 100%; object-fit: cover; }
+.cc-ob-textarea-wrap { position: relative; }
+.cc-ob-textarea-wrap textarea { padding-bottom: 38px; }
+.cc-ob-attach-btn { position: absolute; left: 10px; bottom: 10px; width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--cc-border); background: var(--cc-surface); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 600; }
+.form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+@media (max-width: 768px) {
+  .form-actions { flex-direction: column; }
+  .form-actions .cc-btn { width: 100%; }
+}
+
+/* Fix onboarding chips: inline pills with active state instead of 100%-width calendar chips */
+.cc-ob-page .cc-chip { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--cc-border); background: #fff; font-size: 13px; color: var(--cc-text-2); transition: all 0.15s ease; }
+.cc-ob-page .cc-chip:hover { border-color: #4F46E5; background: #F8FAFC; }
+.cc-ob-page .cc-chip.is-active { border-color: #4F46E5; background: #EEF2FF; color: #4F46E5; font-weight: 600; }
+.cc-ob-page .cc-chip button { all: unset; cursor: pointer; font-size: 14px; line-height: 1; opacity: 0.7; }
+.cc-ob-page .cc-chip button:hover { opacity: 1; }
