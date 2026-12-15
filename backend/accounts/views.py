@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.hashers import make_password
 from django.db.models import Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -73,9 +74,14 @@ class LoginView(APIView):
         data = serializer.validated_data
 
         username = self._find_username(data["portal"], data["identifier"])
-        # Always run authenticate (hashes a dummy password for unknown users) so timing
-        # does not reveal which mobile numbers / usernames exist
-        user = authenticate(request, username=username or "\x00no-such-user", password=data["password"])
+        if username:
+            user = authenticate(request, username=username, password=data["password"])
+        else:
+            # Unknown user: still hash the password once, so timing does not reveal which
+            # mobile numbers / usernames exist. (No fake username in the DB query: PostgreSQL
+            # rejects the old "\x00..." value with a DataError, which became a 500.)
+            make_password(data["password"])
+            user = None
         if user is None:
             # Same message for "no such user" and "wrong password" (no account guessing)
             return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
