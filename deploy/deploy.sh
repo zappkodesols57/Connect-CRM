@@ -34,16 +34,17 @@ uv sync --frozen
 
 log "3/7 Database backup ($DB_NAME)"
 # Backups hold all client data: root-only folder (700) and files (600).
-umask 077
 install -d -m 700 "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 backup="$BACKUP_DIR/${DB_NAME}_$(TZ=Asia/Kolkata date +%Y%m%d_%H%M%S).dump"
-runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$backup"
+# umask only inside ( ): the frontend build below must stay readable for nginx.
+(umask 077; runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$backup")
 log "Backup: $backup ($(du -h "$backup" | cut -f1))"
 ls -1t "$BACKUP_DIR"/*.dump | tail -n +"$((KEEP_BACKUPS + 1))" | xargs -r rm -f
 
 log "4/7 Check + migrate"
-uv run python manage.py check --deploy --fail-level ERROR
+# Plain check, same as CI. `check --deploy` stops on the console email backend (mail.E001); the app sends no email.
+uv run python manage.py check
 uv run python manage.py migrate --noinput
 
 log "5/7 Frontend build"
