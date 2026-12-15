@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db.models import Q
@@ -56,19 +57,20 @@ class LoginView(APIView):
     throttle_scope = "login"
 
     def _find_username(self, portal, identifier):
-        # Support username or email for all users (and mobile_number fallback for team)
-        user = User.objects.filter(
-            Q(username__iexact=identifier) | Q(email__iexact=identifier),
-            is_active=True,
-        ).first()
-        if user is None and portal == "team":
+        if portal == "admin":
+            user = User.objects.filter(
+                Q(username__iexact=identifier) | Q(email__iexact=identifier), role=User.ROLE_ADMIN
+            ).first()
+        elif portal == "team":
             digits = "".join(ch for ch in identifier if ch.isdigit())
-            if digits:
-                user = User.objects.filter(
-                    mobile_number=digits,
-                    role__in=(User.ROLE_MANAGER, User.ROLE_EMPLOYEE),
-                    is_active=True,
-                ).first()
+            user = (
+                User.objects.filter(mobile_number=digits, role__in=(User.ROLE_MANAGER, User.ROLE_EMPLOYEE)).first()
+                if digits else None
+            )
+        else:
+            user = User.objects.filter(
+                username__iexact=identifier, role=User.ROLE_CLIENT, client_profile__isnull=False
+            ).first()
         return user.username if user else None
 
     def post(self, request):
@@ -77,9 +79,14 @@ class LoginView(APIView):
         data = serializer.validated_data
 
         username = self._find_username(data["portal"], data["identifier"])
-        # Always run authenticate (hashes a dummy password for unknown users) so timing
-        # does not reveal which mobile numbers / usernames exist
-        user = authenticate(request, username=username or "\x00no-such-user", password=data["password"])
+        if username:
+            user = authenticate(request, username=username, password=data["password"])
+        else:
+            # Unknown user: still hash the password once, so timing does not reveal which
+            # mobile numbers / usernames exist. (No fake username in the DB query: PostgreSQL
+            # rejects the old "\x00..." value with a DataError, which became a 500.)
+            make_password(data["password"])
+            user = None
         if user is None:
             # Same message for "no such user" and "wrong password" (no account guessing)
             return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)

@@ -2,7 +2,7 @@ import { useActionState, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { Icon, PlatformTag, Progress, type IconName } from "../components/ui";
-import { api, USE_MOCKS } from "../lib/api";
+import { api, OTP_LOGIN, USE_MOCKS, type Portal } from "../lib/api";
 import { ROLE_HOME } from "../lib/constants";
 import { ApiError } from "../lib/http";
 import type { Platform, User } from "../types";
@@ -15,6 +15,12 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const CHANNELS: Platform[] = ["ig", "fb", "yt", "gb", "wb"];
+
+const PORTALS: { id: Portal; label: string; field: string; placeholder: string }[] = [
+  { id: "admin", label: "Admin", field: "Username or email", placeholder: "e.g. admin" },
+  { id: "team", label: "Team", field: "Mobile number", placeholder: "Registered mobile number" },
+  { id: "client", label: "Client", field: "Username", placeholder: "Client username" }
+];
 
 const DEMO = [["Admin", "manish.jain"], ["Team Lead", "riya.sharma"], ["Editor", "neha.kapoor"], ["Client", "ananya@brewhaven.in"]];
 
@@ -30,6 +36,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [showPw, setShowPw] = useState(false);
+  const [portal, setPortal] = useState<Portal>("admin");
+  const active = PORTALS.find((x) => x.id === portal) ?? PORTALS[0];
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [otpMode, setOtpMode] = useState<false | "request" | "verify">(false);
@@ -42,14 +50,15 @@ export default function LoginPage() {
   const [error, submitAction, isPending] = useActionState(async (_prev: string | null, form: FormData) => {
     const u = String(form.get("username") ?? "").trim();
     const p = String(form.get("password") ?? "");
-    if (!u || !p) return "Enter your username and password.";
+    if (!u || !p) return `Enter your ${active.field.toLowerCase()} and password.`;
     try {
-      const signedIn = await login(u, p);
+      const signedIn = await login(u, p, portal);
       navigate(safeNext(params.get("next"), signedIn), { replace: true });
       return null;
     } catch (e) {
+      if (e instanceof ApiError && e.status === 429) return "Too many attempts. Please wait a minute and try again.";
       return e instanceof ApiError && e.status < 500
-        ? "That username and password don’t match. Try again or reset your password."
+        ? `Login details don’t match for ${active.label}. Check the login type, then try again.`
         : "Can’t reach the server. Please try again.";
     }
   }, null);
@@ -73,8 +82,14 @@ export default function LoginPage() {
           {otpError && <div className="alert alert-danger" role="alert">{otpError}</div>}
           {otpInfo && <div className="alert" style={{ background: "var(--success-bg)", color: "var(--success)" }} role="status">{otpInfo}</div>}
 
-          <label className="field">Username or email
-            <input name="username" autoComplete="username" placeholder="e.g. riya.sharma" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          <div className="segmented" role="group" aria-label="Login type">
+            {PORTALS.map((x) => (
+              <button key={x.id} type="button" style={{ flex: 1 }} aria-pressed={portal === x.id} onClick={() => setPortal(x.id)}>{x.label}</button>
+            ))}
+          </div>
+
+          <label className="field">{active.field}
+            <input name="username" autoComplete="username" placeholder={active.placeholder} value={username} onChange={(e) => setUsername(e.target.value)} required />
           </label>
 
           {!otpMode ? (
@@ -92,8 +107,12 @@ export default function LoginPage() {
 
               <label className="check"><input type="checkbox" name="remember" />Keep me signed in on this device</label>
               <button className="btn btn-primary btn-block" type="submit" disabled={isPending}>{isPending ? "Signing in…" : "Sign in"}</button>
-              <div className="divider">or</div>
-              <button className="btn btn-block" type="button" onClick={() => { setOtpMode("request"); setOtpError(null); setOtpInfo(null); }}>Sign in with a one-time code</button>
+              {OTP_LOGIN && (
+                <>
+                  <div className="divider">or</div>
+                  <button className="btn btn-block" type="button" onClick={() => { setOtpMode("request"); setOtpError(null); setOtpInfo(null); }}>Sign in with a one-time code</button>
+                </>
+              )}
             </>
           ) : (
             <>

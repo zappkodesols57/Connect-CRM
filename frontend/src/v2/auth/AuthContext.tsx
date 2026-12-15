@@ -1,12 +1,12 @@
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { api } from "../lib/api";
+import { api, type Portal } from "../lib/api";
 import type { User } from "../types";
 
 interface AuthState {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<User>;
+  login: (username: string, password: string, portal: Portal) => Promise<User>;
   loginWithOtp: (identifier: string, code: string) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -32,8 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("auth:expired", onExpired);
   }, [navigate]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const u = await api.login(username, password);
+  const login = useCallback(async (username: string, password: string, portal: Portal) => {
+    const u = await api.login(username, password, portal);
     setUser(u);
     return u;
   }, []);

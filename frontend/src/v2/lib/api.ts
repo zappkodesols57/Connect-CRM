@@ -9,6 +9,11 @@ import type {
 } from "../types";
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === "true";
+/** Needs OTP_LOGIN_ENABLED=True in the backend too. */
+export const OTP_LOGIN = import.meta.env.VITE_OTP_LOGIN === "true";
+
+/** Django checks that the account's role belongs to the chosen portal. */
+export type Portal = "admin" | "team" | "client";
 
 function messageForm(msg: NewMessage): FormData {
   const fd = new FormData();
@@ -21,8 +26,8 @@ function messageForm(msg: NewMessage): FormData {
 
 const realApi = {
   // ---- auth ----
-  login: (username: string, password: string) =>
-    request<User>("/auth/login/", { body: { portal: "admin", identifier: username, password } }),
+  login: (username: string, password: string, portal: Portal) =>
+    request<User>("/auth/login/", { body: { portal, identifier: username, password } }),
   requestOtp: (identifier: string) =>
     request<{ detail: string }>("/auth/otp/request/", { body: { identifier } }),
   verifyOtp: (identifier: string, code: string) =>
