@@ -5,10 +5,6 @@ import { AuthProvider as V2AuthProvider } from './v2/auth/AuthContext';
 import { ToastProvider as V2ToastProvider } from './v2/components/Toast';
 import './v2/styles/styles.css';
 import './v2/calendar/calendar.css';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { TeamLoginPage } from './pages/TeamLoginPage';
-import { ClientLoginPage } from './pages/ClientLoginPage';
-import { LandingHubPage } from './pages/LandingHubPage';
 import { AdminSidebar } from './components/AdminSidebar';
 import { ClientSidebar } from './components/ClientSidebar';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -760,26 +756,11 @@ const MainApp: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
         
-        {/* Landing Hub. Point "/" to /v2/login once /v2/portal and /v2/creative/:id work with the real API */}
-        <Route path="/" element={<LandingHubPage clients={clients} employees={activeEmployees} />} />
-
-        {/* Dedicated Login Routes */}
-        <Route
-          path="/admin/login"
-          element={<AdminLoginPage onLogin={handleLogin} />}
-        />
-        <Route
-          path="/team/login"
-          element={
-            <TeamLoginPage onLogin={handleLogin} />
-          }
-        />
-        <Route
-          path="/client/login"
-          element={
-            <ClientLoginPage onLogin={handleLogin} />
-          }
-        />
+        {/* New UI (v2) is the default. The old login addresses open the v2 login on the right tab */}
+        <Route path="/" element={<Navigate to="/v2/login" replace />} />
+        <Route path="/admin/login" element={<Navigate to="/v2/login?portal=admin" replace />} />
+        <Route path="/team/login" element={<Navigate to="/v2/login?portal=team" replace />} />
+        <Route path="/client/login" element={<Navigate to="/v2/login?portal=client" replace />} />
         <Route path="/login" element={<Navigate to="/" replace />} />
 
         {/* Dedicated Admin Portal Route */}

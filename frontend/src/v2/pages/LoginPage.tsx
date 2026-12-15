@@ -36,7 +36,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [showPw, setShowPw] = useState(false);
-  const [portal, setPortal] = useState<Portal>("admin");
+  const [portal, setPortal] = useState<Portal>(() => PORTALS.find((x) => x.id === params.get("portal"))?.id ?? "admin");
   const active = PORTALS.find((x) => x.id === portal) ?? PORTALS[0];
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
