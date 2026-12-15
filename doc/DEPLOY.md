@@ -19,7 +19,7 @@ push to main (or Actions → Run workflow on main) ──► tests ──pass─
 1. `git pull --ff-only origin main`. It stops if the server has local edits (run `git status` there).
 2. `uv sync --frozen`
 3. **Database backup** before migrating: `/var/backups/connect-crm/connect_crm_<date>.dump` (last 14 kept).
-4. `manage.py check --deploy` + `migrate --noinput`
+4. `manage.py check` + `migrate --noinput`
 5. `npm ci` + `npm run build`
 6. `systemctl restart connect-crm-backend`, `nginx -t`, `systemctl reload nginx`
 7. Health check: `GET http://64.227.156.148/api/auth/csrf/` must answer 200 within 30 s.
