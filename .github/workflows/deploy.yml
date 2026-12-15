@@ -58,19 +58,19 @@ jobs:
 
       - name: Backend - Django system check
         working-directory: backend
-        run: uv run python manage.py check
+        run: python manage.py check
 
       - name: Backend - no missing migrations
         working-directory: backend
-        run: uv run python manage.py makemigrations --check --dry-run
+        run: python manage.py makemigrations --check --dry-run
 
       - name: Backend - migrations apply on PostgreSQL
         working-directory: backend
-        run: uv run python manage.py migrate --noinput
+        run: python manage.py migrate --noinput
 
       - name: Backend - run tests
         working-directory: backend
-        run: uv run python manage.py test --noinput
+        run: python manage.py test --noinput
 
       - name: Set up Node 22
         uses: actions/setup-node@v4
