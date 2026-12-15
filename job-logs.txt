@@ -1,514 +1,514 @@
-﻿2026-12-15T14:32:15.3149566Z Current runner version: '2.338.2'
-2026-12-15T14:32:15.3175938Z ##[group]Runner Image Provisioner
-2026-12-15T14:32:15.3176917Z Hosted Compute Agent
-2026-12-15T14:32:15.3177515Z Version: 20261111.635
-2026-12-15T14:32:15.3178140Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
-2026-12-15T14:32:15.3179412Z Build Date: 2026-11-11T01:49:01Z
-2026-12-15T14:32:15.3180100Z Worker ID: {95356591-6813-4aec-b47d-648a1dd670f5}
-2026-12-15T14:32:15.3180845Z Region: eastus
-2026-12-15T14:32:15.3181494Z Cloud: Azure
-2026-12-15T14:32:15.3182027Z ##[endgroup]
-2026-12-15T14:32:15.3183615Z ##[group]Operating System
-2026-12-15T14:32:15.3184635Z Ubuntu
-2026-12-15T14:32:15.3185640Z 26.04.1
-2026-12-15T14:32:15.3186536Z LTS
-2026-12-15T14:32:15.3187332Z ##[endgroup]
-2026-12-15T14:32:15.3188265Z ##[group]Runner Image
-2026-12-15T14:32:15.3189350Z Image: ubuntu-26.04
-2026-12-15T14:32:15.3189919Z Version: 20261129.15.1
-2026-12-15T14:32:15.3191305Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
-2026-12-15T14:32:15.3192956Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
-2026-12-15T14:32:15.3193926Z ##[endgroup]
-2026-12-15T14:32:15.3195163Z ##[group]GITHUB_TOKEN Permissions
-2026-12-15T14:32:15.3197127Z Contents: read
-2026-12-15T14:32:15.3197815Z Metadata: read
-2026-12-15T14:32:15.3198730Z ##[endgroup]
-2026-12-15T14:32:15.3201039Z Secret source: Actions
-2026-12-15T14:32:15.3202077Z Cache mode: write
-2026-12-15T14:32:15.3202828Z Prepare workflow directory
-2026-12-15T14:32:15.3670518Z Prepare all required actions
-2026-12-15T14:32:15.3741988Z Getting action download info
-2026-12-15T14:32:15.6739615Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
-2026-12-15T14:32:15.7743242Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
-2026-12-15T14:32:15.8375735Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
-2026-12-15T14:32:16.0387924Z Complete job name: Run Checks & Tests
-2026-12-15T14:32:16.1070166Z ##[group]Checking docker version
-2026-12-15T14:32:16.1084206Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
-2026-12-15T14:32:16.2623177Z '1.54'
-2026-12-15T14:32:16.2640494Z Docker daemon API version: '1.54'
-2026-12-15T14:32:16.2641287Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
-2026-12-15T14:32:16.2839568Z '1.54'
-2026-12-15T14:32:16.2867133Z Docker client API version: '1.54'
-2026-12-15T14:32:16.2873962Z ##[endgroup]
-2026-12-15T14:32:16.2878662Z ##[group]Clean up resources from previous jobs
-2026-12-15T14:32:16.2886018Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=0ea736"
-2026-12-15T14:32:16.3104248Z ##[command]/usr/bin/docker network prune --force --filter "label=0ea736"
-2026-12-15T14:32:16.3302610Z ##[endgroup]
-2026-12-15T14:32:16.3303434Z ##[group]Create local container network
-2026-12-15T14:32:16.3317891Z ##[command]/usr/bin/docker network create --label 0ea736 github_network_5054b95e4a78451d9e2b23c5e536935d
-2026-12-15T14:32:16.3851954Z af96889895710200730325547897cedb4c66ebda6ce701be279dc1d0399480b1
-2026-12-15T14:32:16.3884759Z ##[endgroup]
-2026-12-15T14:32:16.3911111Z ##[group]Starting postgres service container
-2026-12-15T14:32:16.3936924Z ##[command]/usr/bin/docker pull postgres:16
-2026-12-15T14:32:16.6794224Z 16: Pulling from library/postgres
-2026-12-15T14:32:16.7914634Z cfa3776983f1: Pulling fs layer
-2026-12-15T14:32:16.7918753Z c362828e9ca3: Pulling fs layer
-2026-12-15T14:32:16.7920345Z 3b9319a24e33: Pulling fs layer
-2026-12-15T14:32:16.7922063Z 46e4f78fd254: Pulling fs layer
-2026-12-15T14:32:16.7923412Z 34ff39ac908b: Pulling fs layer
-2026-12-15T14:32:16.7924793Z 91d82016f303: Pulling fs layer
-2026-12-15T14:32:16.7925967Z 9be9d0609035: Pulling fs layer
-2026-12-15T14:32:16.7927114Z 111f378001d9: Pulling fs layer
-2026-12-15T14:32:16.7928613Z 1be8baae3c53: Pulling fs layer
-2026-12-15T14:32:16.7929980Z 72bd85048465: Pulling fs layer
-2026-12-15T14:32:16.7934960Z cc2ed79b34db: Pulling fs layer
-2026-12-15T14:32:16.7936347Z 40748add9f4f: Pulling fs layer
-2026-12-15T14:32:16.7937788Z e91b6b814ba6: Pulling fs layer
-2026-12-15T14:32:16.9154033Z 9be9d0609035: Download complete
-2026-12-15T14:32:16.9159676Z 72bd85048465: Download complete
-2026-12-15T14:32:16.9168199Z cfa3776983f1: Download complete
-2026-12-15T14:32:16.9196949Z c362828e9ca3: Download complete
-2026-12-15T14:32:16.9203865Z 1be8baae3c53: Download complete
-2026-12-15T14:32:16.9210660Z 46e4f78fd254: Download complete
-2026-12-15T14:32:16.9218868Z cc2ed79b34db: Download complete
-2026-12-15T14:32:16.9232272Z 34ff39ac908b: Download complete
-2026-12-15T14:32:16.9271762Z 91d82016f303: Download complete
-2026-12-15T14:32:17.0146901Z 636bc81cf18f: Download complete
-2026-12-15T14:32:17.0157083Z e91b6b814ba6: Download complete
-2026-12-15T14:32:17.0160312Z 7aa47411d7c7: Download complete
-2026-12-15T14:32:17.0165572Z 111f378001d9: Download complete
-2026-12-15T14:32:17.1125732Z 40748add9f4f: Download complete
-2026-12-15T14:32:17.4122469Z 3b9319a24e33: Download complete
-2026-12-15T14:32:17.9211747Z 1be8baae3c53: Pull complete
-2026-12-15T14:32:17.9345463Z 40748add9f4f: Pull complete
-2026-12-15T14:32:18.1216433Z 46e4f78fd254: Pull complete
-2026-12-15T14:32:18.1248607Z e91b6b814ba6: Pull complete
-2026-12-15T14:32:18.3159584Z c362828e9ca3: Pull complete
-2026-12-15T14:32:18.3217532Z 111f378001d9: Pull complete
-2026-12-15T14:32:18.4136857Z 9be9d0609035: Pull complete
-2026-12-15T14:32:18.4149163Z 72bd85048465: Pull complete
-2026-12-15T14:32:20.3144399Z cc2ed79b34db: Pull complete
-2026-12-15T14:32:20.3172820Z 34ff39ac908b: Pull complete
-2026-12-15T14:32:20.3204797Z 3b9319a24e33: Pull complete
-2026-12-15T14:32:20.3512716Z cfa3776983f1: Pull complete
-2026-12-15T14:32:20.3520346Z 91d82016f303: Pull complete
-2026-12-15T14:32:20.3523793Z Digest: sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
-2026-12-15T14:32:20.3525087Z Status: Downloaded newer image for postgres:16
-2026-12-15T14:32:20.3531832Z docker.io/library/postgres:16
-2026-12-15T14:32:20.3630479Z ##[command]/usr/bin/docker create --name 3c9e492f3a634c39aa95f05c4f89dd9e_postgres16_f9dd76 --label 0ea736 --network github_network_5054b95e4a78451d9e2b23c5e536935d --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10 -e "POSTGRES_DB=connect_crm" -e "POSTGRES_USER=postgres" -e "POSTGRES_PASSWORD=postgres" -e GITHUB_ACTIONS=true -e CI=true postgres:16
-2026-12-15T14:32:21.4060214Z a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:21.4092367Z ##[command]/usr/bin/docker start a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:21.6595214Z a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:21.6622036Z ##[command]/usr/bin/docker ps --all --filter id=a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
-2026-12-15T14:32:21.6995823Z a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad Up Less than a second (health: starting)
-2026-12-15T14:32:21.7024621Z ##[command]/usr/bin/docker port a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:21.7182778Z 5432/tcp -> 0.0.0.0:5432
-2026-12-15T14:32:21.7183648Z 5432/tcp -> [::]:5432
-2026-12-15T14:32:21.7234017Z ##[endgroup]
-2026-12-15T14:32:21.7242569Z ##[group]Waiting for all services to be ready
-2026-12-15T14:32:21.7256499Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:21.7409080Z starting
-2026-12-15T14:32:21.7435441Z postgres service is starting, waiting 2 seconds before checking again.
-2026-12-15T14:32:23.7436203Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:23.7599505Z starting
-2026-12-15T14:32:23.7617672Z postgres service is starting, waiting 4 seconds before checking again.
-2026-12-15T14:32:28.0175101Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:28.0330387Z healthy
-2026-12-15T14:32:28.0350372Z postgres service is healthy.
-2026-12-15T14:32:28.0351128Z ##[endgroup]
-2026-12-15T14:32:28.0746301Z ##[group]Run actions/checkout@v4
-2026-12-15T14:32:28.0746892Z with:
-2026-12-15T14:32:28.0747135Z   repository: zappkodesols57/Connect-CRM
-2026-12-15T14:32:28.0749809Z   token: ***
-2026-12-15T14:32:28.0750039Z   ssh-strict: true
-2026-12-15T14:32:28.0750258Z   ssh-user: git
-2026-12-15T14:32:28.0750478Z   persist-credentials: true
-2026-12-15T14:32:28.0750720Z   clean: true
-2026-12-15T14:32:28.0750940Z   sparse-checkout-cone-mode: true
-2026-12-15T14:32:28.0751208Z   fetch-depth: 1
-2026-12-15T14:32:28.0751434Z   fetch-tags: false
-2026-12-15T14:32:28.0751649Z   show-progress: true
-2026-12-15T14:32:28.0751860Z   lfs: false
-2026-12-15T14:32:28.0752052Z   submodules: false
-2026-12-15T14:32:28.0752266Z   set-safe-directory: true
-2026-12-15T14:32:28.0752520Z   allow-unsafe-pr-checkout: false
-2026-12-15T14:32:28.0753009Z env:
-2026-12-15T14:32:28.0753203Z   USE_POSTGRES: True
-2026-12-15T14:32:28.0753427Z   DB_NAME: connect_crm
-2026-12-15T14:32:28.0753647Z   DB_USER: postgres
-2026-12-15T14:32:28.0753910Z   DB_PASSWORD: postgres
-2026-12-15T14:32:28.0754132Z   DB_HOST: localhost
-2026-12-15T14:32:28.0754337Z   DB_PORT: 5432
-2026-12-15T14:32:28.0754534Z   DEBUG: False
-2026-12-15T14:32:28.0754883Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:28.0755316Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:28.0755577Z ##[endgroup]
-2026-12-15T14:32:28.3953082Z Syncing repository: zappkodesols57/Connect-CRM
-2026-12-15T14:32:28.3955271Z ##[group]Getting Git version info
-2026-12-15T14:32:28.3956050Z Working directory is '/home/runner/work/Connect-CRM/Connect-CRM'
-2026-12-15T14:32:28.3957115Z [command]/usr/bin/git version
-2026-12-15T14:32:28.3957560Z git version 2.56.1
-2026-12-15T14:32:28.3959457Z ##[endgroup]
-2026-12-15T14:32:28.3982843Z Temporarily overriding HOME='/home/runner/work/_temp/704c0f59-e5df-482b-a069-5af5136ee7a1' before making global git config changes
-2026-12-15T14:32:28.3984568Z Adding repository directory to the temporary git global config as a safe directory
-2026-12-15T14:32:28.3987230Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Connect-CRM/Connect-CRM
-2026-12-15T14:32:28.4081449Z Deleting the contents of '/home/runner/work/Connect-CRM/Connect-CRM'
-2026-12-15T14:32:28.4084955Z ##[group]Initializing the repository
-2026-12-15T14:32:28.4091089Z [command]/usr/bin/git init /home/runner/work/Connect-CRM/Connect-CRM
-2026-12-15T14:32:28.4219792Z hint: Using 'master' as the name for the initial branch. This default branch name
-2026-12-15T14:32:28.4220585Z hint: will change to "main" in Git 3.0. To configure the initial branch name
-2026-12-15T14:32:28.4221177Z hint: to use in all of your new repositories, which will suppress this warning,
-2026-12-15T14:32:28.4221629Z hint: call:
-2026-12-15T14:32:28.4221859Z hint:
-2026-12-15T14:32:28.4222172Z hint: 	git config --global init.defaultBranch <name>
-2026-12-15T14:32:28.4222531Z hint:
-2026-12-15T14:32:28.4222882Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
-2026-12-15T14:32:28.4223455Z hint: 'development'. The just-created branch can be renamed via this command:
-2026-12-15T14:32:28.4223892Z hint:
-2026-12-15T14:32:28.4224116Z hint: 	git branch -m <name>
-2026-12-15T14:32:28.4224373Z hint:
-2026-12-15T14:32:28.4224735Z hint: Disable this message with "git config set advice.defaultBranchName false"
-2026-12-15T14:32:28.4245439Z Initialized empty Git repository in /home/runner/work/Connect-CRM/Connect-CRM/.git/
-2026-12-15T14:32:28.4260685Z [command]/usr/bin/git remote add origin https://github.com/zappkodesols57/Connect-CRM
-2026-12-15T14:32:28.4344702Z ##[endgroup]
-2026-12-15T14:32:28.4350945Z ##[group]Disabling automatic garbage collection
-2026-12-15T14:32:28.4351386Z [command]/usr/bin/git config --local gc.auto 0
-2026-12-15T14:32:28.4401701Z ##[endgroup]
-2026-12-15T14:32:28.4402536Z ##[group]Setting up auth
-2026-12-15T14:32:28.4412267Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
-2026-12-15T14:32:28.4454962Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
-2026-12-15T14:32:28.4979793Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
-2026-12-15T14:32:28.5017508Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
-2026-12-15T14:32:28.5303427Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
-2026-12-15T14:32:28.5340806Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
-2026-12-15T14:32:28.5627837Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
-2026-12-15T14:32:28.5671990Z ##[endgroup]
-2026-12-15T14:32:28.5672736Z ##[group]Fetching the repository
-2026-12-15T14:32:28.5682523Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +662ca391e655b9598b8dc1b475c82ff9a82c0eee:refs/remotes/origin/main
-2026-12-15T14:32:28.9153144Z From https://github.com/zappkodesols57/Connect-CRM
-2026-12-15T14:32:28.9154180Z  * [new ref]         662ca391e655b9598b8dc1b475c82ff9a82c0eee -> origin/main
-2026-12-15T14:32:28.9159818Z ##[endgroup]
-2026-12-15T14:32:28.9160700Z ##[group]Determining the checkout info
-2026-12-15T14:32:28.9163128Z ##[endgroup]
-2026-12-15T14:32:28.9172866Z [command]/usr/bin/git sparse-checkout disable
-2026-12-15T14:32:28.9241844Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
-2026-12-15T14:32:28.9283215Z ##[group]Checking out the ref
-2026-12-15T14:32:28.9289618Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
-2026-12-15T14:32:28.9763866Z Switched to a new branch 'main'
-2026-12-15T14:32:28.9770726Z branch 'main' set up to track 'origin/main'.
-2026-12-15T14:32:28.9780747Z ##[endgroup]
-2026-12-15T14:32:28.9837273Z [command]/usr/bin/git log -1 --format=%H
-2026-12-15T14:32:28.9864930Z 662ca391e655b9598b8dc1b475c82ff9a82c0eee
-2026-12-15T14:32:29.0129234Z ##[group]Run actions/setup-python@v5
-2026-12-15T14:32:29.0129554Z with:
-2026-12-15T14:32:29.0129766Z   python-version: 3.13
-2026-12-15T14:32:29.0130004Z   check-latest: false
-2026-12-15T14:32:29.0132335Z   token: ***
-2026-12-15T14:32:29.0132566Z   update-environment: true
-2026-12-15T14:32:29.0132843Z   allow-prereleases: false
-2026-12-15T14:32:29.0133087Z   freethreaded: false
-2026-12-15T14:32:29.0133304Z env:
-2026-12-15T14:32:29.0133493Z   USE_POSTGRES: True
-2026-12-15T14:32:29.0133723Z   DB_NAME: connect_crm
-2026-12-15T14:32:29.0133940Z   DB_USER: postgres
-2026-12-15T14:32:29.0134151Z   DB_PASSWORD: postgres
-2026-12-15T14:32:29.0134369Z   DB_HOST: localhost
-2026-12-15T14:32:29.0134573Z   DB_PORT: 5432
-2026-12-15T14:32:29.0134774Z   DEBUG: False
-2026-12-15T14:32:29.0135136Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:29.0135583Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:29.0135848Z ##[endgroup]
-2026-12-15T14:32:29.1522510Z ##[group]Installed versions
-2026-12-15T14:32:29.1649909Z (node:2785) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
-2026-12-15T14:32:29.1650905Z (Use `node --trace-deprecation ...` to show where the warning was created)
-2026-12-15T14:32:29.1651591Z Successfully set up CPython (3.13.18)
-2026-12-15T14:32:29.1652715Z ##[endgroup]
-2026-12-15T14:32:29.1813446Z ##[group]Run pip install -r requirements.txt
-2026-12-15T14:32:29.1814097Z [36;1mpip install -r requirements.txt[0m
-2026-12-15T14:32:29.1883307Z shell: /usr/bin/bash -e {0}
-2026-12-15T14:32:29.1883740Z env:
-2026-12-15T14:32:29.1884060Z   USE_POSTGRES: True
-2026-12-15T14:32:29.1884432Z   DB_NAME: connect_crm
-2026-12-15T14:32:29.1884804Z   DB_USER: postgres
-2026-12-15T14:32:29.1885167Z   DB_PASSWORD: postgres
-2026-12-15T14:32:29.1885544Z   DB_HOST: localhost
-2026-12-15T14:32:29.1885903Z   DB_PORT: 5432
-2026-12-15T14:32:29.1886230Z   DEBUG: False
-2026-12-15T14:32:29.1886833Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:29.1887598Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:29.1888173Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:29.1889191Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
-2026-12-15T14:32:29.1890033Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:29.1890718Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:29.1891429Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:29.1892118Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
-2026-12-15T14:32:29.1892696Z ##[endgroup]
-2026-12-15T14:32:30.0956075Z Collecting Django<5.3,>=5.2 (from -r requirements.txt (line 1))
-2026-12-15T14:32:30.1269560Z   Downloading django-5.2.20-py3-none-any.whl.metadata (4.1 kB)
-2026-12-15T14:32:30.1496802Z Collecting djangorestframework>=3.15 (from -r requirements.txt (line 2))
-2026-12-15T14:32:30.1526659Z   Downloading djangorestframework-3.18.3-py3-none-any.whl.metadata (7.8 kB)
-2026-12-15T14:32:30.1694131Z Collecting openpyxl>=3.1 (from -r requirements.txt (line 3))
-2026-12-15T14:32:30.1727175Z   Downloading openpyxl-3.1.5-py2.py3-none-any.whl.metadata (2.5 kB)
-2026-12-15T14:32:30.1922961Z Collecting psycopg>=3.2 (from psycopg[binary]>=3.2->-r requirements.txt (line 4))
-2026-12-15T14:32:30.1956848Z   Downloading psycopg-3.3.10-py3-none-any.whl.metadata (4.3 kB)
-2026-12-15T14:32:30.2169936Z Collecting gunicorn>=22 (from -r requirements.txt (line 5))
-2026-12-15T14:32:30.2202757Z   Downloading gunicorn-27.0.1-py3-none-any.whl.metadata (5.6 kB)
-2026-12-15T14:32:30.2391319Z Collecting asgiref>=3.8.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
-2026-12-15T14:32:30.2424300Z   Downloading asgiref-3.14.0-py3-none-any.whl.metadata (13 kB)
-2026-12-15T14:32:30.2586924Z Collecting sqlparse>=0.3.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
-2026-12-15T14:32:30.2616914Z   Downloading sqlparse-0.6.1-py3-none-any.whl.metadata (6.9 kB)
-2026-12-15T14:32:30.2741363Z Collecting et-xmlfile (from openpyxl>=3.1->-r requirements.txt (line 3))
-2026-12-15T14:32:30.2773181Z   Downloading et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)
-2026-12-15T14:32:30.4396371Z Collecting psycopg-binary==3.3.10 (from psycopg[binary]>=3.2->-r requirements.txt (line 4))
-2026-12-15T14:32:30.4427807Z   Downloading psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
-2026-12-15T14:32:30.4502888Z Downloading django-5.2.20-py3-none-any.whl (8.3 MB)
-2026-12-15T14:32:30.4785416Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.3/8.3 MB 358.9 MB/s  0:00:00
-2026-12-15T14:32:30.4815840Z Downloading djangorestframework-3.18.3-py3-none-any.whl (903 kB)
-2026-12-15T14:32:30.4878100Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 904.0/904.0 kB 178.7 MB/s  0:00:00
-2026-12-15T14:32:30.4907429Z Downloading openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
-2026-12-15T14:32:30.4960947Z Downloading psycopg-3.3.10-py3-none-any.whl (228 kB)
-2026-12-15T14:32:30.5018822Z Downloading gunicorn-27.0.1-py3-none-any.whl (263 kB)
-2026-12-15T14:32:30.5089059Z Downloading asgiref-3.14.0-py3-none-any.whl (28 kB)
-2026-12-15T14:32:30.5140055Z Downloading psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
-2026-12-15T14:32:30.5269493Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 354.9 MB/s  0:00:00
-2026-12-15T14:32:30.5298307Z Downloading sqlparse-0.6.1-py3-none-any.whl (51 kB)
-2026-12-15T14:32:30.5348667Z Downloading et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
-2026-12-15T14:32:30.6773149Z Installing collected packages: sqlparse, psycopg-binary, psycopg, gunicorn, et-xmlfile, asgiref, openpyxl, Django, djangorestframework
-2026-12-15T14:32:33.3989633Z 
-2026-12-15T14:32:33.4009233Z Successfully installed Django-5.2.20 asgiref-3.14.0 djangorestframework-3.18.3 et-xmlfile-2.0.0 gunicorn-27.0.1 openpyxl-3.1.5 psycopg-3.3.10 psycopg-binary-3.3.10 sqlparse-0.6.1
-2026-12-15T14:32:33.4017734Z 
-2026-12-15T14:32:33.4018125Z [notice] A new release of pip is available: 26.3 -> 26.3.1
-2026-12-15T14:32:33.4018992Z [notice] To update, run: pip install --upgrade pip
-2026-12-15T14:32:33.4697528Z ##[group]Run python manage.py check
-2026-12-15T14:32:33.4697882Z [36;1mpython manage.py check[0m
-2026-12-15T14:32:33.4731400Z shell: /usr/bin/bash -e {0}
-2026-12-15T14:32:33.4731690Z env:
-2026-12-15T14:32:33.4731890Z   USE_POSTGRES: True
-2026-12-15T14:32:33.4732121Z   DB_NAME: connect_crm
-2026-12-15T14:32:33.4732342Z   DB_USER: postgres
-2026-12-15T14:32:33.4732568Z   DB_PASSWORD: postgres
-2026-12-15T14:32:33.4732784Z   DB_HOST: localhost
-2026-12-15T14:32:33.4732983Z   DB_PORT: 5432
-2026-12-15T14:32:33.4733179Z   DEBUG: False
-2026-12-15T14:32:33.4733521Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:33.4733958Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:33.4734291Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:33.4734725Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
-2026-12-15T14:32:33.4735149Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:33.4735578Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:33.4735974Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:33.4736376Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
-2026-12-15T14:32:33.4736715Z ##[endgroup]
-2026-12-15T14:32:34.6599156Z System check identified no issues (0 silenced).
-2026-12-15T14:32:34.7670047Z ##[group]Run python manage.py makemigrations --check --dry-run
-2026-12-15T14:32:34.7670554Z [36;1mpython manage.py makemigrations --check --dry-run[0m
-2026-12-15T14:32:34.7703362Z shell: /usr/bin/bash -e {0}
-2026-12-15T14:32:34.7703626Z env:
-2026-12-15T14:32:34.7703833Z   USE_POSTGRES: True
-2026-12-15T14:32:34.7704065Z   DB_NAME: connect_crm
-2026-12-15T14:32:34.7704285Z   DB_USER: postgres
-2026-12-15T14:32:34.7704499Z   DB_PASSWORD: postgres
-2026-12-15T14:32:34.7704725Z   DB_HOST: localhost
-2026-12-15T14:32:34.7704931Z   DB_PORT: 5432
-2026-12-15T14:32:34.7705133Z   DEBUG: False
-2026-12-15T14:32:34.7705484Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:34.7705916Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:34.7706269Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:34.7706719Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
-2026-12-15T14:32:34.7707179Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:34.7707588Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:34.7707999Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:34.7708540Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
-2026-12-15T14:32:34.7708875Z ##[endgroup]
-2026-12-15T14:32:35.2721587Z No changes detected
-2026-12-15T14:32:35.3883718Z ##[group]Run python manage.py migrate --noinput
-2026-12-15T14:32:35.3884155Z [36;1mpython manage.py migrate --noinput[0m
-2026-12-15T14:32:35.3917171Z shell: /usr/bin/bash -e {0}
-2026-12-15T14:32:35.3917438Z env:
-2026-12-15T14:32:35.3917639Z   USE_POSTGRES: True
-2026-12-15T14:32:35.3917865Z   DB_NAME: connect_crm
-2026-12-15T14:32:35.3918093Z   DB_USER: postgres
-2026-12-15T14:32:35.3918677Z   DB_PASSWORD: postgres
-2026-12-15T14:32:35.3918903Z   DB_HOST: localhost
-2026-12-15T14:32:35.3919112Z   DB_PORT: 5432
-2026-12-15T14:32:35.3919312Z   DEBUG: False
-2026-12-15T14:32:35.3919673Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:35.3920122Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:35.3920467Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:35.3920905Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
-2026-12-15T14:32:35.3921383Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:35.3921789Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:35.3922209Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:35.3922612Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
-2026-12-15T14:32:35.3922953Z ##[endgroup]
-2026-12-15T14:32:35.8682517Z Operations to perform:
-2026-12-15T14:32:35.8683360Z   Apply all migrations: accounts, admin, auth, chat, clients, contenttypes, sessions, tasks
-2026-12-15T14:32:35.8684241Z Running migrations:
-2026-12-15T14:32:35.8729931Z   Applying contenttypes.0001_initial... OK
-2026-12-15T14:32:35.8855820Z   Applying auth.0001_initial... OK
-2026-12-15T14:32:35.9013437Z   Applying clients.0001_initial... OK
-2026-12-15T14:32:35.9128680Z   Applying accounts.0001_initial... OK
-2026-12-15T14:32:35.9246851Z   Applying accounts.0002_seed_designations... OK
-2026-12-15T14:32:35.9475878Z   Applying accounts.0003_first_approver_checkbox... OK
-2026-12-15T14:32:35.9589583Z   Applying admin.0001_initial... OK
-2026-12-15T14:32:35.9717517Z   Applying admin.0002_logentry_remove_auto_add... OK
-2026-12-15T14:32:35.9819269Z   Applying admin.0003_logentry_add_action_flag_choices... OK
-2026-12-15T14:32:36.0039613Z   Applying contenttypes.0002_remove_content_type_name... OK
-2026-12-15T14:32:36.0156517Z   Applying auth.0002_alter_permission_name_max_length... OK
-2026-12-15T14:32:36.0269371Z   Applying auth.0003_alter_user_email_max_length... OK
-2026-12-15T14:32:36.0361934Z   Applying auth.0004_alter_user_username_opts... OK
-2026-12-15T14:32:36.0478615Z   Applying auth.0005_alter_user_last_login_null... OK
-2026-12-15T14:32:36.0492633Z   Applying auth.0006_require_contenttypes_0002... OK
-2026-12-15T14:32:36.0587958Z   Applying auth.0007_alter_validators_add_error_messages... OK
-2026-12-15T14:32:36.0703770Z   Applying auth.0008_alter_user_username_max_length... OK
-2026-12-15T14:32:36.0820309Z   Applying auth.0009_alter_user_last_name_max_length... OK
-2026-12-15T14:32:36.0931453Z   Applying auth.0010_alter_group_name_max_length... OK
-2026-12-15T14:32:36.1017521Z   Applying auth.0011_update_proxy_permissions... OK
-2026-12-15T14:32:36.1132308Z   Applying auth.0012_alter_user_first_name_max_length... OK
-2026-12-15T14:32:36.1542952Z   Applying chat.0001_initial... OK
-2026-12-15T14:32:36.1663993Z   Applying clients.0002_alter_client_team_lead... OK
-2026-12-15T14:32:36.4223070Z   Applying clients.0003_calendarimport_source_client_approving_manager_and_more... OK
-2026-12-15T14:32:36.5141871Z   Applying clients.0004_client_brand_values_client_cta_client_guidelines_and_more... OK
-2026-12-15T14:32:36.5180977Z   Applying sessions.0001_initial... OK
-2026-12-15T14:32:36.9350355Z   Applying tasks.0001_initial... OK
-2026-12-15T14:32:37.0564829Z ##[group]Run python manage.py test --noinput
-2026-12-15T14:32:37.0565498Z [36;1mpython manage.py test --noinput[0m
-2026-12-15T14:32:37.0613449Z shell: /usr/bin/bash -e {0}
-2026-12-15T14:32:37.0613893Z env:
-2026-12-15T14:32:37.0614235Z   USE_POSTGRES: True
-2026-12-15T14:32:37.0614630Z   DB_NAME: connect_crm
-2026-12-15T14:32:37.0615040Z   DB_USER: postgres
-2026-12-15T14:32:37.0615434Z   DB_PASSWORD: postgres
-2026-12-15T14:32:37.0615829Z   DB_HOST: localhost
-2026-12-15T14:32:37.0616195Z   DB_PORT: 5432
-2026-12-15T14:32:37.0616533Z   DEBUG: False
-2026-12-15T14:32:37.0617226Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
-2026-12-15T14:32:37.0618077Z   ALLOWED_HOSTS: localhost,127.0.0.1
-2026-12-15T14:32:37.0619227Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:37.0620037Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
-2026-12-15T14:32:37.0620896Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:37.0621657Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:37.0622362Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
-2026-12-15T14:32:37.0623079Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
-2026-12-15T14:32:37.0623718Z ##[endgroup]
-2026-12-15T14:32:37.7308648Z Traceback (most recent call last):
-2026-12-15T14:32:37.7330007Z   File "/home/runner/work/Connect-CRM/Connect-CRM/backend/manage.py", line 23, in <module>
-2026-12-15T14:32:37.7330648Z     main()
-2026-12-15T14:32:37.7330898Z     ~~~~^^
-2026-12-15T14:32:37.7331423Z   File "/home/runner/work/Connect-CRM/Connect-CRM/backend/manage.py", line 19, in main
-2026-12-15T14:32:37.7332050Z     execute_from_command_line(sys.argv)
-2026-12-15T14:32:37.7332412Z     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
-2026-12-15T14:32:37.7333331Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/__init__.py", line 442, in execute_from_command_line
-2026-12-15T14:32:37.7334240Z     utility.execute()
-2026-12-15T14:32:37.7334521Z     ~~~~~~~~~~~~~~~^^
-2026-12-15T14:32:37.7335260Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/__init__.py", line 436, in execute
-2026-12-15T14:32:37.7336137Z     self.fetch_command(subcommand).run_from_argv(self.argv)
-2026-12-15T14:32:37.7336508Z     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
-2026-12-15T14:32:37.7337235Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/commands/test.py", line 24, in run_from_argv
-2026-12-15T14:32:37.7337913Z     super().run_from_argv(argv)
-2026-12-15T14:32:37.7338163Z     ~~~~~~~~~~~~~~~~~~~~~^^^^^^
-2026-12-15T14:32:37.7339118Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/base.py", line 420, in run_from_argv
-2026-12-15T14:32:37.7339764Z     self.execute(*args, **cmd_options)
-2026-12-15T14:32:37.7340055Z     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-2026-12-15T14:32:37.7340695Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/base.py", line 464, in execute
-2026-12-15T14:32:37.7341328Z     output = self.handle(*args, **options)
-2026-12-15T14:32:37.7341998Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/commands/test.py", line 63, in handle
-2026-12-15T14:32:37.7342656Z     failures = test_runner.run_tests(test_labels)
-2026-12-15T14:32:37.7343276Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 1073, in run_tests
-2026-12-15T14:32:37.7343865Z     suite = self.build_suite(test_labels)
-2026-12-15T14:32:37.7344470Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 928, in build_suite
-2026-12-15T14:32:37.7345106Z     tests = self.load_tests_for_label(label, discover_kwargs)
-2026-12-15T14:32:37.7346131Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 909, in load_tests_for_label
-2026-12-15T14:32:37.7346812Z     tests = self.test_loader.discover(start_dir=label, **kwargs)
-2026-12-15T14:32:37.7347387Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 317, in discover
-2026-12-15T14:32:37.7347924Z     tests = list(self._find_tests(start_dir, pattern))
-2026-12-15T14:32:37.7349038Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 381, in _find_tests
-2026-12-15T14:32:37.7349666Z     yield from self._find_tests(full_path, pattern)
-2026-12-15T14:32:37.7350275Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 373, in _find_tests
-2026-12-15T14:32:37.7351071Z     tests, should_recurse = self._find_test_path(full_path, pattern)
-2026-12-15T14:32:37.7351465Z                             ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
-2026-12-15T14:32:37.7352044Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 425, in _find_test_path
-2026-12-15T14:32:37.7352570Z     raise ImportError(
-2026-12-15T14:32:37.7352836Z         msg % (mod_name, module_dir, expected_dir))
-2026-12-15T14:32:37.7353804Z ImportError: 'tests' module incorrectly imported from '/home/runner/work/Connect-CRM/Connect-CRM/backend/accounts/tests'. Expected '/home/runner/work/Connect-CRM/Connect-CRM/backend/accounts'. Is this module globally installed?
-2026-12-15T14:32:37.7901739Z ##[error]Process completed with exit code 1.
-2026-12-15T14:32:37.8030914Z Post job cleanup.
-2026-12-15T14:32:37.8981166Z [command]/usr/bin/git version
-2026-12-15T14:32:37.9032090Z git version 2.56.1
-2026-12-15T14:32:37.9078616Z Temporarily overriding HOME='/home/runner/work/_temp/6e6bde5d-fed4-42dd-ae7e-953e9a1489f9' before making global git config changes
-2026-12-15T14:32:37.9080379Z Adding repository directory to the temporary git global config as a safe directory
-2026-12-15T14:32:37.9084977Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Connect-CRM/Connect-CRM
-2026-12-15T14:32:37.9134850Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
-2026-12-15T14:32:37.9175862Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
-2026-12-15T14:32:37.9588299Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
-2026-12-15T14:32:37.9637289Z http.https://github.com/.extraheader
-2026-12-15T14:32:37.9653527Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
-2026-12-15T14:32:37.9720267Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
-2026-12-15T14:32:38.0106869Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
-2026-12-15T14:32:38.0152557Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
-2026-12-15T14:32:38.0566753Z Print service container logs: 3c9e492f3a634c39aa95f05c4f89dd9e_postgres16_f9dd76
-2026-12-15T14:32:38.0571757Z ##[command]/usr/bin/docker logs --details a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:38.0720562Z  The files belonging to this database system will be owned by user "postgres".
-2026-12-15T14:32:38.0724493Z  initdb: warning: enabling "trust" authentication for local connections
-2026-12-15T14:32:38.0725261Z  This user must also own the server process.
-2026-12-15T14:32:38.0726072Z  
-2026-12-15T14:32:38.0726568Z  The database cluster will be initialized with locale "en_US.utf8".
-2026-12-15T14:32:38.0727345Z  The default database encoding has accordingly been set to "UTF8".
-2026-12-15T14:32:38.0728087Z  The default text search configuration will be set to "english".
-2026-12-15T14:32:38.0728899Z  
-2026-12-15T14:32:38.0729244Z  Data page checksums are disabled.
-2026-12-15T14:32:38.0729683Z  
-2026-12-15T14:32:38.0730256Z  fixing permissions on existing directory /var/lib/postgresql/data ... ok
-2026-12-15T14:32:38.0730984Z  creating subdirectories ... ok
-2026-12-15T14:32:38.0731536Z  selecting dynamic shared memory implementation ... posix
-2026-12-15T14:32:38.0732164Z  selecting default max_connections ... 100
-2026-12-15T14:32:38.0732692Z  selecting default shared_buffers ... 128MB
-2026-12-15T14:32:38.0733215Z  selecting default time zone ... Etc/UTC
-2026-12-15T14:32:38.0733713Z  creating configuration files ... ok
-2026-12-15T14:32:38.0734474Z  running bootstrap script ... ok
-2026-12-15T14:32:38.0734980Z  performing post-bootstrap initialization ... ok
-2026-12-15T14:32:38.0735498Z  syncing data to disk ... ok
-2026-12-15T14:32:38.0735879Z  
-2026-12-15T14:32:38.0736163Z  
-2026-12-15T14:32:38.0736565Z  Success. You can now start the database server using:
-2026-12-15T14:32:38.0737102Z  
-2026-12-15T14:32:38.0737655Z      pg_ctl -D /var/lib/postgresql/data -l logfile start
-2026-12-15T14:32:38.0738478Z  
-2026-12-15T14:32:38.0739709Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
-2026-12-15T14:32:38.0741836Z  waiting for server to start....2026-12-15 14:32:22.306 UTC [48] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-2026-12-15T14:32:38.0745990Z  2026-12-15 14:32:22.618 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-2026-12-15T14:32:38.0747658Z  2026-12-15 14:32:22.307 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-15T14:32:38.0758196Z  2026-12-15 14:32:22.310 UTC [51] LOG:  database system was shut down at 2026-12-15 14:32:22 UTC
-2026-12-15T14:32:38.0759875Z  2026-12-15 14:32:22.619 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-2026-12-15T14:32:38.0761145Z  2026-12-15 14:32:22.619 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-2026-12-15T14:32:38.0762045Z  2026-12-15 14:32:22.313 UTC [48] LOG:  database system is ready to accept connections
-2026-12-15T14:32:38.0763319Z  2026-12-15 14:32:22.620 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-15T14:32:38.0764277Z   done
-2026-12-15T14:32:38.0765396Z  2026-12-15 14:32:22.623 UTC [64] LOG:  database system was shut down at 2026-12-15 14:32:22 UTC
-2026-12-15T14:32:38.0766177Z  server started
-2026-12-15T14:32:38.0778936Z  CREATE DATABASE
-2026-12-15T14:32:38.0779337Z  
-2026-12-15T14:32:38.0779627Z  
-2026-12-15T14:32:38.0780161Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
-2026-12-15T14:32:38.0780861Z  
-2026-12-15T14:32:38.0781303Z  2026-12-15 14:32:22.495 UTC [48] LOG:  received fast shutdown request
-2026-12-15T14:32:38.0782050Z  waiting for server to shut down....2026-12-15 14:32:22.496 UTC [48] LOG:  aborting any active transactions
-2026-12-15T14:32:38.0783082Z  2026-12-15 14:32:22.498 UTC [48] LOG:  background worker "logical replication launcher" (PID 54) exited with exit code 1
-2026-12-15T14:32:38.0783760Z  2026-12-15 14:32:22.627 UTC [1] LOG:  database system is ready to accept connections
-2026-12-15T14:32:38.0784214Z  2026-12-15 14:32:22.499 UTC [49] LOG:  shutting down
-2026-12-15T14:32:38.0784620Z  2026-12-15 14:32:22.499 UTC [49] LOG:  checkpoint starting: shutdown immediate
-2026-12-15T14:32:38.0785754Z  2026-12-15 14:32:22.514 UTC [49] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.013 s, sync=0.002 s, total=0.016 s; sync files=301, longest=0.001 s, average=0.001 s; distance=4346 kB, estimate=4346 kB; lsn=0/1943060, redo lsn=0/1943060
-2026-12-15T14:32:38.0786848Z  2026-12-15 14:32:22.521 UTC [48] LOG:  database system is shut down
-2026-12-15T14:32:38.0787186Z   done
-2026-12-15T14:32:38.0787380Z  server stopped
-2026-12-15T14:32:38.0787582Z  
-2026-12-15T14:32:38.0787825Z  PostgreSQL init process complete; ready for start up.
-2026-12-15T14:32:38.0788136Z  
-2026-12-15T14:32:38.0793485Z Stop and remove container: 3c9e492f3a634c39aa95f05c4f89dd9e_postgres16_f9dd76
-2026-12-15T14:32:38.0798894Z ##[command]/usr/bin/docker rm --force a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:38.3312439Z a213781628b5784739f453998e82014ea0d5b9d375f7394411e2a2d17cc252ad
-2026-12-15T14:32:38.3345924Z Remove container network: github_network_5054b95e4a78451d9e2b23c5e536935d
-2026-12-15T14:32:38.3350961Z ##[command]/usr/bin/docker network rm github_network_5054b95e4a78451d9e2b23c5e536935d
-2026-12-15T14:32:38.4042284Z github_network_5054b95e4a78451d9e2b23c5e536935d
-2026-12-15T14:32:38.4121328Z Cleaning up orphan processes
-2026-12-15T14:32:38.4553450Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+﻿2026-12-15T14:37:39.2575652Z Current runner version: '2.338.2'
+2026-12-15T14:37:39.2603514Z ##[group]Runner Image Provisioner
+2026-12-15T14:37:39.2604417Z Hosted Compute Agent
+2026-12-15T14:37:39.2605149Z Version: 20261111.635
+2026-12-15T14:37:39.2605902Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-15T14:37:39.2606753Z Build Date: 2026-11-11T01:49:01Z
+2026-12-15T14:37:39.2607471Z Worker ID: {76f240bb-9e30-4b75-9ed0-b03fb32c7902}
+2026-12-15T14:37:39.2608198Z Region: westcentralus
+2026-12-15T14:37:39.2608878Z Cloud: Azure
+2026-12-15T14:37:39.2609486Z ##[endgroup]
+2026-12-15T14:37:39.2611360Z ##[group]Operating System
+2026-12-15T14:37:39.2612044Z Ubuntu
+2026-12-15T14:37:39.2612811Z 26.04.1
+2026-12-15T14:37:39.2613414Z LTS
+2026-12-15T14:37:39.2614067Z ##[endgroup]
+2026-12-15T14:37:39.2614688Z ##[group]Runner Image
+2026-12-15T14:37:39.2615328Z Image: ubuntu-26.04
+2026-12-15T14:37:39.2615932Z Version: 20261129.15.1
+2026-12-15T14:37:39.2617334Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-15T14:37:39.2618929Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-15T14:37:39.2619948Z ##[endgroup]
+2026-12-15T14:37:39.2621067Z ##[group]GITHUB_TOKEN Permissions
+2026-12-15T14:37:39.2623827Z Contents: read
+2026-12-15T14:37:39.2624459Z Metadata: read
+2026-12-15T14:37:39.2625143Z ##[endgroup]
+2026-12-15T14:37:39.2627380Z Secret source: Actions
+2026-12-15T14:37:39.2628517Z Cache mode: write
+2026-12-15T14:37:39.2629254Z Prepare workflow directory
+2026-12-15T14:37:39.3126118Z Prepare all required actions
+2026-12-15T14:37:39.3200921Z Getting action download info
+2026-12-15T14:37:39.7206123Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-15T14:37:39.8006122Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-15T14:37:39.8591409Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-15T14:37:40.0509482Z Complete job name: Run Checks & Tests
+2026-12-15T14:37:40.1228648Z ##[group]Checking docker version
+2026-12-15T14:37:40.1242462Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-12-15T14:37:40.1977080Z '1.54'
+2026-12-15T14:37:40.1999907Z Docker daemon API version: '1.54'
+2026-12-15T14:37:40.2000718Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-12-15T14:37:40.2211852Z '1.54'
+2026-12-15T14:37:40.2255233Z Docker client API version: '1.54'
+2026-12-15T14:37:40.2261769Z ##[endgroup]
+2026-12-15T14:37:40.2266132Z ##[group]Clean up resources from previous jobs
+2026-12-15T14:37:40.2273023Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=7f420d"
+2026-12-15T14:37:40.2474734Z ##[command]/usr/bin/docker network prune --force --filter "label=7f420d"
+2026-12-15T14:37:40.2670452Z ##[endgroup]
+2026-12-15T14:37:40.2671005Z ##[group]Create local container network
+2026-12-15T14:37:40.2681797Z ##[command]/usr/bin/docker network create --label 7f420d github_network_90c6042d158649efa13becbaca504c29
+2026-12-15T14:37:40.3226027Z ff24c07096daf55c9c8740eddf282dc149f7c7121348e45b7aca44041c2f717d
+2026-12-15T14:37:40.3260334Z ##[endgroup]
+2026-12-15T14:37:40.3286542Z ##[group]Starting postgres service container
+2026-12-15T14:37:40.3311969Z ##[command]/usr/bin/docker pull postgres:16
+2026-12-15T14:37:40.9914520Z 16: Pulling from library/postgres
+2026-12-15T14:37:41.2246951Z 1be8baae3c53: Pulling fs layer
+2026-12-15T14:37:41.2248973Z 34ff39ac908b: Pulling fs layer
+2026-12-15T14:37:41.2250014Z 46e4f78fd254: Pulling fs layer
+2026-12-15T14:37:41.2250485Z c362828e9ca3: Pulling fs layer
+2026-12-15T14:37:41.2250829Z cfa3776983f1: Pulling fs layer
+2026-12-15T14:37:41.2251176Z 9be9d0609035: Pulling fs layer
+2026-12-15T14:37:41.2251519Z 3b9319a24e33: Pulling fs layer
+2026-12-15T14:37:41.2251841Z 40748add9f4f: Pulling fs layer
+2026-12-15T14:37:41.2252135Z 91d82016f303: Pulling fs layer
+2026-12-15T14:37:41.2252447Z e91b6b814ba6: Pulling fs layer
+2026-12-15T14:37:41.2253797Z 111f378001d9: Pulling fs layer
+2026-12-15T14:37:41.2254301Z cc2ed79b34db: Pulling fs layer
+2026-12-15T14:37:41.2254824Z 72bd85048465: Pulling fs layer
+2026-12-15T14:37:41.3525451Z 1be8baae3c53: Download complete
+2026-12-15T14:37:41.3526282Z 9be9d0609035: Download complete
+2026-12-15T14:37:41.4516042Z cfa3776983f1: Download complete
+2026-12-15T14:37:41.4516879Z 34ff39ac908b: Download complete
+2026-12-15T14:37:41.4522235Z 91d82016f303: Download complete
+2026-12-15T14:37:41.4525921Z 72bd85048465: Download complete
+2026-12-15T14:37:41.4529945Z cc2ed79b34db: Download complete
+2026-12-15T14:37:41.5544385Z 7aa47411d7c7: Download complete
+2026-12-15T14:37:41.5627171Z 46e4f78fd254: Download complete
+2026-12-15T14:37:41.5628824Z c362828e9ca3: Download complete
+2026-12-15T14:37:41.6530707Z e91b6b814ba6: Download complete
+2026-12-15T14:37:41.6577112Z 111f378001d9: Download complete
+2026-12-15T14:37:41.7512141Z 636bc81cf18f: Download complete
+2026-12-15T14:37:41.7526846Z 40748add9f4f: Download complete
+2026-12-15T14:37:42.1522006Z 3b9319a24e33: Download complete
+2026-12-15T14:37:42.5532677Z 1be8baae3c53: Pull complete
+2026-12-15T14:37:42.5702865Z 40748add9f4f: Pull complete
+2026-12-15T14:37:42.6606840Z 46e4f78fd254: Pull complete
+2026-12-15T14:37:42.6656322Z e91b6b814ba6: Pull complete
+2026-12-15T14:37:42.8604818Z 111f378001d9: Pull complete
+2026-12-15T14:37:42.9519666Z 9be9d0609035: Pull complete
+2026-12-15T14:37:42.9594652Z 72bd85048465: Pull complete
+2026-12-15T14:37:42.9614962Z c362828e9ca3: Pull complete
+2026-12-15T14:37:44.9529248Z cfa3776983f1: Pull complete
+2026-12-15T14:37:44.9546197Z 34ff39ac908b: Pull complete
+2026-12-15T14:37:44.9566502Z 91d82016f303: Pull complete
+2026-12-15T14:37:44.9579163Z cc2ed79b34db: Pull complete
+2026-12-15T14:37:44.9595051Z 3b9319a24e33: Pull complete
+2026-12-15T14:37:44.9629150Z Digest: sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+2026-12-15T14:37:44.9631084Z Status: Downloaded newer image for postgres:16
+2026-12-15T14:37:44.9644463Z docker.io/library/postgres:16
+2026-12-15T14:37:44.9744478Z ##[command]/usr/bin/docker create --name cd4609a030434702b2b20886e91d3f65_postgres16_2fef87 --label 7f420d --network github_network_90c6042d158649efa13becbaca504c29 --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10 -e "POSTGRES_DB=connect_crm" -e "POSTGRES_USER=postgres" -e "POSTGRES_PASSWORD=postgres" -e GITHUB_ACTIONS=true -e CI=true postgres:16
+2026-12-15T14:37:45.9884333Z 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:45.9921179Z ##[command]/usr/bin/docker start 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:46.2049591Z 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:46.2075678Z ##[command]/usr/bin/docker ps --all --filter id=283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-12-15T14:37:46.2416285Z 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c Up Less than a second (health: starting)
+2026-12-15T14:37:46.2453187Z ##[command]/usr/bin/docker port 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:46.2631250Z 5432/tcp -> 0.0.0.0:5432
+2026-12-15T14:37:46.2648228Z 5432/tcp -> [::]:5432
+2026-12-15T14:37:46.2689879Z ##[endgroup]
+2026-12-15T14:37:46.2698867Z ##[group]Waiting for all services to be ready
+2026-12-15T14:37:46.2715018Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:46.2887220Z starting
+2026-12-15T14:37:46.2914960Z postgres service is starting, waiting 2 seconds before checking again.
+2026-12-15T14:37:48.2910791Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:48.3071166Z starting
+2026-12-15T14:37:48.3090982Z postgres service is starting, waiting 4 seconds before checking again.
+2026-12-15T14:37:52.4427693Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:37:52.4585635Z healthy
+2026-12-15T14:37:52.4618039Z postgres service is healthy.
+2026-12-15T14:37:52.4618781Z ##[endgroup]
+2026-12-15T14:37:52.5020524Z ##[group]Run actions/checkout@v4
+2026-12-15T14:37:52.5021078Z with:
+2026-12-15T14:37:52.5021334Z   repository: zappkodesols57/Connect-CRM
+2026-12-15T14:37:52.5024826Z   token: ***
+2026-12-15T14:37:52.5025051Z   ssh-strict: true
+2026-12-15T14:37:52.5025284Z   ssh-user: git
+2026-12-15T14:37:52.5025505Z   persist-credentials: true
+2026-12-15T14:37:52.5025749Z   clean: true
+2026-12-15T14:37:52.5025977Z   sparse-checkout-cone-mode: true
+2026-12-15T14:37:52.5026251Z   fetch-depth: 1
+2026-12-15T14:37:52.5026498Z   fetch-tags: false
+2026-12-15T14:37:52.5026720Z   show-progress: true
+2026-12-15T14:37:52.5026938Z   lfs: false
+2026-12-15T14:37:52.5027137Z   submodules: false
+2026-12-15T14:37:52.5027352Z   set-safe-directory: true
+2026-12-15T14:37:52.5027605Z   allow-unsafe-pr-checkout: false
+2026-12-15T14:37:52.5028037Z env:
+2026-12-15T14:37:52.5028232Z   USE_POSTGRES: True
+2026-12-15T14:37:52.5028456Z   DB_NAME: connect_crm
+2026-12-15T14:37:52.5028670Z   DB_USER: postgres
+2026-12-15T14:37:52.5028948Z   DB_PASSWORD: postgres
+2026-12-15T14:37:52.5029171Z   DB_HOST: localhost
+2026-12-15T14:37:52.5029380Z   DB_PORT: 5432
+2026-12-15T14:37:52.5029584Z   DEBUG: False
+2026-12-15T14:37:52.5029943Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:37:52.5030372Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:37:52.5030641Z ##[endgroup]
+2026-12-15T14:37:52.7082913Z Syncing repository: zappkodesols57/Connect-CRM
+2026-12-15T14:37:52.7085516Z ##[group]Getting Git version info
+2026-12-15T14:37:52.7086252Z Working directory is '/home/runner/work/Connect-CRM/Connect-CRM'
+2026-12-15T14:37:52.7087197Z [command]/usr/bin/git version
+2026-12-15T14:37:52.7091588Z git version 2.56.1
+2026-12-15T14:37:52.7115825Z ##[endgroup]
+2026-12-15T14:37:52.7134994Z Temporarily overriding HOME='/home/runner/work/_temp/e5ba2baa-e2fb-4737-b9d8-883598918f32' before making global git config changes
+2026-12-15T14:37:52.7136267Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T14:37:52.7142061Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Connect-CRM/Connect-CRM
+2026-12-15T14:37:52.7211555Z Deleting the contents of '/home/runner/work/Connect-CRM/Connect-CRM'
+2026-12-15T14:37:52.7216899Z ##[group]Initializing the repository
+2026-12-15T14:37:52.7222923Z [command]/usr/bin/git init /home/runner/work/Connect-CRM/Connect-CRM
+2026-12-15T14:37:52.7324452Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-15T14:37:52.7325437Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-15T14:37:52.7326252Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-15T14:37:52.7326872Z hint: call:
+2026-12-15T14:37:52.7327160Z hint:
+2026-12-15T14:37:52.7327644Z hint: 	git config --global init.defaultBranch <name>
+2026-12-15T14:37:52.7328143Z hint:
+2026-12-15T14:37:52.7328618Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-15T14:37:52.7329529Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-15T14:37:52.7330099Z hint:
+2026-12-15T14:37:52.7330394Z hint: 	git branch -m <name>
+2026-12-15T14:37:52.7330727Z hint:
+2026-12-15T14:37:52.7331213Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-15T14:37:52.7334313Z Initialized empty Git repository in /home/runner/work/Connect-CRM/Connect-CRM/.git/
+2026-12-15T14:37:52.7346294Z [command]/usr/bin/git remote add origin https://github.com/zappkodesols57/Connect-CRM
+2026-12-15T14:37:52.7408727Z ##[endgroup]
+2026-12-15T14:37:52.7409450Z ##[group]Disabling automatic garbage collection
+2026-12-15T14:37:52.7414036Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-15T14:37:52.7466390Z ##[endgroup]
+2026-12-15T14:37:52.7466986Z ##[group]Setting up auth
+2026-12-15T14:37:52.7467665Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T14:37:52.7545587Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-15T14:37:52.8025853Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T14:37:52.8082283Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-15T14:37:52.8394288Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T14:37:52.8434229Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-15T14:37:52.8746621Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-15T14:37:52.8793046Z ##[endgroup]
+2026-12-15T14:37:52.8793602Z ##[group]Fetching the repository
+2026-12-15T14:37:52.8802757Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +cf8993b60928e4e6e7c67df13753832d234efd05:refs/remotes/origin/main
+2026-12-15T14:37:53.7244122Z From https://github.com/zappkodesols57/Connect-CRM
+2026-12-15T14:37:53.7244909Z  * [new ref]         cf8993b60928e4e6e7c67df13753832d234efd05 -> origin/main
+2026-12-15T14:37:53.7253646Z ##[endgroup]
+2026-12-15T14:37:53.7254055Z ##[group]Determining the checkout info
+2026-12-15T14:37:53.7254525Z ##[endgroup]
+2026-12-15T14:37:53.7259619Z [command]/usr/bin/git sparse-checkout disable
+2026-12-15T14:37:53.7316926Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-15T14:37:53.7355315Z ##[group]Checking out the ref
+2026-12-15T14:37:53.7370566Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-15T14:37:53.7822378Z Switched to a new branch 'main'
+2026-12-15T14:37:53.7826348Z branch 'main' set up to track 'origin/main'.
+2026-12-15T14:37:53.7834558Z ##[endgroup]
+2026-12-15T14:37:53.7890808Z [command]/usr/bin/git log -1 --format=%H
+2026-12-15T14:37:53.7920727Z cf8993b60928e4e6e7c67df13753832d234efd05
+2026-12-15T14:37:53.8209656Z ##[group]Run actions/setup-python@v5
+2026-12-15T14:37:53.8209966Z with:
+2026-12-15T14:37:53.8210187Z   python-version: 3.13
+2026-12-15T14:37:53.8210437Z   check-latest: false
+2026-12-15T14:37:53.8213802Z   token: ***
+2026-12-15T14:37:53.8214041Z   update-environment: true
+2026-12-15T14:37:53.8214331Z   allow-prereleases: false
+2026-12-15T14:37:53.8214572Z   freethreaded: false
+2026-12-15T14:37:53.8214792Z env:
+2026-12-15T14:37:53.8214991Z   USE_POSTGRES: True
+2026-12-15T14:37:53.8215223Z   DB_NAME: connect_crm
+2026-12-15T14:37:53.8215447Z   DB_USER: postgres
+2026-12-15T14:37:53.8215669Z   DB_PASSWORD: postgres
+2026-12-15T14:37:53.8215898Z   DB_HOST: localhost
+2026-12-15T14:37:53.8216107Z   DB_PORT: 5432
+2026-12-15T14:37:53.8216312Z   DEBUG: False
+2026-12-15T14:37:53.8216674Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:37:53.8217106Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:37:53.8217374Z ##[endgroup]
+2026-12-15T14:37:53.9689843Z ##[group]Installed versions
+2026-12-15T14:37:53.9781953Z (node:2800) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-15T14:37:53.9783380Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-15T14:37:53.9784063Z Successfully set up CPython (3.13.18)
+2026-12-15T14:37:53.9785193Z ##[endgroup]
+2026-12-15T14:37:53.9953430Z ##[group]Run pip install -r requirements.txt
+2026-12-15T14:37:53.9954087Z [36;1mpip install -r requirements.txt[0m
+2026-12-15T14:37:54.0020197Z shell: /usr/bin/bash -e {0}
+2026-12-15T14:37:54.0020494Z env:
+2026-12-15T14:37:54.0020712Z   USE_POSTGRES: True
+2026-12-15T14:37:54.0020950Z   DB_NAME: connect_crm
+2026-12-15T14:37:54.0021176Z   DB_USER: postgres
+2026-12-15T14:37:54.0021395Z   DB_PASSWORD: postgres
+2026-12-15T14:37:54.0021619Z   DB_HOST: localhost
+2026-12-15T14:37:54.0021829Z   DB_PORT: 5432
+2026-12-15T14:37:54.0022035Z   DEBUG: False
+2026-12-15T14:37:54.0022392Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:37:54.0023196Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:37:54.0023535Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:37:54.0023985Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-15T14:37:54.0024546Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:37:54.0024941Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:37:54.0025330Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:37:54.0025706Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-15T14:37:54.0026035Z ##[endgroup]
+2026-12-15T14:37:56.2122288Z Collecting Django<5.3,>=5.2 (from -r requirements.txt (line 1))
+2026-12-15T14:37:56.2856243Z   Downloading django-5.2.20-py3-none-any.whl.metadata (4.1 kB)
+2026-12-15T14:37:56.3301925Z Collecting djangorestframework>=3.15 (from -r requirements.txt (line 2))
+2026-12-15T14:37:56.3498444Z   Downloading djangorestframework-3.18.3-py3-none-any.whl.metadata (7.8 kB)
+2026-12-15T14:37:56.3851327Z Collecting openpyxl>=3.1 (from -r requirements.txt (line 3))
+2026-12-15T14:37:56.4045714Z   Downloading openpyxl-3.1.5-py2.py3-none-any.whl.metadata (2.5 kB)
+2026-12-15T14:37:56.4367425Z Collecting psycopg>=3.2 (from psycopg[binary]>=3.2->-r requirements.txt (line 4))
+2026-12-15T14:37:56.4564567Z   Downloading psycopg-3.3.10-py3-none-any.whl.metadata (4.3 kB)
+2026-12-15T14:37:56.4929043Z Collecting gunicorn>=22 (from -r requirements.txt (line 5))
+2026-12-15T14:37:56.5126326Z   Downloading gunicorn-27.0.1-py3-none-any.whl.metadata (5.6 kB)
+2026-12-15T14:37:56.5473860Z Collecting asgiref>=3.8.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
+2026-12-15T14:37:56.5668809Z   Downloading asgiref-3.14.0-py3-none-any.whl.metadata (13 kB)
+2026-12-15T14:37:56.5984431Z Collecting sqlparse>=0.3.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
+2026-12-15T14:37:56.6178792Z   Downloading sqlparse-0.6.1-py3-none-any.whl.metadata (6.9 kB)
+2026-12-15T14:37:56.6493698Z Collecting et-xmlfile (from openpyxl>=3.1->-r requirements.txt (line 3))
+2026-12-15T14:37:56.6691338Z   Downloading et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)
+2026-12-15T14:37:56.8776838Z Collecting psycopg-binary==3.3.10 (from psycopg[binary]>=3.2->-r requirements.txt (line 4))
+2026-12-15T14:37:56.8983759Z   Downloading psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+2026-12-15T14:37:56.9229381Z Downloading django-5.2.20-py3-none-any.whl (8.3 MB)
+2026-12-15T14:37:57.0663973Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.3/8.3 MB 82.3 MB/s  0:00:00
+2026-12-15T14:37:57.0855991Z Downloading djangorestframework-3.18.3-py3-none-any.whl (903 kB)
+2026-12-15T14:37:57.0914365Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 904.0/904.0 kB 190.2 MB/s  0:00:00
+2026-12-15T14:37:57.1115171Z Downloading openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+2026-12-15T14:37:57.1338394Z Downloading psycopg-3.3.10-py3-none-any.whl (228 kB)
+2026-12-15T14:37:57.1563264Z Downloading gunicorn-27.0.1-py3-none-any.whl (263 kB)
+2026-12-15T14:37:57.1789217Z Downloading asgiref-3.14.0-py3-none-any.whl (28 kB)
+2026-12-15T14:37:57.2005819Z Downloading psycopg_binary-3.3.10-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+2026-12-15T14:37:57.2143667Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 321.3 MB/s  0:00:00
+2026-12-15T14:37:57.2334518Z Downloading sqlparse-0.6.1-py3-none-any.whl (51 kB)
+2026-12-15T14:37:57.2549702Z Downloading et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
+2026-12-15T14:37:57.4536021Z Installing collected packages: sqlparse, psycopg-binary, psycopg, gunicorn, et-xmlfile, asgiref, openpyxl, Django, djangorestframework
+2026-12-15T14:38:00.2139274Z 
+2026-12-15T14:38:00.2156922Z Successfully installed Django-5.2.20 asgiref-3.14.0 djangorestframework-3.18.3 et-xmlfile-2.0.0 gunicorn-27.0.1 openpyxl-3.1.5 psycopg-3.3.10 psycopg-binary-3.3.10 sqlparse-0.6.1
+2026-12-15T14:38:00.2165840Z 
+2026-12-15T14:38:00.2166287Z [notice] A new release of pip is available: 26.3 -> 26.3.1
+2026-12-15T14:38:00.2166726Z [notice] To update, run: pip install --upgrade pip
+2026-12-15T14:38:00.3152190Z ##[group]Run python manage.py check
+2026-12-15T14:38:00.3152722Z [36;1mpython manage.py check[0m
+2026-12-15T14:38:00.3190852Z shell: /usr/bin/bash -e {0}
+2026-12-15T14:38:00.3191123Z env:
+2026-12-15T14:38:00.3191330Z   USE_POSTGRES: True
+2026-12-15T14:38:00.3191560Z   DB_NAME: connect_crm
+2026-12-15T14:38:00.3191784Z   DB_USER: postgres
+2026-12-15T14:38:00.3192019Z   DB_PASSWORD: postgres
+2026-12-15T14:38:00.3192265Z   DB_HOST: localhost
+2026-12-15T14:38:00.3192483Z   DB_PORT: 5432
+2026-12-15T14:38:00.3192835Z   DEBUG: False
+2026-12-15T14:38:00.3193198Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:38:00.3193634Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:38:00.3193977Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:00.3194401Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-15T14:38:00.3194827Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:00.3195277Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:00.3195671Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:00.3196061Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-15T14:38:00.3196395Z ##[endgroup]
+2026-12-15T14:38:01.4827553Z System check identified no issues (0 silenced).
+2026-12-15T14:38:01.6197626Z ##[group]Run python manage.py makemigrations --check --dry-run
+2026-12-15T14:38:01.6198119Z [36;1mpython manage.py makemigrations --check --dry-run[0m
+2026-12-15T14:38:01.6234516Z shell: /usr/bin/bash -e {0}
+2026-12-15T14:38:01.6234785Z env:
+2026-12-15T14:38:01.6234998Z   USE_POSTGRES: True
+2026-12-15T14:38:01.6235231Z   DB_NAME: connect_crm
+2026-12-15T14:38:01.6235458Z   DB_USER: postgres
+2026-12-15T14:38:01.6235678Z   DB_PASSWORD: postgres
+2026-12-15T14:38:01.6235913Z   DB_HOST: localhost
+2026-12-15T14:38:01.6236130Z   DB_PORT: 5432
+2026-12-15T14:38:01.6236331Z   DEBUG: False
+2026-12-15T14:38:01.6236691Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:38:01.6237126Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:38:01.6237488Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:01.6237923Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-15T14:38:01.6238407Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:01.6238802Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:01.6239184Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:01.6239557Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-15T14:38:01.6239886Z ##[endgroup]
+2026-12-15T14:38:02.1182841Z No changes detected
+2026-12-15T14:38:02.2608841Z ##[group]Run python manage.py migrate --noinput
+2026-12-15T14:38:02.2609242Z [36;1mpython manage.py migrate --noinput[0m
+2026-12-15T14:38:02.2646588Z shell: /usr/bin/bash -e {0}
+2026-12-15T14:38:02.2646854Z env:
+2026-12-15T14:38:02.2647068Z   USE_POSTGRES: True
+2026-12-15T14:38:02.2647307Z   DB_NAME: connect_crm
+2026-12-15T14:38:02.2647532Z   DB_USER: postgres
+2026-12-15T14:38:02.2647971Z   DB_PASSWORD: postgres
+2026-12-15T14:38:02.2648196Z   DB_HOST: localhost
+2026-12-15T14:38:02.2648402Z   DB_PORT: 5432
+2026-12-15T14:38:02.2648604Z   DEBUG: False
+2026-12-15T14:38:02.2648969Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:38:02.2649402Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:38:02.2649737Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:02.2650170Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-15T14:38:02.2650636Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:02.2651023Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:02.2651404Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:02.2651782Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-15T14:38:02.2652141Z ##[endgroup]
+2026-12-15T14:38:02.7380790Z Operations to perform:
+2026-12-15T14:38:02.7381578Z   Apply all migrations: accounts, admin, auth, chat, clients, contenttypes, sessions, tasks
+2026-12-15T14:38:02.7382290Z Running migrations:
+2026-12-15T14:38:02.7428314Z   Applying contenttypes.0001_initial... OK
+2026-12-15T14:38:02.7548179Z   Applying auth.0001_initial... OK
+2026-12-15T14:38:02.7702731Z   Applying clients.0001_initial... OK
+2026-12-15T14:38:02.7808346Z   Applying accounts.0001_initial... OK
+2026-12-15T14:38:02.7922806Z   Applying accounts.0002_seed_designations... OK
+2026-12-15T14:38:02.8153863Z   Applying accounts.0003_first_approver_checkbox... OK
+2026-12-15T14:38:02.8251192Z   Applying admin.0001_initial... OK
+2026-12-15T14:38:02.8365191Z   Applying admin.0002_logentry_remove_auto_add... OK
+2026-12-15T14:38:02.8452413Z   Applying admin.0003_logentry_add_action_flag_choices... OK
+2026-12-15T14:38:02.8681112Z   Applying contenttypes.0002_remove_content_type_name... OK
+2026-12-15T14:38:02.8794018Z   Applying auth.0002_alter_permission_name_max_length... OK
+2026-12-15T14:38:02.8904775Z   Applying auth.0003_alter_user_email_max_length... OK
+2026-12-15T14:38:02.9000031Z   Applying auth.0004_alter_user_username_opts... OK
+2026-12-15T14:38:02.9112090Z   Applying auth.0005_alter_user_last_login_null... OK
+2026-12-15T14:38:02.9124755Z   Applying auth.0006_require_contenttypes_0002... OK
+2026-12-15T14:38:02.9217280Z   Applying auth.0007_alter_validators_add_error_messages... OK
+2026-12-15T14:38:02.9332874Z   Applying auth.0008_alter_user_username_max_length... OK
+2026-12-15T14:38:02.9451160Z   Applying auth.0009_alter_user_last_name_max_length... OK
+2026-12-15T14:38:02.9563047Z   Applying auth.0010_alter_group_name_max_length... OK
+2026-12-15T14:38:02.9654565Z   Applying auth.0011_update_proxy_permissions... OK
+2026-12-15T14:38:02.9773715Z   Applying auth.0012_alter_user_first_name_max_length... OK
+2026-12-15T14:38:03.0189987Z   Applying chat.0001_initial... OK
+2026-12-15T14:38:03.0301946Z   Applying clients.0002_alter_client_team_lead... OK
+2026-12-15T14:38:03.2907607Z   Applying clients.0003_calendarimport_source_client_approving_manager_and_more... OK
+2026-12-15T14:38:03.3811997Z   Applying clients.0004_client_brand_values_client_cta_client_guidelines_and_more... OK
+2026-12-15T14:38:03.3846037Z   Applying sessions.0001_initial... OK
+2026-12-15T14:38:03.8043237Z   Applying tasks.0001_initial... OK
+2026-12-15T14:38:04.0027898Z ##[group]Run python manage.py test --noinput
+2026-12-15T14:38:04.0028277Z [36;1mpython manage.py test --noinput[0m
+2026-12-15T14:38:04.0064484Z shell: /usr/bin/bash -e {0}
+2026-12-15T14:38:04.0064755Z env:
+2026-12-15T14:38:04.0064969Z   USE_POSTGRES: True
+2026-12-15T14:38:04.0065203Z   DB_NAME: connect_crm
+2026-12-15T14:38:04.0065432Z   DB_USER: postgres
+2026-12-15T14:38:04.0065655Z   DB_PASSWORD: postgres
+2026-12-15T14:38:04.0065876Z   DB_HOST: localhost
+2026-12-15T14:38:04.0066082Z   DB_PORT: 5432
+2026-12-15T14:38:04.0066288Z   DEBUG: False
+2026-12-15T14:38:04.0066648Z   SECRET_KEY: ci-only-not-a-real-secret-0123456789abcdefghijklmnopqrstuvwxyz
+2026-12-15T14:38:04.0067089Z   ALLOWED_HOSTS: localhost,127.0.0.1
+2026-12-15T14:38:04.0067643Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:04.0068076Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib/pkgconfig
+2026-12-15T14:38:04.0068550Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:04.0068935Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:04.0069315Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.13.18/x64
+2026-12-15T14:38:04.0069691Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.13.18/x64/lib
+2026-12-15T14:38:04.0070018Z ##[endgroup]
+2026-12-15T14:38:04.8961391Z Traceback (most recent call last):
+2026-12-15T14:38:04.8979350Z   File "/home/runner/work/Connect-CRM/Connect-CRM/backend/manage.py", line 23, in <module>
+2026-12-15T14:38:04.8979871Z     main()
+2026-12-15T14:38:04.8980088Z     ~~~~^^
+2026-12-15T14:38:04.8980510Z   File "/home/runner/work/Connect-CRM/Connect-CRM/backend/manage.py", line 19, in main
+2026-12-15T14:38:04.8981011Z     execute_from_command_line(sys.argv)
+2026-12-15T14:38:04.8981292Z     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+2026-12-15T14:38:04.8982014Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/__init__.py", line 442, in execute_from_command_line
+2026-12-15T14:38:04.8982902Z     utility.execute()
+2026-12-15T14:38:04.8983122Z     ~~~~~~~~~~~~~~~^^
+2026-12-15T14:38:04.8983684Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/__init__.py", line 436, in execute
+2026-12-15T14:38:04.8984319Z     self.fetch_command(subcommand).run_from_argv(self.argv)
+2026-12-15T14:38:04.8984676Z     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+2026-12-15T14:38:04.8985350Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/commands/test.py", line 24, in run_from_argv
+2026-12-15T14:38:04.8985962Z     super().run_from_argv(argv)
+2026-12-15T14:38:04.8986208Z     ~~~~~~~~~~~~~~~~~~~~~^^^^^^
+2026-12-15T14:38:04.8986795Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/base.py", line 420, in run_from_argv
+2026-12-15T14:38:04.8987398Z     self.execute(*args, **cmd_options)
+2026-12-15T14:38:04.8987676Z     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+2026-12-15T14:38:04.8988235Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/base.py", line 464, in execute
+2026-12-15T14:38:04.8988804Z     output = self.handle(*args, **options)
+2026-12-15T14:38:04.8989436Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/core/management/commands/test.py", line 63, in handle
+2026-12-15T14:38:04.8990056Z     failures = test_runner.run_tests(test_labels)
+2026-12-15T14:38:04.8990665Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 1073, in run_tests
+2026-12-15T14:38:04.8991218Z     suite = self.build_suite(test_labels)
+2026-12-15T14:38:04.8991790Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 928, in build_suite
+2026-12-15T14:38:04.8992424Z     tests = self.load_tests_for_label(label, discover_kwargs)
+2026-12-15T14:38:04.8993618Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/django/test/runner.py", line 909, in load_tests_for_label
+2026-12-15T14:38:04.8994274Z     tests = self.test_loader.discover(start_dir=label, **kwargs)
+2026-12-15T14:38:04.8994842Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 317, in discover
+2026-12-15T14:38:04.8995369Z     tests = list(self._find_tests(start_dir, pattern))
+2026-12-15T14:38:04.8995911Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 381, in _find_tests
+2026-12-15T14:38:04.8996419Z     yield from self._find_tests(full_path, pattern)
+2026-12-15T14:38:04.8996956Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 373, in _find_tests
+2026-12-15T14:38:04.8997686Z     tests, should_recurse = self._find_test_path(full_path, pattern)
+2026-12-15T14:38:04.8998062Z                             ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+2026-12-15T14:38:04.8998605Z   File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/unittest/loader.py", line 425, in _find_test_path
+2026-12-15T14:38:04.8999110Z     raise ImportError(
+2026-12-15T14:38:04.8999368Z         msg % (mod_name, module_dir, expected_dir))
+2026-12-15T14:38:04.9000331Z ImportError: 'tests' module incorrectly imported from '/home/runner/work/Connect-CRM/Connect-CRM/backend/clients/tests'. Expected '/home/runner/work/Connect-CRM/Connect-CRM/backend/clients'. Is this module globally installed?
+2026-12-15T14:38:05.0525508Z ##[error]Process completed with exit code 1.
+2026-12-15T14:38:05.0659401Z Post job cleanup.
+2026-12-15T14:38:05.1583798Z [command]/usr/bin/git version
+2026-12-15T14:38:05.1628294Z git version 2.56.1
+2026-12-15T14:38:05.1670086Z Temporarily overriding HOME='/home/runner/work/_temp/dd542d39-472e-45c7-83f8-94d2802eaf30' before making global git config changes
+2026-12-15T14:38:05.1671480Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T14:38:05.1674727Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Connect-CRM/Connect-CRM
+2026-12-15T14:38:05.1728034Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T14:38:05.1775782Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-15T14:38:05.2226933Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T14:38:05.2299979Z http.https://github.com/.extraheader
+2026-12-15T14:38:05.2362852Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-15T14:38:05.2385345Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-15T14:38:05.2857766Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T14:38:05.2899331Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-15T14:38:05.3354357Z Print service container logs: cd4609a030434702b2b20886e91d3f65_postgres16_2fef87
+2026-12-15T14:38:05.3359063Z ##[command]/usr/bin/docker logs --details 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:38:05.3519926Z  The files belonging to this database system will be owned by user "postgres".
+2026-12-15T14:38:05.3520887Z  This user must also own the server process.
+2026-12-15T14:38:05.3523719Z  initdb: warning: enabling "trust" authentication for local connections
+2026-12-15T14:38:05.3524992Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-15T14:38:05.3526565Z  2026-12-15 14:37:47.165 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-15T14:38:05.3527784Z  2026-12-15 14:37:47.166 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-15T14:38:05.3528649Z  2026-12-15 14:37:47.166 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-15T14:38:05.3529497Z  2026-12-15 14:37:47.167 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-15T14:38:05.3530429Z  2026-12-15 14:37:47.169 UTC [64] LOG:  database system was shut down at 2026-12-15 14:37:47 UTC
+2026-12-15T14:38:05.3531299Z  2026-12-15 14:37:47.174 UTC [1] LOG:  database system is ready to accept connections
+2026-12-15T14:38:05.3532393Z  
+2026-12-15T14:38:05.3533745Z  The database cluster will be initialized with locale "en_US.utf8".
+2026-12-15T14:38:05.3534361Z  The default database encoding has accordingly been set to "UTF8".
+2026-12-15T14:38:05.3534804Z  The default text search configuration will be set to "english".
+2026-12-15T14:38:05.3535130Z  
+2026-12-15T14:38:05.3535342Z  Data page checksums are disabled.
+2026-12-15T14:38:05.3535599Z  
+2026-12-15T14:38:05.3535905Z  fixing permissions on existing directory /var/lib/postgresql/data ... ok
+2026-12-15T14:38:05.3536316Z  creating subdirectories ... ok
+2026-12-15T14:38:05.3536648Z  selecting dynamic shared memory implementation ... posix
+2026-12-15T14:38:05.3537018Z  selecting default max_connections ... 100
+2026-12-15T14:38:05.3537334Z  selecting default shared_buffers ... 128MB
+2026-12-15T14:38:05.3537661Z  selecting default time zone ... Etc/UTC
+2026-12-15T14:38:05.3537951Z  creating configuration files ... ok
+2026-12-15T14:38:05.3538227Z  running bootstrap script ... ok
+2026-12-15T14:38:05.3538553Z  performing post-bootstrap initialization ... ok
+2026-12-15T14:38:05.3538879Z  syncing data to disk ... ok
+2026-12-15T14:38:05.3539118Z  
+2026-12-15T14:38:05.3539293Z  
+2026-12-15T14:38:05.3539530Z  Success. You can now start the database server using:
+2026-12-15T14:38:05.3539833Z  
+2026-12-15T14:38:05.3540077Z      pg_ctl -D /var/lib/postgresql/data -l logfile start
+2026-12-15T14:38:05.3540389Z  
+2026-12-15T14:38:05.3541387Z  waiting for server to start....2026-12-15 14:37:46.852 UTC [48] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-15T14:38:05.3542698Z  2026-12-15 14:37:46.852 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-15T14:38:05.3543798Z  2026-12-15 14:37:46.855 UTC [51] LOG:  database system was shut down at 2026-12-15 14:37:46 UTC
+2026-12-15T14:38:05.3544634Z  2026-12-15 14:37:46.859 UTC [48] LOG:  database system is ready to accept connections
+2026-12-15T14:38:05.3545640Z   done
+2026-12-15T14:38:05.3546027Z  server started
+2026-12-15T14:38:05.3546386Z  CREATE DATABASE
+2026-12-15T14:38:05.3546721Z  
+2026-12-15T14:38:05.3547013Z  
+2026-12-15T14:38:05.3547592Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-12-15T14:38:05.3548106Z  
+2026-12-15T14:38:05.3563535Z  waiting for server to shut down...2026-12-15 14:37:47.041 UTC [48] LOG:  received fast shutdown request
+2026-12-15T14:38:05.3564790Z  .2026-12-15 14:37:47.042 UTC [48] LOG:  aborting any active transactions
+2026-12-15T14:38:05.3565532Z  2026-12-15 14:37:47.045 UTC [48] LOG:  background worker "logical replication launcher" (PID 54) exited with exit code 1
+2026-12-15T14:38:05.3566062Z  2026-12-15 14:37:47.045 UTC [49] LOG:  shutting down
+2026-12-15T14:38:05.3566447Z  2026-12-15 14:37:47.045 UTC [49] LOG:  checkpoint starting: shutdown immediate
+2026-12-15T14:38:05.3567523Z  2026-12-15 14:37:47.061 UTC [49] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.013 s, sync=0.002 s, total=0.016 s; sync files=301, longest=0.001 s, average=0.001 s; distance=4346 kB, estimate=4346 kB; lsn=0/1943060, redo lsn=0/1943060
+2026-12-15T14:38:05.3568634Z  2026-12-15 14:37:47.069 UTC [48] LOG:  database system is shut down
+2026-12-15T14:38:05.3568962Z   done
+2026-12-15T14:38:05.3569153Z  server stopped
+2026-12-15T14:38:05.3569362Z  
+2026-12-15T14:38:05.3569601Z  PostgreSQL init process complete; ready for start up.
+2026-12-15T14:38:05.3569903Z  
+2026-12-15T14:38:05.3576093Z Stop and remove container: cd4609a030434702b2b20886e91d3f65_postgres16_2fef87
+2026-12-15T14:38:05.3581393Z ##[command]/usr/bin/docker rm --force 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:38:05.6154671Z 283a663c7c780e6acbcc6bab07492f723e105efb4c6912673f4164dfa652192c
+2026-12-15T14:38:05.6188573Z Remove container network: github_network_90c6042d158649efa13becbaca504c29
+2026-12-15T14:38:05.6193804Z ##[command]/usr/bin/docker network rm github_network_90c6042d158649efa13becbaca504c29
+2026-12-15T14:38:05.6906432Z github_network_90c6042d158649efa13becbaca504c29
+2026-12-15T14:38:05.6994793Z Cleaning up orphan processes
+2026-12-15T14:38:05.7463156Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
