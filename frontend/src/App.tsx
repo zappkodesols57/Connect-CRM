@@ -760,8 +760,8 @@ const MainApp: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
         
-        {/* Landing Hub -> Redirect to v2 Login */}
-        <Route path="/" element={<Navigate to="/v2/login" replace />} />
+        {/* Landing Hub. Point "/" to /v2/login once /v2/portal and /v2/creative/:id work with the real API */}
+        <Route path="/" element={<LandingHubPage clients={clients} employees={activeEmployees} />} />
 
         {/* Dedicated Login Routes */}
         <Route
