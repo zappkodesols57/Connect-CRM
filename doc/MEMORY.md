@@ -63,7 +63,7 @@ Use `ClientScopedQuerysetMixin` + `client_lookup` on every new client-related vi
 
 ### APIs that exist
 `/api/auth/*` · `/api/crm/clients/` · `/api/social/accounts|metrics|team-members/` ·
-`/api/content/calendars|items|activities/` · `/api/dev/frontend-log/` (DEBUG only) · `/admin/` (Django admin)
+`/api/content/calendars|items|activities/` · `/api/dev/frontend-log/` (DEBUG only) · `/django-admin/` (Django admin)
 
 ### Data that is still ONLY in browser state (lost on refresh!)
 Calendars, posts/reels (calendar items), ad-hoc tasks, team chat, shoot schedules, attendance.
@@ -74,7 +74,7 @@ The backend models for calendars/items/tasks exist, but the frontend does not us
 2. **Go live checklist** (Tush does it on the server):
    - Run `migrate`.
    - `.env`: `DEBUG=False`, new `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS=https://<domain>`, `SECURE_COOKIES=True`.
-   - Set strong passwords in `/admin/`.
+   - Set strong passwords in `/django-admin/`.
    - Serve React and `/api` on the same domain (nginx).
 3. **Calendars + Posts on backend** (action plan #2/#3/#4):
    - Connect `CreateCalendarModal`, `AddPostModal`, approve/suggest to `/api/content/`. Fix the wrong `crmApi.ts` calendar URLs (`/api/calendars/` should be `/api/content/calendars/`).

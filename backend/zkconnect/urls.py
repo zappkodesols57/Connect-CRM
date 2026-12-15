@@ -5,7 +5,8 @@ from django.urls import path, include
 from .logging_utils import FrontendErrorLogView
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Not /admin/: that address belongs to the React admin screens (/admin, /admin/login)
+    path('django-admin/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
     path('api/crm/', include('clients.urls')),
     path('api/content/', include('content.urls')),
