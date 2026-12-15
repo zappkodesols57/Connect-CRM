@@ -71,7 +71,7 @@ Each branch contains the previous one. **`feature/team-members` has everything.*
 - `backend/accounts/permissions.py`: `IsAdminOrReadOnly`, `IsManagerOrReadOnly`, `IsTeamMember`, `IsAdminRole`, `ClientScopedQuerysetMixin` (a client user sees only its own client).
 - Access rules applied to `clients`, `social` and `content` (calendars / items / activities). See the matrix in `doc/MEMORY.md`.
 - CORS closed by default (`CORS_ALLOWED_ORIGINS` env). New env keys are in `backend/.env.example`.
-- Django admin: `CustomUser` registered (manage roles and passwords at `/admin/`).
+- Django admin: `CustomUser` registered (manage roles and passwords at `/django-admin/`).
 - Frontend:
   - `api/http.ts` (cookie + CSRF + 401 handling) and `api/authApi.ts`.
   - The 3 login pages call the API. Fast Pass and hardcoded passwords are removed.
