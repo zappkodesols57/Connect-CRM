@@ -1,0 +1,316 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { Header } from "../layout/AppShell";
+import { PlatformBadge } from "../components/ui";
+import { api } from "../lib/api";
+import { ApiError, refreshAll } from "../lib/http";
+import type { ClientFileRow, ContentType, DeliverableQuota, Platform, TeamUser } from "../lib/types";
+
+const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; label: string }[] }[] = [
+  { key: "ig", name: "Instagram", items: [{ ct: "post", label: "Posts" }, { ct: "carousel", label: "Carousels" }, { ct: "reel", label: "Reels" }, { ct: "story", label: "Stories" }] },
+  { key: "fb", name: "Facebook", items: [{ ct: "post", label: "Posts" }, { ct: "reel", label: "Reels" }] },
+  { key: "yt", name: "YouTube", items: [{ ct: "video", label: "Videos" }, { ct: "short", label: "Shorts" }] },
+  { key: "gb", name: "Google Business", items: [{ ct: "offer", label: "Offers / Posts" }] },
+  { key: "wb", name: "Website", items: [{ ct: "blog", label: "Blogs" }, { ct: "banner", label: "Banners" }] },
+];
+
+const fmtSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+export default function OnboardingPage() {
+  const { id } = useParams();
+  const editId = id ? Number(id) : null;
+  const nav = useNavigate();
+
+  const [loading, setLoading] = useState(!!editId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [users, setUsers] = useState<TeamUser[]>([]);
+
+  // #s-business
+  const [name, setName] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [website, setWebsite] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+
+  // #s-brand
+  const [brandColors, setBrandColors] = useState<string[]>(["#4F46E5"]);
+  const [colorPicker, setColorPicker] = useState("#0E7490");
+  const [guidelines, setGuidelines] = useState("");
+  const [existingFiles, setExistingFiles] = useState<ClientFileRow[]>([]);
+  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+
+  // #s-deliverables
+  const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(["ig", "fb"]);
+  const [deliverables, setDeliverables] = useState<DeliverableQuota[]>([
+    { platform: "ig", contentType: "post", perMonth: 8 },
+    { platform: "ig", contentType: "reel", perMonth: 4 },
+    { platform: "fb", contentType: "post", perMonth: 4 },
+  ]);
+
+  // #s-team
+  const [teamLeadUsername, setTeamLeadUsername] = useState("");
+  const [membersText, setMembersText] = useState("");
+  const [managerUsername, setManagerUsername] = useState("");
+  const [portalEmail, setPortalEmail] = useState("");
+
+  const nextMonth = (() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  })();
+
+  useEffect(() => {
+    api.users().then(setUsers).catch(() => {});
+    if (!editId) return;
+    api.client(editId).then((c) => {
+      setName(c.name); setIndustry(c.industry); setWebsite(c.website);
+      setContactName(c.contactName); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
+      setLogoUrl(c.logoUrl ?? null);
+      setBrandColors(c.brandColors.length ? c.brandColors : ["#4F46E5"]);
+      setGuidelines(c.guidelines ?? "");
+      setExistingFiles(c.files ?? []);
+      setEnabledPlatforms(c.platforms.length ? c.platforms : ["ig"]);
+      setDeliverables(c.deliverables);
+    }).catch(() => setError("Could not load client.")).finally(() => setLoading(false));
+  }, [editId]);
+
+  const togglePlatform = (p: Platform) => {
+    setEnabledPlatforms((prev) => prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]);
+  };
+
+  const getQuota = (p: Platform, ct: ContentType) => deliverables.find((d) => d.platform === p && d.contentType === ct)?.perMonth ?? 0;
+  const setQuota = (p: Platform, ct: ContentType, val: number) => {
+    const n = Math.max(0, Math.min(200, val || 0));
+    setDeliverables((prev) => {
+      const rest = prev.filter((d) => !(d.platform === p && d.contentType === ct));
+      return n > 0 ? [...rest, { platform: p, contentType: ct, perMonth: n }] : rest;
+    });
+  };
+
+  const resolveUserId = (uname: string) => users.find((u) => u.username.toLowerCase() === uname.trim().toLowerCase())?.id ?? null;
+
+  async function submit(andGenerate: boolean) {
+    setError(null);
+    setSuccess(null);
+    if (name.trim().length < 2) { setError("Client / Brand Name is required."); return; }
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) { setError("Enter a valid contact email."); return; }
+    if (portalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(portalEmail)) { setError("Enter a valid portal email."); return; }
+
+    setSaving(true);
+    try {
+      const memberIds = membersText
+        .split(",")
+        .map((s) => resolveUserId(s))
+        .filter((x): x is number => x !== null);
+
+      const activeDeliverables = deliverables.filter((d) => enabledPlatforms.includes(d.platform) && d.perMonth > 0);
+      const saved = await api.saveClient(editId, {
+        name: name.trim(),
+        industry: industry.trim(),
+        website: website.trim(),
+        contactName: contactName.trim(),
+        contactEmail: contactEmail.trim(),
+        contactPhone: contactPhone.trim(),
+        brandColors,
+        guidelines,
+        platforms: enabledPlatforms,
+        deliverables: activeDeliverables,
+        teamLeadId: teamLeadUsername.trim() ? resolveUserId(teamLeadUsername) : null,
+        approvingManagerId: managerUsername.trim() ? resolveUserId(managerUsername) : null,
+        memberIds,
+      });
+
+      if (logoFile) await api.uploadLogo(saved.id, logoFile);
+      for (const f of attachedFiles) await api.uploadClientFile(saved.id, f);
+      if (andGenerate && activeDeliverables.length > 0) {
+        await api.generateCalendar(saved.id, nextMonth, false);
+      }
+      refreshAll();
+      setSuccess(andGenerate ? "Client saved & calendar generated successfully!" : "Client saved successfully!");
+      setTimeout(() => {
+        if (andGenerate && activeDeliverables.length > 0) {
+          nav(`/clients/${saved.id}/calendar/${nextMonth}`);
+        } else {
+          nav(`/clients/${saved.id}`);
+        }
+      }, 1000);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save client.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <div className="cc-page"><Header crumb="Clients" title="Loading…" /></div>;
+
+  return (
+    <div className="cc-page cc-ob-page">
+      <Header crumb="Clients" title={editId ? `Edit ${name || "client"}` : "Client onboarding"} />
+      {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
+      {success && <div className="cc-alert" style={{ background: "#ECFDF5", color: "#065F46", border: "1px solid #A7F3D0" }}>{success}</div>}
+
+      <form className="cc-col cc-gap" onSubmit={(e) => { e.preventDefault(); submit(true); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }} noValidate>
+        {/* 1. Business details */}
+        <section id="s-business" className="cc-card cc-ob-card">
+          <h3>Business details</h3>
+          <div className="cc-ob-biz">
+            <div className="cc-col cc-gap-sm" style={{ alignItems: "center" }}>
+              <label className="logo-drop">
+                {logoFile ? (
+                  <img src={URL.createObjectURL(logoFile)} alt="Logo preview" />
+                ) : logoUrl ? (
+                  <img src={logoUrl} alt="Client logo" />
+                ) : (
+                  <span>Upload<br />logo</span>
+                )}
+                <input type="file" accept=".png,.jpg,.jpeg,.webp,image/*" hidden onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} />
+              </label>
+              {logoFile && (
+                <div className="cc-row cc-gap-sm cc-small" style={{ maxWidth: 140 }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={logoFile.name}>
+                    {logoFile.name} ({fmtSize(logoFile.size)})
+                  </span>
+                  <button type="button" className="cc-link-btn" aria-label="Remove logo" onClick={() => setLogoFile(null)}>×</button>
+                </div>
+              )}
+              {!logoFile && logoUrl && editId && (
+                <button type="button" className="cc-link-btn cc-small" onClick={async () => { await api.removeLogo(editId); setLogoUrl(null); }}>Remove logo</button>
+              )}
+            </div>
+            <div className="form-grid" style={{ flex: 1 }}>
+              <label className="cc-field">Client / Brand Name *
+                <input className="cc-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Brew Haven Café" required />
+              </label>
+              <label className="cc-field">Industry
+                <input className="cc-input" value={industry} onChange={(e) => setIndustry(e.target.value)} placeholder="e.g. Food & Beverage" />
+              </label>
+              <label className="cc-field">Website URL
+                <input className="cc-input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" />
+              </label>
+              <label className="cc-field">Primary Contact Name
+                <input className="cc-input" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contact person" />
+              </label>
+              <label className="cc-field">Contact Email
+                <input className="cc-input" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@brand.com" />
+              </label>
+              <label className="cc-field">Contact Phone / WhatsApp
+                <input className="cc-input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+91 98765 43210" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Brand identity & guidelines */}
+        <section id="s-brand" className="cc-card cc-ob-card">
+          <h3>Brand identity &amp; guidelines</h3>
+          <div className="cc-field" style={{ marginBottom: 14 }}>Brand color palette
+            <div className="cc-row cc-gap-sm" style={{ flexWrap: "wrap" }}>
+              {brandColors.map((c) => (
+                <span key={c} className="cc-chip" style={{ gap: 6 }}>
+                  <span style={{ width: 14, height: 14, borderRadius: 4, background: c, display: "inline-block" }} />
+                  {c}
+                  <button type="button" aria-label={`Remove ${c}`} onClick={() => setBrandColors((prev) => prev.filter((x) => x !== c))}>×</button>
+                </span>
+              ))}
+              <input type="color" value={colorPicker} onChange={(e) => setColorPicker(e.target.value)} style={{ width: 36, height: 32, padding: 2, borderRadius: 8, border: "1px solid var(--cc-border)" }} />
+              <button type="button" className="cc-btn cc-btn-ghost cc-xs" onClick={() => setBrandColors((p) => [...new Set([...p, colorPicker])])}>+ Add</button>
+            </div>
+          </div>
+
+          <div className="cc-field">Brand guidelines &amp; attachments
+            <div className="cc-ob-textarea-wrap">
+              <textarea className="cc-input" rows={4} value={guidelines} onChange={(e) => setGuidelines(e.target.value)}
+                placeholder="Write brand tone, visual style, do's & don'ts, or client-specific guidelines..." />
+              <label className="cc-ob-attach-btn" title="Attach images or documents">
+                +
+                <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.txt" hidden
+                  onChange={(e) => setAttachedFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])])} />
+              </label>
+            </div>
+            {(existingFiles.length > 0 || attachedFiles.length > 0) && (
+              <div className="cc-col cc-gap-sm" style={{ marginTop: 8 }}>
+                {existingFiles.map((f) => (
+                  <div key={`ex-${f.id}`} className="cc-row cc-between cc-small" style={{ padding: "6px 10px", background: "var(--cc-bg)", borderRadius: 8 }}>
+                    <a href={f.url} target="_blank" rel="noreferrer">{f.name} <span className="cc-muted">({fmtSize(f.size)})</span></a>
+                    <button type="button" className="cc-link-btn" aria-label={`Remove ${f.name}`} onClick={async () => { await api.removeClientFile(f.id); setExistingFiles((prev) => prev.filter((x) => x.id !== f.id)); }}>×</button>
+                  </div>
+                ))}
+                {attachedFiles.map((f, idx) => (
+                  <div key={`${f.name}-${idx}`} className="cc-row cc-between cc-small" style={{ padding: "6px 10px", background: "var(--cc-bg)", borderRadius: 8 }}>
+                    <span>{f.name} <span className="cc-muted">({fmtSize(f.size)})</span></span>
+                    <button type="button" className="cc-link-btn" aria-label={`Remove ${f.name}`} onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}>×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Platforms & monthly deliverables */}
+        <section id="s-deliverables" className="cc-card cc-ob-card">
+          <h3>Platforms &amp; monthly deliverables</h3>
+          <div className="cc-row cc-gap-sm" style={{ flexWrap: "wrap", marginBottom: 14 }}>
+            {PLATFORM_CARDS.map((p) => (
+              <button key={p.key} type="button" className={`cc-chip ${enabledPlatforms.includes(p.key) ? "is-active" : ""}`} onClick={() => togglePlatform(p.key)}>
+                <PlatformBadge p={p.key} size="sm" /> {p.name}
+              </button>
+            ))}
+          </div>
+          <div className="cc-ob-plat-grid">
+            {PLATFORM_CARDS.filter((p) => enabledPlatforms.includes(p.key)).map((p) => (
+              <div key={p.key} className="cc-ob-plat-card">
+                <div className="cc-row cc-gap-sm" style={{ marginBottom: 10 }}>
+                  <PlatformBadge p={p.key} size="md" />
+                  <strong>{p.name}</strong>
+                </div>
+                <div className="cc-col cc-gap-sm">
+                  {p.items.map((item) => (
+                    <div key={item.ct} className="cc-row cc-between">
+                      <span className="cc-small">{item.label}</span>
+                      <input className="cc-input cc-ob-num" type="number" min={0} max={200}
+                        value={getQuota(p.key, item.ct)} onChange={(e) => setQuota(p.key, item.ct, Number(e.target.value))} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4. Team & client access */}
+        <section id="s-team" className="cc-card cc-ob-card">
+          <h3>Team &amp; client access</h3>
+          <div className="form-grid">
+            <label className="cc-field">Team Lead (username)
+              <input className="cc-input" value={teamLeadUsername} onChange={(e) => setTeamLeadUsername(e.target.value)} placeholder="e.g. riya" />
+            </label>
+            <label className="cc-field">Team Members (comma-separated usernames)
+              <input className="cc-input" value={membersText} onChange={(e) => setMembersText(e.target.value)} placeholder="e.g. aman, neha" />
+            </label>
+            <label className="cc-field">Approving Manager (username)
+              <input className="cc-input" value={managerUsername} onChange={(e) => setManagerUsername(e.target.value)} placeholder="e.g. priya" />
+            </label>
+            <label className="cc-field">Client Portal Login Email
+              <input className="cc-input" type="email" value={portalEmail} onChange={(e) => setPortalEmail(e.target.value)} placeholder="client@brand.com" />
+            </label>
+          </div>
+        </section>
+
+        <div className="form-actions">
+          <button type="button" className="cc-btn cc-btn-ghost" disabled={saving} onClick={() => submit(false)}>
+            {saving ? "Saving…" : "Save draft"}
+          </button>
+          <button type="submit" className="cc-btn cc-btn-primary" disabled={saving}>
+            {saving ? "Saving…" : "Save & generate calendar"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="login">
+<div class="login">
+<aside class="login-aside">
+<a class="brand" href="index.html"><span class="brand-mark">cC</span><span class="brand-name">connectCRM</span></a>
+<div class="stack" style="gap:18px;max-width:520px">
+<h2>One login. Your own workspace.</h2>
+<p class="lede" style="font-size:16px;line-height:1.6">Everyone signs in here. connectCRM reads your account’s role and opens the panel built for you.</p>
+<div class="role-grid">
+<div class="role-card"><i style="background:#A5B4FC"></i><div><strong>Admin / Manager</strong>Dashboard, approval queue, all clients, reports</div></div>
+<div class="role-card"><i style="background:#FDB022"></i><div><strong>Team Lead</strong>Client onboarding, calendars, first review</div></div>
+<div class="role-card"><i style="background:#53B1FD"></i><div><strong>Designer / Editor / Writer</strong>My tasks, uploads, team chat</div></div>
+<div class="role-card"><i style="background:#67E3F9"></i><div><strong>Client</strong>Review, approve, suggest changes</div></div>
+</div>
+</div>
+<footer class="small" style="color:#A5B4FC">© 2026 connectCRM · Secure sign-in</footer>
+</aside>
+
+<main class="login-main">
+<form class="login-box" id="loginForm" novalidate>
+<div><h1 style="font-size:30px">Sign in</h1><p class="muted" style="margin-top:6px">Use the username your agency gave you.</p></div>
+<div class="alert alert-danger" id="loginError" role="alert" hidden></div>
+<label class="field">Username or email<input id="username" name="username" autocomplete="username" placeholder="e.g. riya.sharma" required></label>
+<div class="field">
+<div class="row" style="justify-content:space-between"><label for="password">Password</label><a href="#" class="small" style="text-decoration:none;font-weight:500">Forgot password?</a></div>
+<div class="pw-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-pressed="false" aria-controls="password">Show</button></div>
+</div>
+<label class="check"><input type="checkbox" name="remember">Keep me signed in on this device</label>
+<button class="btn btn-primary btn-block" type="submit">Sign in</button>
+<div class="divider">or</div>
+<button class="btn btn-block" type="button">Sign in with a one-time code</button>
+<div class="stack" style="gap:10px;border-top:1px dashed var(--gray-300);padding-top:16px">
+<span class="eyebrow">Prototype · demo accounts (remove in production)</span>
+<div class="demo-list">
+<button type="button" class="chip" data-demo="manish.jain">Admin · manish.jain</button>
+<button type="button" class="chip" data-demo="riya.sharma">Team Lead · riya.sharma</button>
+<button type="button" class="chip" data-demo="neha.kapoor">Editor · neha.kapoor</button>
+<button type="button" class="chip" data-demo="ananya@brewhaven.in">Client · ananya@brewhaven.in</button>
+</div>
+</div>
+</form>
+</main>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

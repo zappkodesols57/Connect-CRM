@@ -1,235 +1,168 @@
-import secrets
-
-from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
-from django.contrib.auth.hashers import make_password
-from django.core.cache import cache
-from django.core.mail import send_mail
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from django.db.models import Q
-from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
-from rest_framework import status, viewsets
-from rest_framework.generics import get_object_or_404
-from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.middleware.csrf import get_token
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from .permissions import IsAdminRole, is_admin, is_team
-from .serializers import (
-    TEAM_MEMBER_ROLES,
-    ClientUserCreateSerializer,
-    LoginSerializer,
-    MeSerializer,
-    SetPasswordSerializer,
-    TeamMemberAdminSerializer,
-)
+from clients.models import Client
+
+from .access import IsAdminRole, IsInternal, is_staff_role
+from .models import Designation, Profile, Role
+from .serial import me_payload, user_brief
 
 User = get_user_model()
 
-INVALID_LOGIN = "Invalid login details."
+
+class LoginThrottle(AnonRateThrottle):
+    scope = "login"
 
 
-@method_decorator(ensure_csrf_cookie, name="dispatch")
-class CsrfView(APIView):
-    """Sets the csrftoken cookie; the frontend calls this before logging in."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def get(self, request):
-        return Response({"detail": "CSRF cookie set"})
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@ensure_csrf_cookie
+def csrf(request):
+    """Sets the csrftoken cookie for the SPA."""
+    return Response({"csrfToken": get_token(request)})
 
 
-@method_decorator(csrf_protect, name="dispatch")
-class LoginView(APIView):
-    """POST {portal: admin|team|client, identifier, password}.
-
-    admin  -> username or email, role ADMIN
-    team   -> registered mobile number, role MANAGER or EMPLOYEE
-    client -> client portal username, role CLIENT linked to a client
-    """
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
-
-    def _find_username(self, portal, identifier):
-        if portal == "admin":
-            user = User.objects.filter(
-                Q(username__iexact=identifier) | Q(email__iexact=identifier), role=User.ROLE_ADMIN
-            ).first()
-        elif portal == "team":
-            digits = "".join(ch for ch in identifier if ch.isdigit())
-            user = (
-                User.objects.filter(mobile_number=digits, role__in=(User.ROLE_MANAGER, User.ROLE_EMPLOYEE)).first()
-                if digits else None
-            )
-        else:
-            user = User.objects.filter(
-                username__iexact=identifier, role=User.ROLE_CLIENT, client_profile__isnull=False
-            ).first()
-        return user.username if user else None
-
-    def post(self, request):
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
-        username = self._find_username(data["portal"], data["identifier"])
-        if username:
-            user = authenticate(request, username=username, password=data["password"])
-        else:
-            # Unknown user: still hash the password once, so timing does not reveal which
-            # mobile numbers / usernames exist. (No fake username in the DB query: PostgreSQL
-            # rejects the old "\x00..." value with a DataError, which became a 500.)
-            make_password(data["password"])
-            user = None
-        if user is None:
-            # Same message for "no such user" and "wrong password" (no account guessing)
-            return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
-
-        login(request, user)
-        return Response(MeSerializer(user).data)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
+def login_view(request):
+    # DRF skips CSRF for anonymous users; enforce it so login can't be forged cross-site.
+    SessionAuthentication().enforce_csrf(request)
+    ident = str(request.data.get("username", "")).strip()
+    password = str(request.data.get("password", ""))
+    if not ident or not password:
+        raise ValidationError({"username": "Enter your username or email and password."})
+    username = ident
+    if "@" in ident:
+        u = User.objects.filter(email__iexact=ident).first()
+        username = u.username if u else ident
+    user = authenticate(request, username=username, password=password)
+    if not user or not user.is_active:
+        return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
+    login(request, user)
+    if request.data.get("remember") in (False, "false", "0"):
+        request.session.set_expiry(0)
+    return Response(me_payload(user))
 
 
-class OneTimeCodeRequestView(APIView):
-    """POST {identifier} -> sends a 6-digit OTP to the user's registered email."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
-
-    def post(self, request):
-        identifier = (request.data.get("identifier") or "").strip()
-        if not identifier:
-            return Response({"detail": "Email or username is required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = User.objects.filter(
-            Q(username__iexact=identifier) | Q(email__iexact=identifier),
-            is_active=True,
-        ).first()
-        if user and user.email:
-            code = f"{secrets.randbelow(1000000):06d}"
-            cache.set(f"otp:login:{user.pk}", code, timeout=600)
-            send_mail(
-                subject="Your ConnectCRM sign-in code",
-                message=f"Your one-time sign-in code is: {code}\nIt expires in 10 minutes.",
-                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@connectcrm.local"),
-                recipient_list=[user.email],
-                fail_silently=True,
-            )
-        # Always return 200 to prevent account enumeration
-        return Response({"detail": "If an account with an email exists, a one-time code has been sent."})
+@api_view(["POST"])
+def logout_view(request):
+    logout(request)
+    return Response({"ok": True})
 
 
-class OneTimeCodeVerifyView(APIView):
-    """POST {identifier, code} -> verifies OTP and logs the user in."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
-
-    def post(self, request):
-        identifier = (request.data.get("identifier") or "").strip()
-        code = (request.data.get("code") or "").strip()
-        if not identifier or not code:
-            return Response({"detail": "Email/username and code are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = User.objects.filter(
-            Q(username__iexact=identifier) | Q(email__iexact=identifier),
-            is_active=True,
-        ).first()
-        expected = cache.get(f"otp:login:{user.pk}") if user else None
-        if not user or not expected or not secrets.compare_digest(str(expected), code):
-            return Response({"detail": "Invalid or expired code."}, status=status.HTTP_400_BAD_REQUEST)
-
-        cache.delete(f"otp:login:{user.pk}")
-        login(request, user)
-        return Response(MeSerializer(user).data)
+@api_view(["GET"])
+def me(request):
+    return Response(me_payload(request.user))
 
 
-class LogoutView(APIView):
-    permission_classes = [AllowAny]
+def user_row(u):
+    data = user_brief(u)
+    p = u.profile
+    data.update({"username": u.username, "email": u.email, "isActive": u.is_active, "isFirstApprover": p.first_approver,
+                 "designationId": p.designation_id, "clientId": p.client_id,
+                 "clients": list(u.member_clients.values_list("id", flat=True))})
+    return data
 
-    def post(self, request):
-        logout(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
-
-class MeView(APIView):
-    permission_classes = [IsAuthenticated]
+class UsersView(APIView):
+    """GET: internal users (filter ?role=employee&client=ID). POST (Admin): create a user."""
+    permission_classes = [IsInternal]
 
     def get(self, request):
-        return Response(MeSerializer(request.user).data)
+        qs = User.objects.select_related("profile__designation", "profile__client").filter(is_active=True)
+        role = request.query_params.get("role")
+        if role:
+            qs = qs.filter(profile__role=role)
+        else:
+            qs = qs.exclude(profile__role=Role.CLIENT)
+        if request.query_params.get("client"):
+            # people who work on this client: its members + team lead + Admins/Managers (for @mentions)
+            cid = request.query_params["client"]
+            qs = qs.filter(Q(member_clients=cid) | Q(led_clients=cid) | Q(profile__role__in=[Role.ADMIN, Role.MANAGER])).distinct()
+        return Response([user_row(u) for u in qs.order_by("first_name", "username")])
+
+    @transaction.atomic
+    def post(self, request):
+        if not IsAdminRole().has_permission(request, self):
+            return Response({"detail": "Only Admin can add users."}, status=403)
+        d = request.data
+        username = str(d.get("username", "")).strip()
+        if not username or User.objects.filter(username__iexact=username).exists():
+            raise ValidationError({"username": "Choose a unique username."})
+        role = d.get("role", Role.EMPLOYEE)
+        if role not in Role.values:
+            raise ValidationError({"role": "Unknown role."})
+        password = str(d.get("password", ""))
+        validate_password(password)
+        first, _, last = str(d.get("name", "")).strip().partition(" ")
+        u = User.objects.create_user(username=username, email=str(d.get("email", "")).strip(), password=password,
+                                     first_name=first, last_name=last)
+        _apply_profile(u.profile, d)
+        return Response(user_row(u), status=201)
 
 
-class ClientUserCreateView(APIView):
-    """ADMIN creates a client's portal login."""
+def _apply_profile(p: Profile, d):
+    if "role" in d:
+        p.role = d["role"]
+    if "designationId" in d:
+        p.designation = Designation.objects.filter(pk=d["designationId"]).first() if d["designationId"] else None
+    if "clientId" in d:
+        p.client = Client.objects.filter(pk=d["clientId"]).first() if d["clientId"] else None
+    if p.role != Role.EMPLOYEE:
+        p.designation = None
+    if p.role != Role.CLIENT:
+        p.client = None
+    elif not p.client:
+        raise ValidationError({"clientId": "A client user must belong to a client."})
+    if "isFirstApprover" in d:
+        p.is_first_approver = bool(d["isFirstApprover"])
+    if p.role != Role.EMPLOYEE:
+        p.is_first_approver = False  # Admin / Manager approve anyway; clients never
+    if d.get("color"):
+        p.color = str(d["color"])[:9]
+    p.save()
+    if "clients" in d and p.role == Role.EMPLOYEE:
+        p.user.member_clients.set(Client.objects.filter(pk__in=d["clients"]))
 
-    permission_classes = [IsAdminRole]
+
+@api_view(["PATCH"])
+@permission_classes([IsAdminRole])
+@transaction.atomic
+def user_update(request, pk):
+    u = User.objects.select_related("profile").get(pk=pk)
+    if "isActive" in request.data:
+        if u.pk == request.user.pk and not request.data["isActive"]:
+            raise ValidationError({"isActive": "You can’t deactivate yourself."})
+        u.is_active = bool(request.data["isActive"])
+        u.save(update_fields=["is_active"])
+    _apply_profile(u.profile, request.data)
+    return Response(user_row(u))
+
+
+class DesignationsView(APIView):
+    permission_classes = [IsInternal]
+
+    def get(self, request):
+        return Response([{"id": d.pk, "name": d.name} for d in Designation.objects.all()])
 
     def post(self, request):
-        serializer = ClientUserCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        return Response(MeSerializer(user).data, status=status.HTTP_201_CREATED)
-
-
-class SetPasswordView(APIView):
-    """ADMIN sets a new password for a team member or client user."""
-
-    permission_classes = [IsAdminRole]
-
-    def post(self, request, user_id):
-        user = get_object_or_404(User, pk=user_id)
-        serializer = SetPasswordSerializer(data=request.data, context={"user": user})
-        serializer.is_valid(raise_exception=True)
-        user.set_password(serializer.validated_data["password"])
-        user.save(update_fields=["password"])
-        return Response({"detail": "Password updated."})
-
-
-class TeamMemberPagination(PageNumberPagination):
-    page_size = 25
-    page_size_query_param = "page_size"
-    max_page_size = 100
-
-
-class TeamMemberPermission(IsAdminRole):
-    """The whole team may read the list (task assignment); only ADMIN may add or edit."""
-
-    message = "Only an admin can add or change team members."
-
-    def has_permission(self, request, view):
-        if request.method in ("GET", "HEAD", "OPTIONS"):
-            return is_team(request)
-        return is_admin(request)
-
-
-class TeamMemberViewSet(viewsets.ModelViewSet):
-    """GET/POST /api/auth/team-members/, GET/PATCH /api/auth/team-members/<id>/.
-
-    No delete: set is_active=false instead, so the member cannot log in but past work keeps its owner.
-    Non-admins see active members only. Filter with ?active=true|false.
-    """
-
-    serializer_class = TeamMemberAdminSerializer
-    permission_classes = [TeamMemberPermission]
-    pagination_class = TeamMemberPagination
-    http_method_names = ["get", "post", "patch", "head", "options"]
-
-    def get_queryset(self):
-        qs = User.objects.filter(role__in=TEAM_MEMBER_ROLES).order_by("-is_active", "first_name", "last_name")
-        active = (self.request.query_params.get("active") or "").strip().lower()
-        if not is_admin(self.request):
-            return qs.filter(is_active=True)
-        if active in ("true", "1"):
-            qs = qs.filter(is_active=True)
-        elif active in ("false", "0"):
-            qs = qs.filter(is_active=False)
-        return qs
+        if not is_staff_role(request.user) or request.user.profile.role != Role.ADMIN:
+            return Response({"detail": "Only Admin can add designations."}, status=403)
+        name = str(request.data.get("name", "")).strip()
+        if not name or Designation.objects.filter(name__iexact=name).exists():
+            raise ValidationError({"name": "Enter a new designation name."})
+        d = Designation.objects.create(name=name)
+        return Response({"id": d.pk, "name": d.name}, status=201)

@@ -1,0 +1,5 @@
+from django.contrib import admin
+
+from .models import ChatChannel, ChatMessage
+
+admin.site.register([ChatChannel, ChatMessage])

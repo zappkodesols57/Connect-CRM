@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="admin">
+<div class="overlay" aria-hidden="true"></div>
+<div class="app">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+<a class="brand" href="admin.html"><span class="brand-mark">cC</span><span class="brand-name">connectCRM</span></a>
+<nav style="display:flex;flex-direction:column;gap:2px">
+<a class="nav-link is-active" href="admin.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Dashboard</a>
+<a class="nav-link" href="calendar.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Content calendar</a>
+<a class="nav-link" href="onboarding.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Clients</a>
+<a class="nav-link" href="admin.html#queue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Approvals<span class="nav-count">7</span></a>
+<a class="nav-link" href="creative.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My tasks</a>
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Reports</a>
+<a class="nav-link" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</nav>
+<div class="nav-section eyebrow">My clients</div>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#7A2E0E">BH</span>Brew Haven Café</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#0E7490">PD</span>Pulse Dental</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#3E4784">UR</span>UrbanNest Realty</a>
+<div class="spacer"></div>
+<button class="nav-link" data-logout style="border:0;background:none;width:100%;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+</aside>
+<div class="main">
+<header class="topbar">
+<button class="btn icon-btn menu-btn" aria-label="Open menu" aria-controls="sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+<label class="search"><span class="sr-only">Search</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input class="input" type="search" placeholder="Search clients, creatives, people…"></label>
+<div class="spacer"></div>
+<button class="btn icon-btn" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+<span data-user-chip><span class="avatar" style="background:#3E4784">RS</span></span>
+</header>
+
+<main class="content">
+<div class="page-head">
+<div><div class="small muted">Good morning, Manish · Admin / Manager</div><h1 style="margin-top:4px">December 2026 overview</h1></div>
+<div class="row"><a class="btn" href="onboarding.html">+ Onboard client</a><a class="btn btn-primary" href="calendar.html">All calendars</a></div>
+</div>
+
+<section class="kpi-grid" aria-label="Key numbers">
+<div class="kpi"><span class="small" style="color:var(--gray-600)">Active clients</span><span class="value">18</span><span class="small muted">2 onboarded this month</span></div>
+<div class="kpi"><span class="small" style="color:var(--gray-600)">Creatives this month</span><span class="value">412</span><span class="small muted">188 posted · 46%</span></div>
+<div class="kpi is-warning"><span class="small" style="color:var(--gray-600)">Awaiting your approval</span><span class="value" id="pendingCount">5</span><span class="small muted">Oldest waiting 26h</span></div>
+<div class="kpi"><span class="small" style="color:var(--gray-600)">Overdue tasks</span><span class="value" style="color:var(--danger)">9</span><span class="small muted">4 clients affected</span></div>
+<div class="kpi"><span class="small" style="color:var(--gray-600)">First-time client approval</span><span class="value">86%</span><span class="small" style="color:var(--success)">+4 pts vs November</span></div>
+</section>
+
+<section class="card">
+<h2>Pipeline this month</h2>
+<div class="pipeline" role="img" aria-label="Pipeline: 72 draft, 64 in progress, 18 TL review, 7 admin review, 21 client review, 42 approved, 188 posted">
+<span style="flex:72;background:#98A2B3"></span><span style="flex:64;background:#2E90FA"></span><span style="flex:18;background:#F79009"></span><span style="flex:7;background:#EF6820"></span><span style="flex:21;background:#06AED4"></span><span style="flex:42;background:#12B76A"></span><span style="flex:188;background:#7A5AF8"></span>
+</div>
+<div class="legend"><span><i style="background:#98A2B3"></i>Draft 72</span><span><i style="background:#2E90FA"></i>In progress 64</span><span><i style="background:#F79009"></i>TL review 18</span><span><i style="background:#EF6820"></i>Admin review 7</span><span><i style="background:#06AED4"></i>Client review 21</span><span><i style="background:#12B76A"></i>Approved 42</span><span><i style="background:#7A5AF8"></i>Posted 188</span></div>
+</section>
+
+<div class="dash-grid">
+<section class="card" id="queue">
+<div class="card-head"><h2>Approval queue · approved by Team Lead</h2><button class="btn btn-sm" id="bulkApprove">Approve selected</button></div>
+<div class="queue-item"><input type="checkbox" aria-label="Select Weekend brunch" style="width:18px;height:18px;accent-color:var(--primary-600)"><span class="queue-thumb" style="background:#3B1F12"></span>
+<div class="queue-info"><strong style="font-size:14px">Weekend brunch</strong><span class="small" style="color:var(--gray-600)">Brew Haven Café · Instagram post · posts Dec 11</span><span class="small muted">By Kabir · TL approved by Riya</span></div>
+<span class="badge st-changes">Waiting 26h</span>
+<div class="queue-actions"><a class="btn btn-sm" href="creative.html">Open</a><button class="btn btn-sm btn-danger-outline" data-queue-action="reject">Reject</button><button class="btn btn-sm btn-success" data-queue-action="approve">Approve → client</button></div></div>
+<div class="queue-item"><input type="checkbox" aria-label="Select Brunch offer" style="width:18px;height:18px;accent-color:var(--primary-600)"><span class="queue-thumb" style="background:#7C2D12"></span>
+<div class="queue-info"><strong style="font-size:14px">Brunch offer</strong><span class="small" style="color:var(--gray-600)">Brew Haven Café · Google Business · posts Dec 12</span><span class="small muted">By Aman · TL approved by Riya</span></div>
+<span class="badge st-changes">Waiting 20h</span>
+<div class="queue-actions"><a class="btn btn-sm" href="creative.html">Open</a><button class="btn btn-sm btn-danger-outline" data-queue-action="reject">Reject</button><button class="btn btn-sm btn-success" data-queue-action="approve">Approve → client</button></div></div>
+<div class="queue-item"><input type="checkbox" aria-label="Select Smile makeover results" style="width:18px;height:18px;accent-color:var(--primary-600)"><span class="queue-thumb" style="background:#0E7490"></span>
+<div class="queue-info"><strong style="font-size:14px">Smile makeover results</strong><span class="small" style="color:var(--gray-600)">Pulse Dental · Instagram carousel · posts Dec 15</span><span class="small muted">By Ishaan · TL approved by Dev</span></div>
+<span class="badge st-draft">Waiting 6h</span>
+<div class="queue-actions"><a class="btn btn-sm" href="creative.html">Open</a><button class="btn btn-sm btn-danger-outline" data-queue-action="reject">Reject</button><button class="btn btn-sm btn-success" data-queue-action="approve">Approve → client</button></div></div>
+<div class="queue-item"><input type="checkbox" aria-label="Select 3BHK walkthrough" style="width:18px;height:18px;accent-color:var(--primary-600)"><span class="queue-thumb" style="background:#3E4784"></span>
+<div class="queue-info"><strong style="font-size:14px">3BHK walkthrough</strong><span class="small" style="color:var(--gray-600)">UrbanNest Realty · YouTube video · posts Dec 16</span><span class="small muted">By Neha · TL approved by Pooja</span></div>
+<span class="badge st-draft">Waiting 4h</span>
+<div class="queue-actions"><a class="btn btn-sm" href="creative.html">Open</a><button class="btn btn-sm btn-danger-outline" data-queue-action="reject">Reject</button><button class="btn btn-sm btn-success" data-queue-action="approve">Approve → client</button></div></div>
+<div class="queue-item"><input type="checkbox" aria-label="Select New year site banner" style="width:18px;height:18px;accent-color:var(--primary-600)"><span class="queue-thumb" style="background:#475467"></span>
+<div class="queue-info"><strong style="font-size:14px">New year site banner</strong><span class="small" style="color:var(--gray-600)">UrbanNest Realty · Website banner · posts Dec 20</span><span class="small muted">By Kabir · TL approved by Pooja</span></div>
+<span class="badge st-draft">Waiting 1h</span>
+<div class="queue-actions"><a class="btn btn-sm" href="creative.html">Open</a><button class="btn btn-sm btn-danger-outline" data-queue-action="reject">Reject</button><button class="btn btn-sm btn-success" data-queue-action="approve">Approve → client</button></div></div>
+</section>
+<div class="stack" style="gap:20px">
+<section class="card"><h2>Client progress</h2><div class="stack" style="gap:6px"><div class="row small" style="justify-content:space-between"><b>Brew Haven Café</b><span style="color:var(--gray-600)">13/36<span style="color:var(--danger)"></span></span></div><div class="progress"><span style="width:36%;"></span></div></div>
+<div class="stack" style="gap:6px"><div class="row small" style="justify-content:space-between"><b>Pulse Dental</b><span style="color:var(--gray-600)">18/24<span style="color:var(--danger)"></span></span></div><div class="progress"><span style="width:75%;"></span></div></div>
+<div class="stack" style="gap:6px"><div class="row small" style="justify-content:space-between"><b>UrbanNest Realty</b><span style="color:var(--gray-600)">9/30<span style="color:var(--danger)"> · 3 late</span></span></div><div class="progress"><span style="width:30%;background:#F04438"></span></div></div>
+<div class="stack" style="gap:6px"><div class="row small" style="justify-content:space-between"><b>FitFuel Nutrition</b><span style="color:var(--gray-600)">20/22<span style="color:var(--danger)"></span></span></div><div class="progress"><span style="width:91%;"></span></div></div>
+<div class="stack" style="gap:6px"><div class="row small" style="justify-content:space-between"><b>Kala Boutique</b><span style="color:var(--gray-600)">6/28<span style="color:var(--danger)"> · 6 late</span></span></div><div class="progress"><span style="width:21%;background:#F04438"></span></div></div></section>
+<section class="card"><h2>Team workload</h2><div class="member"><span class="avatar" style="background:#C1215B">NK</span><div style="flex:1;min-width:0"><b>Neha Kapoor</b><div class="muted" style="font-size:12px">Video editor · 4 clients</div></div><b>11 open</b></div>
+<div class="member"><span class="avatar" style="background:#1E7E34">AV</span><div style="flex:1;min-width:0"><b>Aman Verma</b><div class="muted" style="font-size:12px">Designer · 5 clients</div></div><b>14 open</b></div>
+<div class="member"><span class="avatar" style="background:#3E4784">KR</span><div style="flex:1;min-width:0"><b>Kabir Rao</b><div class="muted" style="font-size:12px">Designer · 4 clients</div></div><b>9 open</b></div>
+<div class="member"><span class="avatar" style="background:#C4320A">SA</span><div style="flex:1;min-width:0"><b>Sara Ali</b><div class="muted" style="font-size:12px">Content writer · 6 clients</div></div><b>17 open</b></div>
+<div class="member"><span class="avatar" style="background:#4F46E5">RS</span><div style="flex:1;min-width:0"><b>Riya Sharma</b><div class="muted" style="font-size:12px">Team Lead · 3 clients</div></div><b>6 open</b></div></section>
+</div>
+</div>
+</main>
+</div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

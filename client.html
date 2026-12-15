@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client portal · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="client" class="client-portal">
+<header class="portal-head">
+<div class="row" style="gap:12px;flex-wrap:nowrap"><span class="client-logo" style="width:40px;height:40px;font-size:15px">BH</span><div><b style="font-family:var(--font-display)">Brew Haven Café</b><div class="small" style="color:#57534E">Content approvals · connectCRM</div></div></div>
+<nav class="portal-nav" aria-label="Client portal">
+<a href="client.html" class="is-active" aria-current="page">To review <span class="badge btn-accent" id="pendingBadge" style="padding:1px 7px;margin-left:4px">2</span></a>
+<a href="#">Calendar</a><a href="#">Posted &amp; reports</a>
+<a href="index.html" data-logout>Sign out</a>
+</nav>
+</header>
+
+<div class="portal-wrap">
+<aside class="stack" style="gap:8px">
+<span class="eyebrow" style="padding-left:4px">Ready for your review</span>
+<div class="review-list" id="reviewList"></div>
+</aside>
+
+<main class="review-detail">
+<div id="reviewPreview" style="border-radius:18px;color:#FDE7C9;display:flex;flex-direction:column;justify-content:flex-end;padding:24px;gap:8px;max-height:640px">
+<span class="eyebrow" style="color:#FDE7C9;opacity:.8" data-r="platform"></span>
+<b style="font:700 28px/1.1 var(--font-display)" data-r="title"></b>
+</div>
+<div class="stack">
+<div><span class="small" style="color:#57534E" id="reviewDate"></span><h1 style="margin-top:4px" id="reviewTitle"></h1></div>
+<div class="caption-box" style="background:#fff;border-color:#E7E5E4" id="reviewCaption"></div>
+<div class="row" id="reviewActions"><button class="btn btn-success" id="approveCreative" style="flex:1;min-height:48px">Approve creative</button><button class="btn" id="suggestToggle" style="flex:1;min-height:48px">Suggest changes</button></div>
+<div class="alert" id="reviewDone" style="background:var(--success-bg);color:var(--success);font-weight:600" hidden></div>
+<form class="card" id="suggestForm" hidden style="border-color:#E7E5E4">
+<label class="field">Your suggestion for the agency<textarea id="suggestText" placeholder="e.g. Please mention the ₹199 combo price on the last frame"></textarea></label>
+<div class="row"><label class="btn btn-sm" style="cursor:pointer">Attach image / PDF<input type="file" class="sr-only" accept="image/*,.pdf"></label><span class="spacer"></span><button class="btn btn-accent" type="submit">Send suggestion</button></div>
+</form>
+<div class="stack" style="gap:12px"><b style="font-size:14px">Suggestions on this creative</b><div class="stack" id="reviewThread" style="gap:14px"></div>
+<span class="small" style="color:#78716C">Only final creatives approved by the agency appear here.</span></div>
+</div>
+</main>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

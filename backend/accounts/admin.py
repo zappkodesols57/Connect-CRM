@@ -1,19 +1,14 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser
+from .models import Designation, Profile
 
 
-@admin.register(CustomUser)
-class CustomUserAdmin(UserAdmin):
-    """Lets the superuser manage roles and reset passwords from /django-admin/."""
+@admin.register(Designation)
+class DesignationAdmin(admin.ModelAdmin):
+    list_display = ("name",)
 
-    list_display = ("username", "first_name", "last_name", "role", "mobile_number", "client_profile", "is_active")
-    list_filter = ("role", "is_active", "is_staff")
-    search_fields = ("username", "first_name", "last_name", "email", "mobile_number")
-    fieldsets = UserAdmin.fieldsets + (
-        ("Connect CRM", {
-            "fields": ("role", "mobile_number", "designation", "team_group", "avatar_color",
-                       "can_assign_tasks", "client_profile"),
-        }),
-    )
+
+@admin.register(Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "role", "designation", "is_first_approver", "client")
+    list_filter = ("role", "designation", "is_first_approver")
