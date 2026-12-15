@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas countdown reel · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="creative">
+<div class="overlay" aria-hidden="true"></div>
+<div class="app">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+<a class="brand" href="admin.html"><span class="brand-mark">cC</span><span class="brand-name">connectCRM</span></a>
+<nav style="display:flex;flex-direction:column;gap:2px">
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Dashboard</a>
+<a class="nav-link" href="calendar.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Content calendar</a>
+<a class="nav-link" href="onboarding.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Clients</a>
+<a class="nav-link" href="admin.html#queue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Approvals<span class="nav-count">7</span></a>
+<a class="nav-link is-active" href="creative.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My tasks</a>
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Reports</a>
+<a class="nav-link" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</nav>
+<div class="nav-section eyebrow">My clients</div>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#7A2E0E">BH</span>Brew Haven Café</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#0E7490">PD</span>Pulse Dental</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#3E4784">UR</span>UrbanNest Realty</a>
+<div class="spacer"></div>
+<button class="nav-link" data-logout style="border:0;background:none;width:100%;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+</aside>
+<div class="main">
+<header class="topbar">
+<button class="btn icon-btn menu-btn" aria-label="Open menu" aria-controls="sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+<label class="search"><span class="sr-only">Search</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input class="input" type="search" placeholder="Search clients, creatives, people…"></label>
+<div class="spacer"></div>
+<button class="btn icon-btn" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+<span data-user-chip><span class="avatar" style="background:#3E4784">RS</span></span>
+</header>
+
+<div class="creative-page">
+<main class="creative-main">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="calendar.html">← Calendar</a><span>/</span><span>Brew Haven Café</span><span>/</span><span>Mon, Dec 14</span></nav>
+
+<div class="page-head" style="align-items:flex-start">
+<div class="stack" style="gap:8px">
+<div class="row" style="gap:8px"><span class="badge" style="background:#FDF2F8;color:#9F1239">Instagram · Reel 9:16</span><span class="badge st-tl" id="statusBadge">Awaiting Team Lead review</span><span class="badge st-draft" id="versionTag">Version 3</span></div>
+<h1>Christmas countdown reel</h1>
+<p class="small" style="color:var(--gray-600)">Editor: Neha Kapoor · Designer: Aman Verma · Team Lead: Riya Sharma · Due Dec 13 · Posting Dec 14, 6:30 PM</p>
+</div>
+<div class="row action-bar">
+<button class="btn btn-danger-outline" data-reject>Request changes</button>
+<button class="btn btn-success" id="approveBtn">Approve &amp; send to Admin</button>
+</div>
+</div>
+
+<ol class="stepper" style="list-style:none;margin:0" aria-label="Approval progress">
+<li class="step done"><span class="step-dot">✓</span><span><b>Created</b><small>Riya · Dec 2</small></span></li>
+<li class="step done"><span class="step-dot">✓</span><span><b>In production</b><small>Neha · Dec 9</small></span></li>
+<li class="step done"><span class="step-dot">✓</span><span><b>Submitted</b><small>v3 · Dec 12</small></span></li>
+<li class="step current" aria-current="step"><span class="step-dot">4</span><span><b>Team Lead review</b><small>Riya</small></span></li>
+<li class="step"><span class="step-dot">5</span><span><b>Admin / Manager</b><small>Manish</small></span></li>
+<li class="step"><span class="step-dot">6</span><span><b>Client review</b><small>Brew Haven</small></span></li>
+<li class="step"><span class="step-dot">7</span><span><b>Scheduled</b><small>Dec 14, 6:30 PM</small></span></li>
+</ol>
+
+<div class="change-box stack" id="changeBox" hidden style="gap:10px">
+<label class="field" style="color:var(--danger);font-weight:600">What needs to change? (sent to the editor as a change request)
+<textarea id="changeText" placeholder="e.g. Make the “14 days to go” text bigger in the first 2 seconds"></textarea></label>
+<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-sm" data-reject>Cancel</button><button class="btn btn-sm" id="sendBack" style="background:var(--danger);color:#fff;border-color:var(--danger)">Send back to editor</button></div>
+</div>
+
+<div class="creative-body">
+<div class="stack" style="gap:12px">
+<div class="media-preview">
+<span class="eyebrow" style="color:#FDE7C9;opacity:.75">Brew Haven Café</span>
+<div class="stack" style="gap:8px"><span class="big">14</span><span class="headline">days to go.<br>One cup closer to Christmas.</span></div>
+<div class="player"><button aria-label="Play preview"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><div class="bar"><span></span></div><span>0:08 / 0:24</span></div>
+<span class="pin" style="top:38%;right:26px">1</span><span class="pin" style="top:62%;left:30px">2</span>
+</div>
+<div class="versions" role="group" aria-label="Versions"><button data-version="1" aria-pressed="false">v1</button><button data-version="2" aria-pressed="false">v2</button><button data-version="3" aria-pressed="true">v3 · latest</button></div>
+<label class="btn" style="border-style:dashed;width:100%">Upload new version<input type="file" class="sr-only" accept="image/*,video/*,.pdf"></label>
+</div>
+
+<div class="card" style="padding-top:0">
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" aria-selected="true" data-detail-tab="brief">Brief &amp; caption</button>
+<button class="tab" role="tab" aria-selected="false" data-detail-tab="specs">Specs</button>
+<button class="tab" role="tab" aria-selected="false" data-detail-tab="pins">Pinned comments (2)</button>
+<button class="tab" role="tab" aria-selected="false" data-detail-tab="activity">Activity</button>
+</div>
+<div class="stack" data-detail-panel="brief">
+<div class="stack" style="gap:6px"><span class="eyebrow">Brief</span><p style="font-size:14px;line-height:1.6;color:var(--gray-700)">Daily advent-style countdown reel. Warm close-ups of the seasonal menu, big number on screen for the first 2s, end card with pre-order CTA. Use brand brown + orange, Poppins headings.</p></div>
+<div class="stack" style="gap:6px"><span class="eyebrow">Caption</span><div class="caption-box">14 days to Christmas. Our gingerbread latte is back — and so is the cinnamon roll you dream about. Pre-order your holiday box today, link in bio.<br><span class="hashtags">#BrewHaven #ChristmasCountdown #CoffeeLovers #MumbaiCafe</span></div></div>
+</div>
+<div class="spec-grid" data-detail-panel="specs" hidden>
+<div><span>Format</span><b>Reel · 1080×1920 · ≤ 30s</b></div>
+<div><span>CTA</span><b>Pre-order holiday box</b></div>
+<div><span>Audio</span><b>Approved holiday track #3</b></div>
+<div><span>Guidelines</span><a href="onboarding.html">Brew Haven brand kit</a></div>
+</div>
+<div class="stack" data-detail-panel="pins" hidden style="gap:10px">
+<div class="row small" style="align-items:flex-start;flex-wrap:nowrap"><span class="pin" style="position:static;width:22px;height:22px;font-size:11px;border:0">1</span><span><b>Riya:</b> Logo is too close to the safe zone — move 60px in.</span></div>
+<div class="row small" style="align-items:flex-start;flex-wrap:nowrap"><span class="pin" style="position:static;width:22px;height:22px;font-size:11px;border:0">2</span><span><b>Aman:</b> Swapped to the new cup shot from the Dec shoot.</span></div>
+</div>
+<div class="stack small" data-detail-panel="activity" hidden style="gap:8px;color:var(--gray-600)">
+<span>Dec 12, 7:40 PM — Neha submitted v3</span><span>Dec 11, 5:10 PM — Riya requested changes on v2</span><span>Dec 9, 11:00 AM — Neha uploaded v1</span><span>Dec 2, 10:15 AM — Riya created the creative</span>
+</div>
+</div>
+</div>
+</main>
+
+<aside class="chat" id="chat" aria-label="Creative discussion">
+<div class="chat-head">
+<div class="row" style="justify-content:space-between">
+<h2 style="font-size:17px">Discussion</h2>
+<div class="row" style="gap:8px">
+<div class="avatar-stack"><span class="avatar" style="background:#3E4784">RS</span><span class="avatar" style="background:#C1215B">NK</span><span class="avatar" style="background:#1E7E34">AV</span><span class="avatar" style="background:#C4320A">MJ</span></div>
+<button class="btn icon-btn chat-close" data-chat-close aria-label="Close chat" style="display:none">✕</button>
+</div>
+</div>
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" aria-selected="true" data-chat-tab="team">Team chat · internal</button>
+<button class="tab" role="tab" aria-selected="false" data-chat-tab="client">Client suggestions</button>
+</div>
+<div class="chat-note internal" id="chatNote"></div>
+</div>
+<div class="chat-body" id="chatBody" aria-live="polite"></div>
+<form class="chat-compose" id="chatForm">
+<div class="attach-list" id="attachList"></div>
+<div class="row" id="linkRow" hidden style="flex-wrap:nowrap"><label class="sr-only" for="linkInput">Link</label><input class="input" id="linkInput" type="url" placeholder="Paste a link (https://…)"></div>
+<label class="sr-only" for="chatInput">Message</label>
+<textarea class="input" id="chatInput" rows="2" placeholder="Message the team…"></textarea>
+<input type="file" id="chatFile" class="sr-only" multiple tabindex="-1">
+<div class="row" style="gap:6px;flex-wrap:nowrap">
+<button type="button" class="btn icon-btn" data-attach="image" aria-label="Attach image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></button>
+<button type="button" class="btn icon-btn" data-attach="video" aria-label="Attach video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4z"/></svg></button>
+<button type="button" class="btn icon-btn" data-attach="file" aria-label="Attach PDF or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></button>
+<button type="button" class="btn icon-btn" data-link-toggle aria-label="Add link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+<button type="button" class="btn icon-btn" data-mention aria-label="Mention someone">@</button>
+<span class="spacer"></span>
+<button class="btn btn-primary" type="submit">Send</button>
+</div>
+</form>
+</aside>
+</div>
+<button class="btn btn-primary chat-fab" data-chat-open aria-controls="chat">Team chat · 5</button>
+</div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

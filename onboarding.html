@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client onboarding · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="onboarding">
+<div class="overlay" aria-hidden="true"></div>
+<div class="app">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+<a class="brand" href="admin.html"><span class="brand-mark">cC</span><span class="brand-name">connectCRM</span></a>
+<nav style="display:flex;flex-direction:column;gap:2px">
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Dashboard</a>
+<a class="nav-link" href="calendar.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Content calendar</a>
+<a class="nav-link is-active" href="onboarding.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Clients</a>
+<a class="nav-link" href="admin.html#queue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Approvals<span class="nav-count">7</span></a>
+<a class="nav-link" href="creative.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My tasks</a>
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Reports</a>
+<a class="nav-link" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</nav>
+<div class="nav-section eyebrow">My clients</div>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#7A2E0E">BH</span>Brew Haven Café</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#0E7490">PD</span>Pulse Dental</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#3E4784">UR</span>UrbanNest Realty</a>
+<div class="spacer"></div>
+<button class="nav-link" data-logout style="border:0;background:none;width:100%;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+</aside>
+<div class="main">
+<header class="topbar">
+<button class="btn icon-btn menu-btn" aria-label="Open menu" aria-controls="sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+<label class="search"><span class="sr-only">Search</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input class="input" type="search" placeholder="Search clients, creatives, people…"></label>
+<div class="spacer"></div>
+<button class="btn icon-btn" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+<span data-user-chip><span class="avatar" style="background:#3E4784">RS</span></span>
+</header>
+
+<main class="content">
+<div class="page-head"><div><a href="calendar.html" class="small" style="text-decoration:none">← Back to clients</a><h1 style="margin-top:6px">New client onboarding</h1></div></div>
+<div class="wizard">
+<nav class="card wizard-steps" aria-label="Onboarding steps" style="gap:4px;padding:14px">
+<a class="wizard-step done" href="#s-business"><span class="step-dot">✓</span>Business details</a>
+<a class="wizard-step done" href="#s-audience"><span class="step-dot">✓</span>Audience &amp; goals</a>
+<a class="wizard-step current" href="#s-deliverables" aria-current="step"><span class="step-dot">3</span>Monthly deliverables</a>
+<a class="wizard-step" href="#s-brand"><span class="step-dot">4</span>Brand guidelines</a>
+<a class="wizard-step" href="#s-team"><span class="step-dot">5</span>Team &amp; client access</a>
+<p class="small muted hide-mobile" style="margin-top:10px;padding:12px;background:var(--gray-50);border-radius:10px">Saving creates the client’s monthly calendar with one task slot per deliverable.</p>
+</nav>
+
+<form class="stack" id="onboardForm" style="gap:18px">
+<section class="card" id="s-business">
+<h2>Business details</h2>
+<div class="row" style="align-items:flex-start;gap:20px">
+<div class="logo-drop" id="logoDrop" role="button" tabindex="0" aria-label="Upload client logo">Upload<br>client logo</div>
+<input type="file" id="logoInput" accept="image/*" class="sr-only" tabindex="-1">
+<div class="form-grid" style="flex:1 1 400px">
+<label class="field">Client / brand name<input name="name" value="Brew Haven Café" required></label>
+<label class="field">Industry<select name="industry"><option>Food &amp; Beverage</option><option>Healthcare</option><option>Real estate</option><option>Education</option><option>Retail / E-commerce</option><option>Other</option></select></label>
+<label class="field">Website<input name="website" type="url" value="https://brewhaven.in"></label>
+<label class="field">Primary contact<input name="contact" value="Ananya Desai"></label>
+<label class="field">Contact email<input name="email" type="email" value="ananya@brewhaven.in"></label>
+<label class="field">Contract period<input name="period" value="Dec 2026 – Nov 2027"></label>
+</div>
+</div>
+<label class="field">About the client<textarea name="about">Specialty coffee café known for seasonal lattes and fresh bakes. Two outlets plus delivery.</textarea></label>
+</section>
+
+<section class="card" id="s-audience">
+<h2>Audience &amp; goals</h2>
+<div class="form-grid">
+<label class="field">Target audience<textarea>Urban professionals and college students, 20–35, Mumbai western suburbs.</textarea></label>
+<label class="field">Monthly goals<textarea>Grow Instagram followers 8%/month, drive holiday pre-orders, more Google reviews.</textarea></label>
+</div>
+<div class="row tone" role="group" aria-label="Tone of voice" style="gap:8px"><span class="small" style="font-weight:500;color:var(--gray-700)">Tone of voice</span>
+<button type="button" class="chip" aria-pressed="true">Warm</button><button type="button" class="chip" aria-pressed="true">Playful</button><button type="button" class="chip" aria-pressed="false">Premium</button><button type="button" class="chip" aria-pressed="false">Formal</button><button type="button" class="chip" aria-pressed="true">Local</button></div>
+</section>
+
+<section class="card" id="s-deliverables" style="border-color:var(--primary-300);box-shadow:0 0 0 4px var(--primary-50)">
+<div class="card-head"><h2>Monthly deliverables</h2><span class="small" style="color:var(--gray-600)">Total per month: <b id="totalDeliverables" style="color:var(--ink)">0</b> creatives</span></div>
+<div class="platform-grid">
+<div class="platform-card"><div class="row" style="gap:8px"><span class="pf pf-ig" style="width:26px;height:22px">IG</span><b>Instagram</b></div><div class="qty"><label for="ig0">Posts / carousels</label><input id="ig0" type="number" min="0" inputmode="numeric" value="8"></div>
+<div class="qty"><label for="ig1">Stories</label><input id="ig1" type="number" min="0" inputmode="numeric" value="10"></div>
+<div class="qty"><label for="ig2">Reels</label><input id="ig2" type="number" min="0" inputmode="numeric" value="6"></div></div>
+<div class="platform-card"><div class="row" style="gap:8px"><span class="pf pf-fb" style="width:26px;height:22px">FB</span><b>Facebook</b></div><div class="qty"><label for="fb0">Posts</label><input id="fb0" type="number" min="0" inputmode="numeric" value="4"></div>
+<div class="qty"><label for="fb1">Reels (cross-post)</label><input id="fb1" type="number" min="0" inputmode="numeric" value="0"></div></div>
+<div class="platform-card"><div class="row" style="gap:8px"><span class="pf pf-yt" style="width:26px;height:22px">YT</span><b>YouTube</b></div><div class="qty"><label for="yt0">Long videos</label><input id="yt0" type="number" min="0" inputmode="numeric" value="1"></div>
+<div class="qty"><label for="yt1">Shorts</label><input id="yt1" type="number" min="0" inputmode="numeric" value="1"></div></div>
+<div class="platform-card"><div class="row" style="gap:8px"><span class="pf pf-gb" style="width:26px;height:22px">GB</span><b>Google Business Profile</b></div><div class="qty"><label for="gb0">Posts / offers</label><input id="gb0" type="number" min="0" inputmode="numeric" value="4"></div></div>
+<div class="platform-card"><div class="row" style="gap:8px"><span class="pf pf-wb" style="width:26px;height:22px">WB</span><b>Website</b></div><div class="qty"><label for="wb0">Blogs</label><input id="wb0" type="number" min="0" inputmode="numeric" value="2"></div>
+<div class="qty"><label for="wb1">Banners</label><input id="wb1" type="number" min="0" inputmode="numeric" value="0"></div></div>
+<button type="button" class="dropzone" style="min-height:120px">+ Add platform (LinkedIn, X, Pinterest, WhatsApp, Email…)</button>
+</div>
+<div class="form-grid">
+<label class="field">Preferred posting days<input value="Mon, Wed, Fri, Sat"></label>
+<label class="field">Preferred posting time<input type="time" value="18:30"></label>
+<label class="field">Client approval needed<select><option>Yes — every creative</option><option>Only reels &amp; videos</option><option>No</option></select></label>
+</div>
+</section>
+
+<section class="card" id="s-brand">
+<h2>Brand guidelines &amp; specifications</h2>
+<div class="form-grid">
+<div class="field"><span>Brand colours</span><div class="swatches"><span class="swatch" style="background:#7A2E0E"></span><span class="swatch" style="background:#F79009"></span><span class="swatch" style="background:#FDE7C9"></span><label class="chip" style="cursor:pointer">+ Add<input type="color" class="sr-only"></label></div></div>
+<label class="field">Fonts<input value="Poppins (headings), Lora (body)"></label>
+<label class="field">Do’s<textarea>Real product photos, warm lighting, price on end cards.</textarea></label>
+<label class="field">Don’ts<textarea>No stock images, no competitor mentions, logo never on busy background.</textarea></label>
+</div>
+<label class="dropzone" style="cursor:pointer">Upload guidelines, logos, fonts (PDF, ZIP, PNG, SVG)<input type="file" multiple class="sr-only"></label>
+</section>
+
+<section class="card" id="s-team">
+<h2>Team &amp; client access</h2>
+<div class="form-grid">
+<label class="field">Team Lead<select><option>Riya Sharma</option><option>Dev Mehta</option><option>Pooja Nair</option></select></label>
+<label class="field">Designers<input value="Aman Verma, Kabir Rao"></label>
+<label class="field">Video editor<input value="Neha Kapoor"></label>
+<label class="field">Content writer<input value="Sara Ali"></label>
+<label class="field">Approving manager<select><option>Manish Jain</option></select></label>
+<label class="field">Client portal login (email)<input type="email" value="ananya@brewhaven.in"></label>
+</div>
+</section>
+
+<div class="form-actions"><button type="button" class="btn">Save draft</button><button type="submit" class="btn btn-primary">Save &amp; generate calendar</button></div>
+</form>
+</div>
+</main>
+</div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

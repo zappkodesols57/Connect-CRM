@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content calendar · connectCRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="calendar">
+<div class="overlay" aria-hidden="true"></div>
+<div class="app">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+<a class="brand" href="admin.html"><span class="brand-mark">cC</span><span class="brand-name">connectCRM</span></a>
+<nav style="display:flex;flex-direction:column;gap:2px">
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Dashboard</a>
+<a class="nav-link is-active" href="calendar.html" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Content calendar</a>
+<a class="nav-link" href="onboarding.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Clients</a>
+<a class="nav-link" href="admin.html#queue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Approvals<span class="nav-count">7</span></a>
+<a class="nav-link" href="creative.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My tasks</a>
+<a class="nav-link" href="admin.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Reports</a>
+<a class="nav-link" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</nav>
+<div class="nav-section eyebrow">My clients</div>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#7A2E0E">BH</span>Brew Haven Café</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#0E7490">PD</span>Pulse Dental</a>
+<a class="nav-link" href="calendar.html"><span class="client-dot" style="background:#3E4784">UR</span>UrbanNest Realty</a>
+<div class="spacer"></div>
+<button class="nav-link" data-logout style="border:0;background:none;width:100%;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button>
+</aside>
+<div class="main">
+<header class="topbar">
+<button class="btn icon-btn menu-btn" aria-label="Open menu" aria-controls="sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+<label class="search"><span class="sr-only">Search</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg><input class="input" type="search" placeholder="Search clients, creatives, people…"></label>
+<div class="spacer"></div>
+<button class="btn icon-btn" aria-label="Notifications"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
+<span data-user-chip><span class="avatar" style="background:#3E4784">RS</span></span>
+</header>
+
+<main class="content">
+<div class="page-head">
+<div class="client-head"><span class="client-logo">BH</span><div><div class="small muted">Food &amp; Beverage · Team Lead: Riya Sharma</div><h1>Brew Haven Café</h1></div></div>
+<div class="row">
+<div class="month-nav"><button class="btn icon-btn" data-month-step="-1" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><strong id="monthLabel" aria-live="polite">December 2026</strong><button class="btn icon-btn" data-month-step="1" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
+<div class="segmented" role="group" aria-label="Calendar view"><button aria-pressed="true">Month</button><button aria-pressed="false">Week</button><button aria-pressed="false">List</button></div>
+<a class="btn btn-primary" href="creative.html">+ New creative</a>
+</div>
+</div>
+
+<section class="quota-grid" aria-label="Monthly deliverables">
+<div class="quota"><div class="row" style="justify-content:space-between"><span>Posts</span><b>5/12</b></div><div class="progress"><span style="width:42%"></span></div></div>
+<div class="quota"><div class="row" style="justify-content:space-between"><span>Stories</span><b>4/10</b></div><div class="progress"><span style="width:40%"></span></div></div>
+<div class="quota"><div class="row" style="justify-content:space-between"><span>Reels</span><b>1/6</b></div><div class="progress"><span style="width:17%"></span></div></div>
+<div class="quota"><div class="row" style="justify-content:space-between"><span>YouTube</span><b>1/2</b></div><div class="progress"><span style="width:50%"></span></div></div>
+<div class="quota"><div class="row" style="justify-content:space-between"><span>Google Business</span><b>1/4</b></div><div class="progress"><span style="width:25%"></span></div></div>
+<div class="quota"><div class="row" style="justify-content:space-between"><span>Blogs</span><b>0/2</b></div><div class="progress"><span style="width:0%"></span></div></div>
+</section>
+
+<div class="filters" role="group" aria-label="Filter by platform">
+<span class="small muted">Platform</span>
+<button class="chip" data-platform="ig" aria-pressed="true"><span class="pf pf-ig">IG</span>Instagram</button>
+<button class="chip" data-platform="fb" aria-pressed="true"><span class="pf pf-fb">FB</span>Facebook</button>
+<button class="chip" data-platform="yt" aria-pressed="true"><span class="pf pf-yt">YT</span>YouTube</button>
+<button class="chip" data-platform="gb" aria-pressed="true"><span class="pf pf-gb">GB</span>Google Business</button>
+<button class="chip" data-platform="wb" aria-pressed="true"><span class="pf pf-wb">WB</span>Website</button>
+<span class="spacer"></span>
+<label class="sr-only" for="fStatus">Status</label><select id="fStatus" class="input" style="width:auto;min-height:36px;padding:4px 10px;font-size:13px"><option>Status: All</option><option>In progress</option><option>Awaiting review</option><option>Approved</option></select>
+<label class="sr-only" for="fMember">Member</label><select id="fMember" class="input" style="width:auto;min-height:36px;padding:4px 10px;font-size:13px"><option>Member: All</option><option>Aman Verma</option><option>Neha Kapoor</option><option>Kabir Rao</option></select>
+</div>
+
+<div class="cal-layout">
+<div class="stack">
+<div class="calendar">
+<div class="cal-dows" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+<div class="cal-grid" id="calGrid"></div>
+<div class="agenda" id="calAgenda"></div>
+</div>
+<div class="legend">
+<span><i style="background:var(--st-draft)"></i>Draft</span><span><i style="background:var(--st-progress)"></i>In progress</span><span><i style="background:var(--st-tl)"></i>TL review</span><span><i style="background:var(--st-changes)"></i>Changes requested</span><span><i style="background:var(--st-admin)"></i>Admin review</span><span><i style="background:var(--st-client)"></i>Client review</span><span><i style="background:var(--st-approved)"></i>Approved</span><span><i style="background:var(--st-posted)"></i>Posted</span>
+</div>
+</div>
+
+<aside class="card preview-panel" id="previewPanel" aria-label="Selected creative">
+<div class="row" style="justify-content:space-between"><span class="eyebrow">Selected creative</span><span class="small muted" data-p="date"></span></div>
+<div class="creative-thumb"><span class="eyebrow" style="color:#FDE7C9;opacity:.8">Preview</span><strong data-p="title">Select a creative</strong></div>
+<div class="row" style="gap:8px"><span class="badge" data-p="status"></span><span class="badge st-draft" data-p="format"></span></div>
+<div class="stack" style="gap:10px">
+<div class="kv"><span>Assignee</span><b data-p="who">—</b></div>
+<div class="kv"><span>Due</span><b data-p="due">—</b></div>
+</div>
+<div class="stack" style="gap:8px"><span class="small muted">Approval progress</span><div class="steps-bar" data-p="steps"></div>
+<div class="row small muted" style="justify-content:space-between;font-size:11px"><span>Editor</span><span>Team Lead</span><span>Admin</span><span>Client</span></div></div>
+<a class="btn btn-primary btn-block" href="creative.html">Open creative &amp; chat</a>
+</aside>
+</div>
+</main>
+</div>
+</div>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
