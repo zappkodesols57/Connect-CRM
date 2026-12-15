@@ -101,7 +101,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Executing Remote SSH Commands
-        uses: appleboy/ssh-action@v1.0.3
+        # Pinned to the commit of v1.0.3: this step receives the server SSH key, so a moved tag must not change it.
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
