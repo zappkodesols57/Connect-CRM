@@ -74,7 +74,9 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
       refreshAll();
       onDone(r.clientId, r.import.month);
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message || "Import failed.";
+      setError(msg);
+      toast(msg, "error");
       setBusy(false);
     }
   }
@@ -116,7 +118,12 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
         </div>
 
         {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
-        {busy && !preview && <p className="cc-muted" role="status">Reading the file…</p>}
+        {busy && (
+          <div className="cc-alert" role="status" style={{ display: "flex", alignItems: "center", gap: 10, background: "#EEF2FF", color: "#4F46E5", border: "1px solid #C7D2FE" }}>
+            <span className="cc-spin" aria-hidden="true" />
+            <span>{preview ? "Importing calendar tasks… please wait." : "Reading the file…"}</span>
+          </div>
+        )}
 
         {preview && (
           <div className="cc-preview">

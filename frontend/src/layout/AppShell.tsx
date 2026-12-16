@@ -193,7 +193,7 @@ export function AppShell() {
           <div className="cc-user">
             <Avatar u={me} size={34} />
             <div className="cc-user-text"><div className="cc-user-name">{me.name}</div><div className="cc-user-role">{me.roleLabel}</div></div>
-            <Menu label="Account" icon="more" className="cc-icon-btn cc-ghost cc-xs">
+            <Menu label="Account" icon="more" className="cc-icon-btn cc-xs">
               {(close) => <MenuItem icon="logout" onClick={async () => { close(); await logout(); nav("/login"); }}>Sign out</MenuItem>}
             </Menu>
           </div>
