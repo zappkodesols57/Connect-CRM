@@ -287,14 +287,49 @@ export default function OnboardingPage() {
         <section id="s-team" className="cc-card cc-ob-card">
           <h3>Team &amp; client access</h3>
           <div className="form-grid">
-            <label className="cc-field">Team Lead (username)
-              <input className="cc-input" value={teamLeadUsername} onChange={(e) => setTeamLeadUsername(e.target.value)} placeholder="e.g. riya" />
+            <label className="cc-field" style={{ position: "relative" }}>Team Lead (username)
+              <input className="cc-input" value={teamLeadUsername} onChange={(e) => setTeamLeadUsername(e.target.value)} placeholder="Type 2+ chars (e.g. ri)" />
+              {teamLeadUsername.trim().length >= 2 && !users.some((u) => u.username.toLowerCase() === teamLeadUsername.trim().toLowerCase()) && (
+                <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
+                  {users.filter((u) => u.isActive && u.role === "employee" && (u.username.toLowerCase().includes(teamLeadUsername.trim().toLowerCase()) || u.name.toLowerCase().includes(teamLeadUsername.trim().toLowerCase()))).slice(0, 6).map((u) => (
+                    <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => setTeamLeadUsername(u.username)}>
+                      <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </label>
-            <label className="cc-field">Team Members (comma-separated usernames)
-              <input className="cc-input" value={membersText} onChange={(e) => setMembersText(e.target.value)} placeholder="e.g. aman, neha" />
+            <label className="cc-field" style={{ position: "relative" }}>Team Members (comma-separated usernames)
+              <input className="cc-input" value={membersText} onChange={(e) => setMembersText(e.target.value)} placeholder="Type 2+ chars (e.g. am, ne)" />
+              {(() => {
+                const lastTok = (membersText.split(",").pop() ?? "").trim().toLowerCase();
+                if (lastTok.length < 2 || users.some((u) => u.username.toLowerCase() === lastTok)) return null;
+                const matches = users.filter((u) => u.isActive && u.role === "employee" && (u.username.toLowerCase().includes(lastTok) || u.name.toLowerCase().includes(lastTok))).slice(0, 6);
+                if (!matches.length) return null;
+                return (
+                  <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
+                    {matches.map((u) => (
+                      <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => {
+                        const parts = membersText.split(","); parts[parts.length - 1] = ` ${u.username}`; setMembersText(parts.join(",").replace(/^\s+/, "") + ", ");
+                      }}>
+                        <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </label>
-            <label className="cc-field">Approving Manager (username)
-              <input className="cc-input" value={managerUsername} onChange={(e) => setManagerUsername(e.target.value)} placeholder="e.g. priya" />
+            <label className="cc-field" style={{ position: "relative" }}>Approving Manager (username)
+              <input className="cc-input" value={managerUsername} onChange={(e) => setManagerUsername(e.target.value)} placeholder="Type 2+ chars (e.g. pr)" />
+              {managerUsername.trim().length >= 2 && !users.some((u) => u.username.toLowerCase() === managerUsername.trim().toLowerCase()) && (
+                <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
+                  {users.filter((u) => u.isActive && (u.role === "manager" || u.role === "admin") && (u.username.toLowerCase().includes(managerUsername.trim().toLowerCase()) || u.name.toLowerCase().includes(managerUsername.trim().toLowerCase()))).slice(0, 6).map((u) => (
+                    <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => setManagerUsername(u.username)}>
+                      <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </label>
             <label className="cc-field">Client Portal Login Email
               <input className="cc-input" type="email" value={portalEmail} onChange={(e) => setPortalEmail(e.target.value)} placeholder="client@brand.com" />

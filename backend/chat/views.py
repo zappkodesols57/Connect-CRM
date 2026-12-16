@@ -93,8 +93,10 @@ def messages(request, pk):
         _, name = check_upload(f)
         m.attachment, m.attachment_name = f, name
     m.save()
+    import re
     ids = [int(i) for i in (request.data.getlist("mentions") if hasattr(request.data, "getlist") else request.data.get("mentions") or [])]
-    people = list(User.objects.filter(pk__in=ids).exclude(profile__role=Role.CLIENT).exclude(pk=request.user.pk))
+    unames = re.findall(r"@([A-Za-z0-9_.-]+)", body)
+    people = list(User.objects.filter(Q(pk__in=ids) | Q(username__in=unames)).exclude(profile__role=Role.CLIENT).exclude(pk=request.user.pk).distinct())
     m.mentions.set(people)
     Notification.objects.bulk_create([Notification(user=u, kind="mention", text=f"{display_name(request.user)} mentioned you in #{ch.name}") for u in people])
     ChatRead.objects.update_or_create(channel=ch, user=request.user, defaults={"last_read_at": timezone.now()})

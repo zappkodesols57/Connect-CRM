@@ -36,6 +36,10 @@ class Profile(models.Model):
                                help_text="Client users only: the brand they belong to")
     is_first_approver = models.BooleanField(
         default=False, help_text="Employees: may assign tasks and give the First approval (approve / reject submitted work)")
+    is_second_approver = models.BooleanField(default=False)
+    is_third_approver = models.BooleanField(default=False)
+    can_onboard_client = models.BooleanField(default=False)
+    can_add_calendar_history = models.BooleanField(default=False)
     color = models.CharField(max_length=9, default="#3E4784")
     phone = models.CharField(max_length=20, blank=True)
 

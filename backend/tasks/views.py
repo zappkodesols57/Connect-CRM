@@ -389,7 +389,7 @@ def queue(request, name):
     qs = with_people(visible_tasks(u))
     if name == "my-tasks":
         prio_order = Case(When(priority="high", then=0), When(priority="medium", then=1), default=2, output_field=IntegerField())
-        qs = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING]).order_by(prio_order, "due_at", "post_at")
+        qs = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING, Stage.CHANGES]).order_by(prio_order, "due_at", "post_at")
     elif name == "needs-assignment":
         qs = qs.filter(stage__in=[Stage.CREATED, Stage.CHANGES]).order_by("post_at")
     elif name in ("approval-1", "approval-2", "approval-3"):

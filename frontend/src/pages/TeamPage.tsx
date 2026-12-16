@@ -100,12 +100,20 @@ function AddUser({ onClose }: { onClose: () => void }) {
   const { data: designations } = useData(() => api.designations(), []);
   const [role, setRole] = useState<Role>("employee");
   const [firstApprover, setFirstApprover] = useState(false);
+  const [secondApprover, setSecondApprover] = useState(false);
+  const [thirdApprover, setThirdApprover] = useState(false);
+  const [canOnboardClient, setCanOnboardClient] = useState(false);
+  const [canAddCalendarHistory, setCanAddCalendarHistory] = useState(false);
   const [error, submit, pending] = useActionState(async (_: string | null, f: FormData) => {
     try {
       await api.createUser({
         name: f.get("name"), username: f.get("username"), email: f.get("email"), password: f.get("password"), role,
         designationId: role === "employee" ? Number(f.get("designation")) || null : null,
         isFirstApprover: role === "employee" && firstApprover,
+        isSecondApprover: role !== "client" && secondApprover,
+        isThirdApprover: role !== "client" && thirdApprover,
+        canOnboardClient: role !== "client" && canOnboardClient,
+        canAddCalendarHistory: role !== "client" && canAddCalendarHistory,
         clientId: role === "client" ? Number(f.get("client")) : null,
         clients: role === "employee" ? f.getAll("clients").map(Number) : undefined
       });
@@ -128,16 +136,19 @@ function AddUser({ onClose }: { onClose: () => void }) {
           {role === "employee" && <label className="cc-field">Designation<select className="cc-select" name="designation"><option value="">—</option>{designations?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
           {role === "client" && <label className="cc-field">Client<select className="cc-select" name="client">{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         </div>
+        {role !== "client" && (
+          <fieldset className="tm-people"><legend>Permissions</legend>
+            {role === "employee" && <label className="tm-person"><input type="checkbox" checked={firstApprover} onChange={(e) => setFirstApprover(e.target.checked)} /><span>First approval</span></label>}
+            <label className="tm-person"><input type="checkbox" checked={secondApprover} onChange={(e) => setSecondApprover(e.target.checked)} /><span>Second approval</span></label>
+            <label className="tm-person"><input type="checkbox" checked={thirdApprover} onChange={(e) => setThirdApprover(e.target.checked)} /><span>Third approval</span></label>
+            <label className="tm-person"><input type="checkbox" checked={canOnboardClient} onChange={(e) => setCanOnboardClient(e.target.checked)} /><span>Can onboard client</span></label>
+            <label className="tm-person"><input type="checkbox" checked={canAddCalendarHistory} onChange={(e) => setCanAddCalendarHistory(e.target.checked)} /><span>Can add client calendar history</span></label>
+          </fieldset>
+        )}
         {role === "employee" && (
-          <>
-            <label className="tm-fa-box">
-              <input type="checkbox" checked={firstApprover} onChange={(e) => setFirstApprover(e.target.checked)} />
-              <span><b>Add as a first approver</b><small>Can assign tasks, approve or reject submitted work with a reason / suggested changes, and send approved work to the Manager & Admin.</small></span>
-            </label>
-            <fieldset className="tm-people"><legend>Works on these clients</legend>
-              {clients.map((c) => <label key={c.id} className="tm-person"><input type="checkbox" name="clients" value={c.id} /><span>{c.name}</span></label>)}
-            </fieldset>
-          </>
+          <fieldset className="tm-people"><legend>Works on these clients</legend>
+            {clients.map((c) => <label key={c.id} className="tm-person"><input type="checkbox" name="clients" value={c.id} /><span>{c.name}</span></label>)}
+          </fieldset>
         )}
         {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
         <div className="cc-modal-foot cc-modal-foot-inline"><button type="button" className="cc-btn" onClick={onClose}>Cancel</button><button className="cc-btn cc-btn-primary" disabled={pending}>{pending ? "Adding…" : "Add user"}</button></div>
