@@ -4,10 +4,15 @@
 # Any failing step stops the deploy (set -e). The DB backup is taken before migrate.
 set -euo pipefail
 
+# Django reads its settings from the environment, not from backend/.env. The service gets them through
+# EnvironmentFile=; load the same file here, so check/migrate/backup use the same database as the site.
+ENV_FILE="${ENV_FILE:-/etc/connect-crm.env}"
+if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
+
 APP_DIR="${APP_DIR:-/var/www/connect-crm}"
 BRANCH="${BRANCH:-main}"
 SERVICE="${SERVICE:-connect-crm-backend}"
-DB_NAME="${DB_NAME:-connect_crm}"
+DB_NAME="${POSTGRES_DB:-connect_crm}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/connect-crm}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-14}"
 HEALTH_URL="${HEALTH_URL:-http://64.227.156.148/api/auth/csrf/}"  # through nginx, the way users reach it
