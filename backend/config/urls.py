@@ -1,5 +1,6 @@
 """All API routes live under /api/. The React app is served separately (Vite dev / nginx)."""
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import path
 
 from accounts import views as acc
@@ -9,6 +10,7 @@ from tasks import views as tk
 
 api = [
     # auth & users
+    path("health/", lambda r: JsonResponse({"ok": True})),
     path("auth/csrf/", acc.csrf),
     path("auth/login/", acc.login_view),
     path("auth/logout/", acc.logout_view),
