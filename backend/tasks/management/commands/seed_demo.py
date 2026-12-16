@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 from openpyxl import Workbook
 
-from accounts.models import Designation, Role
+from accounts.models import Designation, Profile, Role
 from chat.models import ChatChannel, ChatMessage
 from chat.views import ensure_channels
 from clients.excel_import import read_workbook
@@ -158,7 +158,8 @@ class Command(BaseCommand):
         if created:
             u.set_password(password)
             u.save()
-        p = u.profile
+        # Users made without the post_save signal (older data, other tools) have no profile yet.
+        p, _ = Profile.objects.get_or_create(user=u)
         p.role, p.designation, p.client, p.color, p.is_first_approver = role, designation, client, color, first_approver
         p.save()
         return u
