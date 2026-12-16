@@ -94,7 +94,8 @@ class ClientsView(APIView):
     permission_classes = [IsInternal]
 
     def get(self, request):
-        qs = visible_clients(request.user).filter(is_active=True).select_related("team_lead").prefetch_related("calendar_imports")
+        show_inactive = request.query_params.get("active") == "0" and is_staff_role(request.user)
+        qs = visible_clients(request.user).filter(is_active=not show_inactive).select_related("team_lead").prefetch_related("calendar_imports")
         return Response([client_row(c, request.user) for c in qs])
 
     @transaction.atomic
@@ -158,6 +159,8 @@ def _apply(c, d):
             raise ValidationError({"postingTime": "Use HH:MM."})
     if "platforms" in d:
         c.platforms = [p for p in d["platforms"] or [] if p in PLATFORM_KEYS]
+    if "isActive" in d:
+        c.is_active = bool(d["isActive"])
     if "teamLeadId" in d:
         c.team_lead = User.objects.filter(pk=d["teamLeadId"], profile__role="employee").first() if d["teamLeadId"] else None
     if "approvingManagerId" in d:
@@ -224,6 +227,8 @@ class ClientDetailView(APIView):
 def client_overview(request, pk):
     """Progress for one month: by stage, by content type, plus latest calendar."""
     c = get_object_or_404(visible_clients(request.user), pk=pk)
+    if not c.is_active:
+        raise ValidationError({"client": "This client is discontinued."})
     key = request.query_params.get("month") or timezone.localdate().strftime("%Y-%m")
     y, m = (int(x) for x in key.split("-"))
     qs = Task.objects.filter(client=c, post_at__year=y, post_at__month=m)
@@ -247,6 +252,8 @@ def client_overview(request, pk):
 @permission_classes([IsInternal])
 def client_calendars(request, pk):
     c = get_object_or_404(visible_clients(request.user), pk=pk)
+    if not c.is_active:
+        raise ValidationError({"client": "This client is discontinued."})
     rows = []
     for i in c.calendar_imports.select_related("imported_by__profile"):
         r = import_row(i)
@@ -327,6 +334,8 @@ def calendar_import_item(request, pk):
 @permission_classes([IsInternal])
 def client_logo(request, pk):
     c = get_object_or_404(visible_clients(request.user), pk=pk)
+    if not c.is_active:
+        raise ValidationError({"client": "This client is discontinued."})
     if request.method == "GET":
         if not c.logo:
             raise NotFound("No logo.")
@@ -353,6 +362,8 @@ def client_logo(request, pk):
 @permission_classes([IsStaffRole])
 def client_files(request, pk):
     c = get_object_or_404(visible_clients(request.user), pk=pk)
+    if not c.is_active:
+        raise ValidationError({"client": "This client is discontinued."})
     f = request.FILES.get("file")
     if not f:
         raise ValidationError({"file": "Choose a file to upload."})
@@ -379,6 +390,8 @@ def client_file_item(request, pk):
 @transaction.atomic
 def generate_calendar(request, pk):
     c = get_object_or_404(visible_clients(request.user), pk=pk)
+    if not c.is_active:
+        raise ValidationError({"client": "This client is discontinued."})
     month_str = str(request.data.get("month", "")).strip()
     try:
         year, month = (int(x) for x in month_str.split("-"))

@@ -20,8 +20,9 @@ export function ClientsListPage() {
   const shell = useShell();
   const me = useMe();
   const [q, setQ] = useState("");
+  const [showActive, setShowActive] = useState(true);
   const staff = me.role === "admin" || me.role === "manager";
-  const { data, error, reload } = useData(() => api.clients(), []);
+  const { data, error, reload } = useData(() => api.clients(showActive), [showActive]);
   const list = (data ?? []).filter((c) => (c.name + c.industry).toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
@@ -30,6 +31,12 @@ export function ClientsListPage() {
         <div className="cc-toolbar">
           <label className="cc-search-inline"><span className="cc-sr-only">Search clients</span><Icon name="search" size={16} />
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clients…" /></label>
+          {staff && (
+            <div className="cc-seg" role="group" aria-label="Client status">
+              <button type="button" className={showActive ? "on" : ""} onClick={() => setShowActive(true)}>Active</button>
+              <button type="button" className={!showActive ? "on" : ""} onClick={() => setShowActive(false)}>Discontinued</button>
+            </div>
+          )}
         </div>
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!data && !error && <Skeleton rows={4} />}
@@ -78,6 +85,16 @@ function ClientHeaderCard({ c }: { c: ClientFull }) {
       <div className="cc-head-actions">
         <button className="cc-btn" onClick={() => nav(`/clients/${c.id}/calendar/${thisMonth()}`)}>Open {MONTHS[new Date().getMonth()]} calendar</button>
         {c.canCreateTasks && <button className="cc-btn" onClick={() => shell.newTask({ clientId: c.id })}><Icon name="plus" size={16} />Task</button>}
+        {c.canEdit && (
+          <button type="button" className={`cc-btn ${c.isActive ? "cc-btn-ghost" : "cc-btn-primary"}`}
+            onClick={async () => {
+              await api.saveClient(c.id, { isActive: !c.isActive });
+              toast(c.isActive ? `${c.name} discontinued` : `${c.name} reactivated`);
+              refreshAll();
+            }}>
+            {c.isActive ? "Discontinue" : "Reactivate"}
+          </button>
+        )}
         {c.canEdit && <Link className="cc-btn cc-btn-ghost" to={`/clients/${c.id}/edit`}><Icon name="edit" size={16} />Edit details</Link>}
         {c.canImport && <button className="cc-btn cc-btn-primary" onClick={() => shell.openImport(c.id)}><Icon name="upload" size={16} />Import calendar</button>}
       </div>

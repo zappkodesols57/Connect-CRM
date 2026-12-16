@@ -1,297 +1,166 @@
-﻿2026-12-16T04:57:32.4646735Z ##[debug]Starting: Deploy to Server via SSH Key
-2026-12-16T04:57:32.4663807Z ##[debug]Cleaning runner temp folder: /home/runner/work/_temp
-2026-12-16T04:57:32.4782764Z ##[debug]Starting: Set up job
-2026-12-16T04:57:32.4783636Z Current runner version: '2.338.2'
-2026-12-16T04:57:32.4802258Z ##[group]Runner Image Provisioner
-2026-12-16T04:57:32.4802991Z Hosted Compute Agent
-2026-12-16T04:57:32.4803513Z Version: 20261111.635
-2026-12-16T04:57:32.4804034Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
-2026-12-16T04:57:32.4804708Z Build Date: 2026-11-11T01:49:01Z
-2026-12-16T04:57:32.4805309Z Worker ID: {40b8a4ea-0ee6-48d6-912e-797df99db129}
-2026-12-16T04:57:32.4805942Z Region: us-west-2
-2026-12-16T04:57:32.4806439Z Cloud: AWS
-2026-12-16T04:57:32.4806933Z ##[endgroup]
-2026-12-16T04:57:32.4807949Z ##[group]Operating System
-2026-12-16T04:57:32.4808822Z Ubuntu
-2026-12-16T04:57:32.4809305Z 26.04.1
-2026-12-16T04:57:32.4809771Z LTS
-2026-12-16T04:57:32.4810216Z ##[endgroup]
-2026-12-16T04:57:32.4810705Z ##[group]Runner Image
-2026-12-16T04:57:32.4811381Z Image: ubuntu-26.04
-2026-12-16T04:57:32.4811900Z Version: 20261129.15.1
-2026-12-16T04:57:32.4812844Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
-2026-12-16T04:57:32.4813989Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
-2026-12-16T04:57:32.4814775Z ##[endgroup]
-2026-12-16T04:57:32.4815669Z ##[group]GITHUB_TOKEN Permissions
-2026-12-16T04:57:32.4817441Z Contents: read
-2026-12-16T04:57:32.4817926Z Metadata: read
-2026-12-16T04:57:32.4818734Z ##[endgroup]
-2026-12-16T04:57:32.4820384Z Secret source: Actions
-2026-12-16T04:57:32.4821165Z Cache mode: write
-2026-12-16T04:57:32.4821767Z ##[debug]Primary repository: zappkodesols57/Connect-CRM
-2026-12-16T04:57:32.4822425Z Prepare workflow directory
-2026-12-16T04:57:32.4874517Z ##[debug]Creating pipeline directory: '/home/runner/work/Connect-CRM'
-2026-12-16T04:57:32.4877201Z ##[debug]Creating workspace directory: '/home/runner/work/Connect-CRM/Connect-CRM'
-2026-12-16T04:57:32.4878957Z ##[debug]Update context data
-2026-12-16T04:57:32.4881780Z ##[debug]Evaluating job-level environment variables
-2026-12-16T04:57:32.5035186Z ##[debug]Evaluating job container
-2026-12-16T04:57:32.5037554Z ##[debug]Evaluating job service containers
-2026-12-16T04:57:32.5039719Z ##[debug]Evaluating job defaults
-2026-12-16T04:57:32.5061692Z Prepare all required actions
-2026-12-16T04:57:32.5113861Z Getting action download info
-2026-12-16T04:57:32.9862979Z Download action repository 'appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262' (SHA:029f5b4aeeeb58fdfe1410a5d17f967dacf36262)
-2026-12-16T04:57:33.2601839Z ##[debug]Download 'https://codeload.github.com/appleboy/ssh-action/tar.gz/029f5b4aeeeb58fdfe1410a5d17f967dacf36262' to '/home/runner/work/_actions/_temp_cd8422c8-4e85-4ce7-a3e4-434751c7fe98/66960248-b32f-4bd2-9170-043e74ba7a4b.tar.gz'
-2026-12-16T04:57:35.2847476Z ##[debug]Unwrap 'ssh-action-029f5b4aeeeb58fdfe1410a5d17f967dacf36262' to '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262'
-2026-12-16T04:57:35.2868576Z ##[debug]Archive '/home/runner/work/_actions/_temp_cd8422c8-4e85-4ce7-a3e4-434751c7fe98/66960248-b32f-4bd2-9170-043e74ba7a4b.tar.gz' has been unzipped into '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262'.
-2026-12-16T04:57:35.2939056Z ##[debug]action.yml for action: '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/action.yml'.
-2026-12-16T04:57:35.3344425Z ##[debug]Dockerfile for action: '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/Dockerfile'.
-2026-12-16T04:57:35.3512323Z ##[debug]Set step '__appleboy_ssh-action' display name to: 'Executing Remote SSH Commands'
-2026-12-16T04:57:35.3514682Z Complete job name: Deploy to Server via SSH Key
-2026-12-16T04:57:35.3540220Z ##[debug]Collect running processes for tracking orphan processes.
-2026-12-16T04:57:35.3771134Z ##[debug]Finishing: Set up job
-2026-12-16T04:57:35.3887861Z ##[debug]Evaluating condition for step: 'Build appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262'
-2026-12-16T04:57:35.3947423Z ##[debug]Evaluating: success()
-2026-12-16T04:57:35.3952370Z ##[debug]Evaluating success:
-2026-12-16T04:57:35.3966773Z ##[debug]=> true
-2026-12-16T04:57:35.3972434Z ##[debug]Result: true
-2026-12-16T04:57:35.3994230Z ##[debug]Starting: Build appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262
-2026-12-16T04:57:35.4014283Z ##[group]Build container for action use: '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/Dockerfile'.
-2026-12-16T04:57:35.4486528Z ##[command]/usr/bin/docker build -t f84999:899bca7dc35f4d2fb8daac4b1d13e738 -f "/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/Dockerfile" "/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262"
-2026-12-16T04:57:42.3128499Z #0 building with "default" instance using docker driver
-2026-12-16T04:57:42.3129222Z 
-2026-12-16T04:57:42.3129370Z #1 [internal] load build definition from Dockerfile
-2026-12-16T04:57:42.3129874Z #1 transferring dockerfile: 149B 0.0s done
-2026-12-16T04:57:42.3130238Z #1 DONE 0.0s
-2026-12-16T04:57:42.3130437Z 
-2026-12-16T04:57:42.3130673Z #2 [internal] load metadata for ghcr.io/appleboy/drone-ssh:1.7.3
-2026-12-16T04:57:42.8532024Z #2 DONE 0.7s
-2026-12-16T04:57:43.0311221Z 
-2026-12-16T04:57:43.0314207Z #3 [internal] load .dockerignore
-2026-12-16T04:57:43.0316725Z #3 transferring context: 2B done
-2026-12-16T04:57:43.0318191Z #3 DONE 0.0s
-2026-12-16T04:57:43.0318706Z 
-2026-12-16T04:57:43.0319044Z #4 [internal] load build context
-2026-12-16T04:57:43.0319697Z #4 transferring context: 108B done
-2026-12-16T04:57:43.0320294Z #4 DONE 0.0s
-2026-12-16T04:57:43.0320680Z 
-2026-12-16T04:57:43.0321247Z #5 [1/2] FROM ghcr.io/appleboy/drone-ssh:1.7.3@sha256:179cbd253771007f2ebcaf7a3860afe059207351de1f3378efafac93bd310158
-2026-12-16T04:57:43.0322253Z #5 resolve ghcr.io/appleboy/drone-ssh:1.7.3@sha256:179cbd253771007f2ebcaf7a3860afe059207351de1f3378efafac93bd310158 done
-2026-12-16T04:57:43.0323339Z #5 sha256:066e5b821e26d8313055e0314c056e6c297847bcf963e5df10e7aa03107f2246 125B / 125B 0.1s done
-2026-12-16T04:57:43.1396639Z #5 sha256:7e20f48a19643465f486f59127b8f4e0f4114bedc8bd5260fb4f92d5fda95f1c 1.20kB / 1.20kB 0.1s done
-2026-12-16T04:57:43.1399288Z #5 sha256:47353a6f9201a145b687290e5ae0278ac269faf4bb61bee3e9246c37a8d74277 2.44MB / 2.44MB 0.1s done
-2026-12-16T04:57:43.1400466Z #5 sha256:654aaee5654be60f81172539ecd74485cf8bbe2e9137bab0d429862c31c676f6 284.83kB / 284.83kB 0.2s done
-2026-12-16T04:57:43.1401468Z #5 sha256:1207c741d8c9b028d98c4006013f9de959da3c55f85b91ed5e4583438a0112ca 3.38MB / 3.38MB 0.1s done
-2026-12-16T04:57:43.2411464Z #5 extracting sha256:1207c741d8c9b028d98c4006013f9de959da3c55f85b91ed5e4583438a0112ca 0.1s done
-2026-12-16T04:57:43.2413041Z #5 extracting sha256:654aaee5654be60f81172539ecd74485cf8bbe2e9137bab0d429862c31c676f6 0.0s done
-2026-12-16T04:57:43.2413730Z #5 DONE 0.4s
-2026-12-16T04:57:43.3457041Z 
-2026-12-16T04:57:43.3458854Z #5 [1/2] FROM ghcr.io/appleboy/drone-ssh:1.7.3@sha256:179cbd253771007f2ebcaf7a3860afe059207351de1f3378efafac93bd310158
-2026-12-16T04:57:43.3459937Z #5 extracting sha256:7e20f48a19643465f486f59127b8f4e0f4114bedc8bd5260fb4f92d5fda95f1c done
-2026-12-16T04:57:43.3461442Z #5 extracting sha256:066e5b821e26d8313055e0314c056e6c297847bcf963e5df10e7aa03107f2246 done
-2026-12-16T04:57:43.3462013Z #5 extracting sha256:47353a6f9201a145b687290e5ae0278ac269faf4bb61bee3e9246c37a8d74277 0.0s done
-2026-12-16T04:57:43.3462469Z #5 DONE 0.4s
-2026-12-16T04:57:43.3462668Z 
-2026-12-16T04:57:43.3462828Z #6 [2/2] COPY entrypoint.sh /bin/entrypoint.sh
-2026-12-16T04:57:43.3463157Z #6 DONE 0.1s
-2026-12-16T04:57:43.4173296Z 
-2026-12-16T04:57:43.4174751Z #7 exporting to image
-2026-12-16T04:57:43.4175497Z #7 exporting layers 0.0s done
-2026-12-16T04:57:43.4177521Z #7 exporting manifest sha256:2c437c49a788fd55c10a5dc34f4c7c937c65aed01cdfeaf28b0698b0fc8c7776 done
-2026-12-16T04:57:43.4179001Z #7 exporting config sha256:d2cb30b1013a4c3edb48617dce2da501a8d68c216a9b5e3fbdc57151dd81645b done
-2026-12-16T04:57:43.4179691Z #7 exporting attestation manifest sha256:f42ca58220544442a1a76400e4e70430f3c5f04174c6a88035e6c0f3959e0bd7 done
-2026-12-16T04:57:43.4180316Z #7 exporting manifest list sha256:a23f15610bf9bc631f7416021dcb0c0ec570570c915442f9764618da82b67bb5 done
-2026-12-16T04:57:43.4180895Z #7 naming to docker.io/library/f84999:899bca7dc35f4d2fb8daac4b1d13e738 done
-2026-12-16T04:57:43.4181375Z #7 unpacking to docker.io/library/f84999:899bca7dc35f4d2fb8daac4b1d13e738 done
-2026-12-16T04:57:43.4181770Z #7 DONE 0.0s
-2026-12-16T04:57:43.4275379Z ##[endgroup]
-2026-12-16T04:57:43.4282642Z ##[debug]Finishing: Build appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262
-2026-12-16T04:57:43.4300326Z ##[debug]Evaluating condition for step: 'Executing Remote SSH Commands'
-2026-12-16T04:57:43.4304701Z ##[debug]Evaluating: success()
-2026-12-16T04:57:43.4305225Z ##[debug]Evaluating success:
-2026-12-16T04:57:43.4305817Z ##[debug]=> true
-2026-12-16T04:57:43.4306263Z ##[debug]Result: true
-2026-12-16T04:57:43.4307281Z ##[debug]Starting: Executing Remote SSH Commands
-2026-12-16T04:57:43.4430549Z ##[debug]Loading inputs
-2026-12-16T04:57:43.4448996Z ##[debug]Evaluating: secrets.SERVER_HOST
-2026-12-16T04:57:43.4449720Z ##[debug]Evaluating Index:
-2026-12-16T04:57:43.4450985Z ##[debug]..Evaluating secrets:
-2026-12-16T04:57:43.4451681Z ##[debug]..=> Object
-2026-12-16T04:57:43.4455646Z ##[debug]..Evaluating String:
-2026-12-16T04:57:43.4456200Z ##[debug]..=> 'SERVER_HOST'
-2026-12-16T04:57:43.4459185Z ##[debug]=> '***'
-2026-12-16T04:57:43.4460160Z ##[debug]Result: '***'
-2026-12-16T04:57:43.4461409Z ##[debug]Evaluating: secrets.SERVER_USER
-2026-12-16T04:57:43.4461774Z ##[debug]Evaluating Index:
-2026-12-16T04:57:43.4462203Z ##[debug]..Evaluating secrets:
-2026-12-16T04:57:43.4462550Z ##[debug]..=> Object
-2026-12-16T04:57:43.4462847Z ##[debug]..Evaluating String:
-2026-12-16T04:57:43.4463156Z ##[debug]..=> 'SERVER_USER'
-2026-12-16T04:57:43.4463569Z ##[debug]=> '***'
-2026-12-16T04:57:43.4463882Z ##[debug]Result: '***'
-2026-12-16T04:57:43.4464370Z ##[debug]Evaluating: secrets.SERVER_SSH_KEY
-2026-12-16T04:57:43.4464714Z ##[debug]Evaluating Index:
-2026-12-16T04:57:43.4465062Z ##[debug]..Evaluating secrets:
-2026-12-16T04:57:43.4465387Z ##[debug]..=> Object
-2026-12-16T04:57:43.4465674Z ##[debug]..Evaluating String:
-2026-12-16T04:57:43.4465979Z ##[debug]..=> 'SERVER_SSH_KEY'
-2026-12-16T04:57:43.4466365Z ##[debug]=> '***
-2026-12-16T04:57:43.4466805Z ##[debug]***
-2026-12-16T04:57:43.4467204Z ##[debug]***
-2026-12-16T04:57:43.4467589Z ##[debug]***
-2026-12-16T04:57:43.4468244Z ##[debug]***
-2026-12-16T04:57:43.4468639Z ##[debug]***
-2026-12-16T04:57:43.4468963Z ##[debug]***'
-2026-12-16T04:57:43.4469346Z ##[debug]Result: '***
-2026-12-16T04:57:43.4469773Z ##[debug]***
-2026-12-16T04:57:43.4470258Z ##[debug]***
-2026-12-16T04:57:43.4470649Z ##[debug]***
-2026-12-16T04:57:43.4471014Z ##[debug]***
-2026-12-16T04:57:43.4471368Z ##[debug]***
-2026-12-16T04:57:43.4471666Z ##[debug]***'
-2026-12-16T04:57:43.4492769Z ##[debug]Loading env
-2026-12-16T04:57:43.4531319Z ##[group]Run appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262
-2026-12-16T04:57:43.4531868Z with:
-2026-12-16T04:57:43.4532246Z   host: ***
-2026-12-16T04:57:43.4532572Z   username: ***
-2026-12-16T04:57:43.4534060Z   key: ***
-2026-12-16T04:57:43.4534345Z   port: 22
-2026-12-16T04:57:43.4534595Z   command_timeout: 15m
-2026-12-16T04:57:43.4535297Z   script: set -e
+﻿2026-12-16T12:27:09.8532591Z Current runner version: '2.338.2'
+2026-12-16T12:27:09.8557596Z ##[group]Runner Image Provisioner
+2026-12-16T12:27:09.8558539Z Hosted Compute Agent
+2026-12-16T12:27:09.8559371Z Version: 20261111.635
+2026-12-16T12:27:09.8560456Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-16T12:27:09.8561174Z Build Date: 2026-11-11T01:49:01Z
+2026-12-16T12:27:09.8561930Z Worker ID: {d045aa79-afe9-4387-b384-0d5e6e18236b}
+2026-12-16T12:27:09.8562615Z Region: eastus2
+2026-12-16T12:27:09.8563266Z Cloud: Azure
+2026-12-16T12:27:09.8563855Z ##[endgroup]
+2026-12-16T12:27:09.8565215Z ##[group]Operating System
+2026-12-16T12:27:09.8565855Z Ubuntu
+2026-12-16T12:27:09.8566477Z 26.04.1
+2026-12-16T12:27:09.8566994Z LTS
+2026-12-16T12:27:09.8567576Z ##[endgroup]
+2026-12-16T12:27:09.8568149Z ##[group]Runner Image
+2026-12-16T12:27:09.8569087Z Image: ubuntu-26.04
+2026-12-16T12:27:09.8569742Z Version: 20261129.15.1
+2026-12-16T12:27:09.8570947Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-16T12:27:09.8572313Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-16T12:27:09.8573224Z ##[endgroup]
+2026-12-16T12:27:09.8574331Z ##[group]GITHUB_TOKEN Permissions
+2026-12-16T12:27:09.8576278Z Contents: read
+2026-12-16T12:27:09.8576932Z Metadata: read
+2026-12-16T12:27:09.8577502Z ##[endgroup]
+2026-12-16T12:27:09.8579712Z Secret source: Actions
+2026-12-16T12:27:09.8580621Z Cache mode: write
+2026-12-16T12:27:09.8581666Z Prepare workflow directory
+2026-12-16T12:27:09.8847243Z Prepare all required actions
+2026-12-16T12:27:09.8903560Z Getting action download info
+2026-12-16T12:27:10.1597071Z Download action repository 'appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262' (SHA:029f5b4aeeeb58fdfe1410a5d17f967dacf36262)
+2026-12-16T12:27:10.4000684Z Complete job name: Deploy to Server via SSH Key
+2026-12-16T12:27:10.4519042Z ##[group]Build container for action use: '/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/Dockerfile'.
+2026-12-16T12:27:10.4705732Z ##[command]/usr/bin/docker build -t 6187a1:a717e4d8bb6241ecb99a182f8da08d45 -f "/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262/Dockerfile" "/home/runner/work/_actions/appleboy/ssh-action/029f5b4aeeeb58fdfe1410a5d17f967dacf36262"
+2026-12-16T12:27:11.0866635Z #0 building with "default" instance using docker driver
+2026-12-16T12:27:11.0867443Z 
+2026-12-16T12:27:11.0867785Z #1 [internal] load build definition from Dockerfile
+2026-12-16T12:27:11.0868506Z #1 transferring dockerfile: 149B done
+2026-12-16T12:27:11.0869295Z #1 DONE 0.0s
+2026-12-16T12:27:11.0869564Z 
+2026-12-16T12:27:11.0869894Z #2 [internal] load metadata for ghcr.io/appleboy/drone-ssh:1.7.3
+2026-12-16T12:27:12.5316209Z #2 DONE 1.6s
+2026-12-16T12:27:12.6960704Z 
+2026-12-16T12:27:12.6961724Z #3 [internal] load .dockerignore
+2026-12-16T12:27:12.6962434Z #3 transferring context: 2B done
+2026-12-16T12:27:12.6962868Z #3 DONE 0.0s
+2026-12-16T12:27:12.6963063Z 
+2026-12-16T12:27:12.6963197Z #4 [internal] load build context
+2026-12-16T12:27:12.6963600Z #4 transferring context: 108B done
+2026-12-16T12:27:12.6963898Z #4 DONE 0.0s
+2026-12-16T12:27:12.6964062Z 
+2026-12-16T12:27:12.6964527Z #5 [1/2] FROM ghcr.io/appleboy/drone-ssh:1.7.3@sha256:179cbd253771007f2ebcaf7a3860afe059207351de1f3378efafac93bd310158
+2026-12-16T12:27:12.6965346Z #5 resolve ghcr.io/appleboy/drone-ssh:1.7.3@sha256:179cbd253771007f2ebcaf7a3860afe059207351de1f3378efafac93bd310158 0.0s done
+2026-12-16T12:27:12.6966185Z #5 sha256:654aaee5654be60f81172539ecd74485cf8bbe2e9137bab0d429862c31c676f6 284.83kB / 284.83kB 0.1s done
+2026-12-16T12:27:12.8547926Z #5 sha256:47353a6f9201a145b687290e5ae0278ac269faf4bb61bee3e9246c37a8d74277 2.44MB / 2.44MB 0.2s done
+2026-12-16T12:27:12.8549422Z #5 sha256:066e5b821e26d8313055e0314c056e6c297847bcf963e5df10e7aa03107f2246 0B / 125B 0.2s
+2026-12-16T12:27:12.8550439Z #5 sha256:7e20f48a19643465f486f59127b8f4e0f4114bedc8bd5260fb4f92d5fda95f1c 1.20kB / 1.20kB 0.2s done
+2026-12-16T12:27:12.8551735Z #5 sha256:1207c741d8c9b028d98c4006013f9de959da3c55f85b91ed5e4583438a0112ca 3.38MB / 3.38MB 0.1s done
+2026-12-16T12:27:12.8552335Z #5 extracting sha256:1207c741d8c9b028d98c4006013f9de959da3c55f85b91ed5e4583438a0112ca 0.1s done
+2026-12-16T12:27:13.0328002Z #5 extracting sha256:654aaee5654be60f81172539ecd74485cf8bbe2e9137bab0d429862c31c676f6 0.0s done
+2026-12-16T12:27:13.0328996Z #5 extracting sha256:7e20f48a19643465f486f59127b8f4e0f4114bedc8bd5260fb4f92d5fda95f1c done
+2026-12-16T12:27:13.8563198Z #5 sha256:066e5b821e26d8313055e0314c056e6c297847bcf963e5df10e7aa03107f2246 125B / 125B 1.1s done
+2026-12-16T12:27:13.8563841Z #5 extracting sha256:066e5b821e26d8313055e0314c056e6c297847bcf963e5df10e7aa03107f2246 done
+2026-12-16T12:27:13.8564436Z #5 extracting sha256:47353a6f9201a145b687290e5ae0278ac269faf4bb61bee3e9246c37a8d74277 0.0s done
+2026-12-16T12:27:13.8564947Z #5 DONE 1.2s
+2026-12-16T12:27:13.8565065Z 
+2026-12-16T12:27:13.8565183Z #6 [2/2] COPY entrypoint.sh /bin/entrypoint.sh
+2026-12-16T12:27:14.6494776Z #6 DONE 0.9s
+2026-12-16T12:27:14.7509744Z 
+2026-12-16T12:27:14.7510676Z #7 exporting to image
+2026-12-16T12:27:14.7511703Z #7 exporting layers 0.0s done
+2026-12-16T12:27:14.7519364Z #7 exporting manifest sha256:3dc05b9b2ed447771455e1e1c29ab6dde58a55168a6e66368e239d2adc7fe24f done
+2026-12-16T12:27:14.7520352Z #7 exporting config sha256:ac4183d680a7c909f35c3b8352a4e2cb1d3a6910d2fd0b5676c9dcbf6f37d996 done
+2026-12-16T12:27:14.7521378Z #7 exporting attestation manifest sha256:ad53266d94010a106972fdd43352c3ee036039114f91118669ba9892d5c6bb40 done
+2026-12-16T12:27:14.7522455Z #7 exporting manifest list sha256:88027ba52015ff3eb26bd1f159c7422f21857e541672a1ab65d6cf9dce6c711a done
+2026-12-16T12:27:14.7523302Z #7 naming to docker.io/library/6187a1:a717e4d8bb6241ecb99a182f8da08d45 done
+2026-12-16T12:27:14.7524619Z #7 unpacking to docker.io/library/6187a1:a717e4d8bb6241ecb99a182f8da08d45 0.0s done
+2026-12-16T12:27:14.7525292Z #7 DONE 0.1s
+2026-12-16T12:27:14.7596562Z ##[endgroup]
+2026-12-16T12:27:14.7852679Z ##[group]Run appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262
+2026-12-16T12:27:14.7853276Z with:
+2026-12-16T12:27:14.7853708Z   host: ***
+2026-12-16T12:27:14.7853912Z   username: ***
+2026-12-16T12:27:14.7855424Z   key: ***
+2026-12-16T12:27:14.7855622Z   port: 22
+2026-12-16T12:27:14.7855815Z   command_timeout: 15m
+2026-12-16T12:27:14.7856498Z   script: set -e
 cd /var/www/connect-crm
 # Pull first, so the server always runs the NEW deploy.sh.
 # --ff-only: fails (red) if the server has local commits, instead of merging.
 git pull --ff-only origin main
 bash deploy/deploy.sh
 
-2026-12-16T04:57:43.4536014Z   timeout: 30s
-2026-12-16T04:57:43.4536315Z   proxy_port: 22
-2026-12-16T04:57:43.4536594Z   proxy_timeout: 30s
-2026-12-16T04:57:43.4537004Z ##[endgroup]
-2026-12-16T04:57:43.4646613Z ##[command]/usr/bin/docker run --name f84999899bca7dc35f4d2fb8daac4b1d13e738_2bb084 --label f84999 --workdir /github/workspace --rm -e "INPUT_HOST" -e "INPUT_USERNAME" -e "INPUT_KEY" -e "INPUT_PORT" -e "INPUT_COMMAND_TIMEOUT" -e "INPUT_SCRIPT" -e "INPUT_PASSPHRASE" -e "INPUT_PASSWORD" -e "INPUT_SYNC" -e "INPUT_USE_INSECURE_CIPHER" -e "INPUT_CIPHER" -e "INPUT_TIMEOUT" -e "INPUT_KEY_PATH" -e "INPUT_FINGERPRINT" -e "INPUT_PROXY_HOST" -e "INPUT_PROXY_PORT" -e "INPUT_PROXY_USERNAME" -e "INPUT_PROXY_PASSWORD" -e "INPUT_PROXY_PASSPHRASE" -e "INPUT_PROXY_TIMEOUT" -e "INPUT_PROXY_KEY" -e "INPUT_PROXY_KEY_PATH" -e "INPUT_PROXY_FINGERPRINT" -e "INPUT_PROXY_CIPHER" -e "INPUT_PROXY_USE_INSECURE_CIPHER" -e "INPUT_SCRIPT_STOP" -e "INPUT_ENVS" -e "INPUT_ENVS_FORMAT" -e "INPUT_DEBUG" -e "INPUT_ALLENVS" -e "INPUT_REQUEST_PTY" -e "HOME" -e "GITHUB_JOB" -e "GITHUB_REF" -e "GITHUB_SHA" -e "GITHUB_REPOSITORY" -e "GITHUB_REPOSITORY_OWNER" -e "GITHUB_REPOSITORY_OWNER_ID" -e "GITHUB_RUN_ID" -e "GITHUB_RUN_NUMBER" -e "GITHUB_RETENTION_DAYS" -e "GITHUB_RUN_ATTEMPT" -e "GITHUB_ACTOR_ID" -e "GITHUB_ACTOR" -e "GITHUB_WORKFLOW" -e "GITHUB_HEAD_REF" -e "GITHUB_BASE_REF" -e "GITHUB_EVENT_NAME" -e "GITHUB_SERVER_URL" -e "GITHUB_API_URL" -e "GITHUB_GRAPHQL_URL" -e "GITHUB_REF_NAME" -e "GITHUB_REF_PROTECTED" -e "GITHUB_REF_TYPE" -e "GITHUB_WORKFLOW_REF" -e "GITHUB_WORKFLOW_SHA" -e "GITHUB_REPOSITORY_ID" -e "GITHUB_TRIGGERING_ACTOR" -e "GITHUB_WORKSPACE" -e "GITHUB_ACTION" -e "GITHUB_EVENT_PATH" -e "GITHUB_ACTION_REPOSITORY" -e "GITHUB_ACTION_REF" -e "GITHUB_PATH" -e "GITHUB_ENV" -e "GITHUB_STEP_SUMMARY" -e "GITHUB_STATE" -e "GITHUB_OUTPUT" -e "GITHUB_ARTIFACTS" -e "GITHUB_ARTIFACTS_LIST" -e "RUNNER_DEBUG" -e "RUNNER_OS" -e "RUNNER_ARCH" -e "RUNNER_NAME" -e "RUNNER_ENVIRONMENT" -e "RUNNER_TOOL_CACHE" -e "RUNNER_TEMP" -e "RUNNER_WORKSPACE" -e "ACTIONS_RUNTIME_URL" -e "ACTIONS_RUNTIME_TOKEN" -e "ACTIONS_CACHE_URL" -e "ACTIONS_RESULTS_URL" -e "ACTIONS_CACHE_MODE" -e "ACTIONS_ORCHESTRATION_ID" -e GITHUB_ACTIONS=true -e CI=true -v "/var/run/docker.sock":"/var/run/docker.sock" -v "/home/runner/work/_temp":"/github/runner_temp" -v "/home/runner/work/_temp/_github_home":"/github/home" -v "/home/runner/work/_temp/_github_workflow":"/github/workflow" -v "/home/runner/work/_temp/_runner_file_commands":"/github/file_commands" -v "/home/runner/work/Connect-CRM/Connect-CRM":"/github/workspace" f84999:899bca7dc35f4d2fb8daac4b1d13e738
-2026-12-16T04:57:44.2525497Z ======CMD======
-2026-12-16T04:57:44.2526693Z set -e
-2026-12-16T04:57:44.2527235Z cd /var/www/connect-crm
-2026-12-16T04:57:44.2527788Z # Pull first, so the server always runs the NEW deploy.sh.
-2026-12-16T04:57:44.2528622Z # --ff-only: fails (red) if the server has local commits, instead of merging.
-2026-12-16T04:57:44.2529218Z git pull --ff-only origin main
-2026-12-16T04:57:44.2529552Z bash deploy/deploy.sh
-2026-12-16T04:57:44.2529731Z 
-2026-12-16T04:57:44.2529854Z ======END======
-2026-12-16T04:57:50.4497240Z err: From github.com:zappkodesols57/Connect-CRM
-2026-12-16T04:57:50.4497815Z err:  * branch            main       -> FETCH_HEAD
-2026-12-16T04:57:50.6976697Z out: Already up to date.
-2026-12-16T04:57:50.7057212Z out: [deploy 16/12/2026 10:27:50] 1/7 Update code (main)
-2026-12-16T04:57:53.6203701Z err: From github.com:zappkodesols57/Connect-CRM
-2026-12-16T04:57:53.6204467Z err:  * branch            main       -> FETCH_HEAD
-2026-12-16T04:57:53.8664107Z out: Already up to date.
-2026-12-16T04:57:53.8721556Z out: [deploy 16/12/2026 10:27:53] Now at d66623c Merge pull request #13 from zappkodesols57/zconnectraj
-2026-12-16T04:57:53.8744248Z out: [deploy 16/12/2026 10:27:53] 2/7 Backend dependencies
-2026-12-16T04:57:53.8921453Z err: Checked 11 packages in 1ms
-2026-12-16T04:57:53.8957889Z out: [deploy 16/12/2026 10:27:53] 3/7 Database backup (connect_crm)
-2026-12-16T04:57:54.0774844Z out: [deploy 16/12/2026 10:27:53] Backup: /var/backups/connect-crm/connect_crm_20261216_102753.dump (148K)
-2026-12-16T04:57:54.0854474Z out: [deploy 16/12/2026 10:27:53] 4/7 Check + migrate
-2026-12-16T04:57:55.2764632Z out: System check identified no issues (0 silenced).
-2026-12-16T04:57:56.5763805Z out: Operations to perform:
-2026-12-16T04:57:56.5764858Z out:   Apply all migrations: accounts, admin, auth, chat, clients, contenttypes, sessions, tasks
-2026-12-16T04:57:56.5765338Z out: Running migrations:
-2026-12-16T04:57:56.5807341Z err: Traceback (most recent call last):
-2026-12-16T04:57:56.5808215Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-2026-12-16T04:57:56.5815005Z err:     return self.cursor.execute(sql, params)
-2026-12-16T04:57:56.5815680Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.5816638Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
-2026-12-16T04:57:56.5821233Z err:     return super().execute(query, params)
-2026-12-16T04:57:56.5822092Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.5825900Z err: sqlite3.OperationalError: no such table: accounts_designation
-2026-12-16T04:57:56.5826423Z err: The above exception was the direct cause of the following exception:
-2026-12-16T04:57:56.5827027Z err: Traceback (most recent call last):
-2026-12-16T04:57:56.5827436Z err:   File "/var/www/connect-crm/backend/manage.py", line 23, in <module>
-2026-12-16T04:57:56.5827830Z err:     main()
-2026-12-16T04:57:56.5828341Z err:   File "/var/www/connect-crm/backend/manage.py", line 19, in main
-2026-12-16T04:57:56.5828769Z err:     execute_from_command_line(sys.argv)
-2026-12-16T04:57:56.5829434Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 443, in execute_from_command_line
-2026-12-16T04:57:56.5832518Z err:     utility.execute()
-2026-12-16T04:57:56.5833357Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/__init__.py", line 437, in execute
-2026-12-16T04:57:56.5834147Z err:     self.fetch_command(subcommand).run_from_argv(self.argv)
-2026-12-16T04:57:56.5834912Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 422, in run_from_argv
-2026-12-16T04:57:56.8085928Z err:     self.execute(*args, **cmd_options)
-2026-12-16T04:57:56.8086994Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 466, in execute
-2026-12-16T04:57:56.8087594Z err:     output = self.handle(*args, **options)
-2026-12-16T04:57:56.8088285Z err:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8088894Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/base.py", line 113, in wrapper
-2026-12-16T04:57:56.8089541Z err:     res = handle_func(*args, **kwargs)
-2026-12-16T04:57:56.8089924Z err:           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8090676Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/core/management/commands/migrate.py", line 355, in handle
-2026-12-16T04:57:56.8091405Z err:     post_migrate_state = executor.migrate(
-2026-12-16T04:57:56.8091855Z err:                          ^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8092551Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 137, in migrate
-2026-12-16T04:57:56.8093269Z err:     state = self._migrate_all_forwards(
-2026-12-16T04:57:56.8093700Z err:             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8094443Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 169, in _migrate_all_forwards
-2026-12-16T04:57:56.8095225Z err:     state = self.apply_migration(
-2026-12-16T04:57:56.8095676Z err:             ^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8096430Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/migrations/executor.py", line 257, in apply_migration
-2026-12-16T04:57:56.8097218Z err:     state = migration.apply(state, schema_editor)
-2026-12-16T04:57:56.8097694Z err:             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8098969Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/migrations/migration.py", line 132, in apply
-2026-12-16T04:57:56.8099473Z err:     operation.database_forwards(
-2026-12-16T04:57:56.8100049Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/migrations/operations/special.py", line 203, in database_forwards
-2026-12-16T04:57:56.8100647Z err:     self.code(from_state.apps, schema_editor)
-2026-12-16T04:57:56.8101126Z err:   File "/var/www/connect-crm/backend/accounts/migrations/0002_seed_designations.py", line 10, in seed
-2026-12-16T04:57:56.8101743Z err:     Designation.objects.get_or_create(name=name, defaults={"can_assign_and_first_approve": flag})
-2026-12-16T04:57:56.8102440Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/manager.py", line 87, in manager_method
-2026-12-16T04:57:56.8103012Z err:     return getattr(self.get_queryset(), name)(*args, **kwargs)
-2026-12-16T04:57:56.8103462Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8104503Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 1070, in get_or_create
-2026-12-16T04:57:56.8128859Z err:     return self.get(**kwargs), False
-2026-12-16T04:57:56.8129616Z err:            ^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8130401Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 718, in get
-2026-12-16T04:57:56.8131139Z err:     num = len(clone)
-2026-12-16T04:57:56.8131498Z err:           ^^^^^^^^^^
-2026-12-16T04:57:56.8132024Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 455, in __len__
-2026-12-16T04:57:56.8132560Z err:     self._fetch_all()
-2026-12-16T04:57:56.8133057Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 2287, in _fetch_all
-2026-12-16T04:57:56.8133588Z err:     self._result_cache = list(self._iterable_class(self))
-2026-12-16T04:57:56.8133959Z err:                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8134474Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/query.py", line 131, in __iter__
-2026-12-16T04:57:56.8134985Z err:     results = compiler.execute_sql(
-2026-12-16T04:57:56.8135301Z err:               ^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8135858Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/models/sql/compiler.py", line 1643, in execute_sql
-2026-12-16T04:57:56.8136387Z err:     cursor.execute(sql, params)
-2026-12-16T04:57:56.8136886Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 122, in execute
-2026-12-16T04:57:56.8137404Z err:     return super().execute(sql, params)
-2026-12-16T04:57:56.8137748Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8138456Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 79, in execute
-2026-12-16T04:57:56.8138959Z err:     return self._execute_with_wrappers(
-2026-12-16T04:57:56.8139284Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8139811Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
-2026-12-16T04:57:56.8140386Z err:     return executor(sql, params, many, context)
-2026-12-16T04:57:56.8140745Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8141233Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 100, in _execute
-2026-12-16T04:57:56.8141758Z err:     with self.db.wrap_database_errors:
-2026-12-16T04:57:56.8142249Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/utils.py", line 94, in __exit__
-2026-12-16T04:57:56.8142993Z err:     raise dj_exc_value.with_traceback(traceback) from exc_value
-2026-12-16T04:57:56.8143509Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/utils.py", line 105, in _execute
-2026-12-16T04:57:56.8144021Z err:     return self.cursor.execute(sql, params)
-2026-12-16T04:57:56.8144405Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8144922Z err:   File "/var/www/connect-crm/backend/.venv/lib/python3.12/site-packages/django/db/backends/sqlite3/base.py", line 359, in execute
-2026-12-16T04:57:56.8145446Z err:     return super().execute(query, params)
-2026-12-16T04:57:56.8145776Z err:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-2026-12-16T04:57:56.8146305Z err: django.db.utils.OperationalError: no such table: accounts_designation
-2026-12-16T04:57:56.8663537Z 2026/12/16 04:57:56 Process exited with status 1
-2026-12-16T04:57:56.8664106Z out:   Applying accounts.0002_seed_designations...
-2026-12-16T04:57:56.9332562Z ##[debug]Docker Action run completed with exit code 1
-2026-12-16T04:57:56.9380636Z ##[debug]Finishing: Executing Remote SSH Commands
-2026-12-16T04:57:56.9453054Z ##[debug]Starting: Complete job
-2026-12-16T04:57:56.9455313Z Uploading runner diagnostic logs
-2026-12-16T04:57:56.9464625Z ##[debug]Starting diagnostic file upload.
-2026-12-16T04:57:56.9465032Z ##[debug]Setting up diagnostic log folders.
-2026-12-16T04:57:56.9466828Z ##[debug]Creating diagnostic log files folder.
-2026-12-16T04:57:56.9474001Z ##[debug]Copying 1 worker diagnostic logs.
-2026-12-16T04:57:56.9481576Z ##[debug]Copying 1 runner diagnostic logs.
-2026-12-16T04:57:56.9482559Z ##[debug]Zipping diagnostic files.
-2026-12-16T04:57:56.9534100Z ##[debug]Uploading diagnostic metadata file.
-2026-12-16T04:57:56.9553900Z ##[debug]Diagnostic file upload complete.
-2026-12-16T04:57:56.9554528Z Completed runner diagnostic log upload
-2026-12-16T04:57:56.9554905Z Cleaning up orphan processes
-2026-12-16T04:57:56.9855051Z ##[debug]Finishing: Complete job
-2026-12-16T04:57:56.9880810Z ##[debug]Finishing: Deploy to Server via SSH Key
+2026-12-16T12:27:14.7857178Z   timeout: 30s
+2026-12-16T12:27:14.7857379Z   proxy_port: 22
+2026-12-16T12:27:14.7857588Z   proxy_timeout: 30s
+2026-12-16T12:27:14.7857960Z ##[endgroup]
+2026-12-16T12:27:14.7965102Z ##[command]/usr/bin/docker run --name a1a717e4d8bb6241ecb99a182f8da08d45_6c79c4 --label 6187a1 --workdir /github/workspace --rm -e "INPUT_HOST" -e "INPUT_USERNAME" -e "INPUT_KEY" -e "INPUT_PORT" -e "INPUT_COMMAND_TIMEOUT" -e "INPUT_SCRIPT" -e "INPUT_PASSPHRASE" -e "INPUT_PASSWORD" -e "INPUT_SYNC" -e "INPUT_USE_INSECURE_CIPHER" -e "INPUT_CIPHER" -e "INPUT_TIMEOUT" -e "INPUT_KEY_PATH" -e "INPUT_FINGERPRINT" -e "INPUT_PROXY_HOST" -e "INPUT_PROXY_PORT" -e "INPUT_PROXY_USERNAME" -e "INPUT_PROXY_PASSWORD" -e "INPUT_PROXY_PASSPHRASE" -e "INPUT_PROXY_TIMEOUT" -e "INPUT_PROXY_KEY" -e "INPUT_PROXY_KEY_PATH" -e "INPUT_PROXY_FINGERPRINT" -e "INPUT_PROXY_CIPHER" -e "INPUT_PROXY_USE_INSECURE_CIPHER" -e "INPUT_SCRIPT_STOP" -e "INPUT_ENVS" -e "INPUT_ENVS_FORMAT" -e "INPUT_DEBUG" -e "INPUT_ALLENVS" -e "INPUT_REQUEST_PTY" -e "HOME" -e "GITHUB_JOB" -e "GITHUB_REF" -e "GITHUB_SHA" -e "GITHUB_REPOSITORY" -e "GITHUB_REPOSITORY_OWNER" -e "GITHUB_REPOSITORY_OWNER_ID" -e "GITHUB_RUN_ID" -e "GITHUB_RUN_NUMBER" -e "GITHUB_RETENTION_DAYS" -e "GITHUB_RUN_ATTEMPT" -e "GITHUB_ACTOR_ID" -e "GITHUB_ACTOR" -e "GITHUB_WORKFLOW" -e "GITHUB_HEAD_REF" -e "GITHUB_BASE_REF" -e "GITHUB_EVENT_NAME" -e "GITHUB_SERVER_URL" -e "GITHUB_API_URL" -e "GITHUB_GRAPHQL_URL" -e "GITHUB_REF_NAME" -e "GITHUB_REF_PROTECTED" -e "GITHUB_REF_TYPE" -e "GITHUB_WORKFLOW_REF" -e "GITHUB_WORKFLOW_SHA" -e "GITHUB_REPOSITORY_ID" -e "GITHUB_TRIGGERING_ACTOR" -e "GITHUB_WORKSPACE" -e "GITHUB_ACTION" -e "GITHUB_EVENT_PATH" -e "GITHUB_ACTION_REPOSITORY" -e "GITHUB_ACTION_REF" -e "GITHUB_PATH" -e "GITHUB_ENV" -e "GITHUB_STEP_SUMMARY" -e "GITHUB_STATE" -e "GITHUB_OUTPUT" -e "GITHUB_ARTIFACTS" -e "GITHUB_ARTIFACTS_LIST" -e "RUNNER_OS" -e "RUNNER_ARCH" -e "RUNNER_NAME" -e "RUNNER_ENVIRONMENT" -e "RUNNER_TOOL_CACHE" -e "RUNNER_TEMP" -e "RUNNER_WORKSPACE" -e "ACTIONS_RUNTIME_URL" -e "ACTIONS_RUNTIME_TOKEN" -e "ACTIONS_CACHE_URL" -e "ACTIONS_RESULTS_URL" -e "ACTIONS_CACHE_MODE" -e "ACTIONS_ORCHESTRATION_ID" -e GITHUB_ACTIONS=true -e CI=true -v "/var/run/docker.sock":"/var/run/docker.sock" -v "/home/runner/work/_temp":"/github/runner_temp" -v "/home/runner/work/_temp/_github_home":"/github/home" -v "/home/runner/work/_temp/_github_workflow":"/github/workflow" -v "/home/runner/work/_temp/_runner_file_commands":"/github/file_commands" -v "/home/runner/work/Connect-CRM/Connect-CRM":"/github/workspace" 6187a1:a717e4d8bb6241ecb99a182f8da08d45
+2026-12-16T12:27:15.1269547Z ======CMD======
+2026-12-16T12:27:15.1269963Z set -e
+2026-12-16T12:27:15.1270307Z cd /var/www/connect-crm
+2026-12-16T12:27:15.1270639Z # Pull first, so the server always runs the NEW deploy.sh.
+2026-12-16T12:27:15.1271089Z # --ff-only: fails (red) if the server has local commits, instead of merging.
+2026-12-16T12:27:15.1271473Z git pull --ff-only origin main
+2026-12-16T12:27:15.1271723Z bash deploy/deploy.sh
+2026-12-16T12:27:15.1271856Z 
+2026-12-16T12:27:15.1271948Z ======END======
+2026-12-16T12:27:21.3989777Z err: From github.com:zappkodesols57/Connect-CRM
+2026-12-16T12:27:21.3990209Z err:  * branch            main       -> FETCH_HEAD
+2026-12-16T12:27:21.6785928Z out: Already up to date.
+2026-12-16T12:27:21.6869749Z out: [deploy 16/12/2026 17:57:21] 1/7 Update code (main)
+2026-12-16T12:27:24.6143134Z err: From github.com:zappkodesols57/Connect-CRM
+2026-12-16T12:27:24.6143703Z err:  * branch            main       -> FETCH_HEAD
+2026-12-16T12:27:24.8659001Z out: Already up to date.
+2026-12-16T12:27:24.8723748Z out: [deploy 16/12/2026 17:57:24] Now at 17a63b7 Merge pull request #19 from zappkodesols57/zconnectraj
+2026-12-16T12:27:24.8749044Z out: [deploy 16/12/2026 17:57:24] 2/7 Backend dependencies
+2026-12-16T12:27:24.8904981Z err: Checked 11 packages in 0.25ms
+2026-12-16T12:27:24.8951133Z out: [deploy 16/12/2026 17:57:24] 3/7 Database backup (connect_crm_v2)
+2026-12-16T12:27:25.1122765Z out: [deploy 16/12/2026 17:57:24] Backup: /var/backups/connect-crm/connect_crm_v2_20261216_175724.dump (272K)
+2026-12-16T12:27:25.1238425Z out: [deploy 16/12/2026 17:57:25] 4/7 Check + migrate
+2026-12-16T12:27:26.0595467Z out: System check identified no issues (0 silenced).
+2026-12-16T12:27:27.4406897Z out: Operations to perform:
+2026-12-16T12:27:27.4407553Z out:   Apply all migrations: accounts, admin, auth, chat, clients, contenttypes, sessions, tasks
+2026-12-16T12:27:27.4408120Z out: Running migrations:
+2026-12-16T12:27:27.4408421Z out:   No migrations to apply.
+2026-12-16T12:27:27.7857094Z out: [deploy 16/12/2026 17:57:27] 5/7 Frontend build
+2026-12-16T12:27:32.3571186Z out: added 71 packages in 4s
+2026-12-16T12:27:32.6384815Z out: > connectcrm-frontend@1.0.0 build
+2026-12-16T12:27:32.6385247Z out: > tsc --noEmit && vite build
+2026-12-16T12:27:53.1117011Z out: vite v6.4.6 building for production...
+2026-12-16T12:27:53.2430092Z out: transforming...
+2026-12-16T12:27:59.5223584Z out: ✓ 66 modules transformed.
+2026-12-16T12:28:00.5004567Z out: rendering chunks...
+2026-12-16T12:28:00.9180996Z out: computing gzip size...
+2026-12-16T12:28:00.9592864Z out: dist/index.html                           0.74 kB │ gzip:   0.42 kB
+2026-12-16T12:28:00.9593512Z out: dist/assets/index-3hQHhHju.css           75.30 kB │ gzip:  13.60 kB
+2026-12-16T12:28:00.9596381Z out: dist/assets/PortalPage-Yw2rVb-k.js        3.92 kB │ gzip:   1.65 kB
+2026-12-16T12:28:00.9600885Z out: dist/assets/ChatPage-CxX0PQSC.js          5.48 kB │ gzip:   2.31 kB
+2026-12-16T12:28:00.9603416Z out: dist/assets/OverviewPage-DhMI7WA-.js      6.53 kB │ gzip:   2.11 kB
+2026-12-16T12:28:00.9604124Z out: dist/assets/TeamPage-Bo4LKVhW.js          8.82 kB │ gzip:   2.59 kB
+2026-12-16T12:28:00.9604774Z out: dist/assets/OnboardingPage-aR0wkd8c.js   13.38 kB │ gzip:   4.12 kB
+2026-12-16T12:28:00.9605666Z out: dist/assets/index-C_OrZkjH.js           436.18 kB │ gzip: 135.35 kB
+2026-12-16T12:28:00.9610728Z out: ✓ built in 7.80s
+2026-12-16T12:28:01.1352594Z out: [deploy 16/12/2026 17:58:00] 6/7 Restart backend, reload nginx
+2026-12-16T12:28:01.3039972Z err: nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+2026-12-16T12:28:01.3050721Z err: nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026-12-16T12:28:01.3893582Z out: [deploy 16/12/2026 17:58:01] 7/7 Health check http://***/api/auth/csrf/
+2026-12-16T12:28:01.4207496Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:03.6521593Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:05.6689210Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:07.6848068Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:09.6997751Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:11.7140588Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:13.5170803Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:15.7504408Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:17.7660668Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:19.7804573Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:21.7960632Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:23.8115255Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:25.6113109Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:27.6262750Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:29.8573104Z err: curl: (22) The requested URL returned error: 404
+2026-12-16T12:28:31.6475185Z out: [deploy 16/12/2026 17:58:31] Health check FAILED. Check: journalctl -u connect-crm-backend -n 100
+2026-12-16T12:28:31.6495175Z out: [deploy 16/12/2026 17:58:31] To go back: git checkout <old sha>, then restore the backup with pg_restore --clean -d connect_crm_v2 /var/backups/connect-crm/connect_crm_v2_20261216_175724.dump
+2026-12-16T12:28:31.6523247Z 2026/12/16 12:28:31 Process exited with status 1
+2026-12-16T12:28:31.7406403Z Cleaning up orphan processes
