@@ -19,6 +19,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         now = timezone.now()
         qs = Task.objects.filter(
+            client__is_active=True,
             stage__in=[Stage.ASSIGNED, Stage.WORKING, Stage.CHANGES],
             due_at__isnull=False,
             due_at__gt=now,

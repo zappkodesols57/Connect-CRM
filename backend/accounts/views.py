@@ -51,6 +51,8 @@ def login_view(request):
     user = authenticate(request, username=username, password=password)
     if not user or not user.is_active:
         return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
+    if user.profile.role == Role.CLIENT and user.profile.client and not user.profile.client.is_active:
+        return Response({"detail": "This client workspace is discontinued."}, status=status.HTTP_400_BAD_REQUEST)
     login(request, user)
     if request.data.get("remember") in (False, "false", "0"):
         request.session.set_expiry(0)

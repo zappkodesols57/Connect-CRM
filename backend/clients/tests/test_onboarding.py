@@ -112,3 +112,43 @@ class ClientOnboardingTests(TestCase):
 
         self.assertEqual(self.api.post("/api/clients/", {"name": "Unique Co"}, format="json").status_code, 201)
         self.assertEqual(self.api.post("/api/clients/", {"name": "unique co"}, format="json").status_code, 400)
+
+    def test_discontinue_and_reactivate_client(self):
+        self.api.force_authenticate(self.manager)
+        r = self.api.post("/api/clients/", {
+            "name": "Pause Co",
+            "deliverables": [{"platform": "ig", "contentType": "post", "perMonth": 2}],
+        }, format="json")
+        self.assertEqual(r.status_code, 201)
+        cid = r.data["id"]
+
+        # Create portal user for this client
+        self.api.force_authenticate(self.admin)
+        self.assertEqual(self.api.post("/api/users/", {
+            "role": "client", "clientId": cid, "name": "Pause Client",
+            "email": "p@pause.in", "username": "pauseclient", "password": "Password@1",
+        }, format="json").status_code, 201)
+
+        # Discontinue client
+        self.api.force_authenticate(self.manager)
+        r_disc = self.api.patch(f"/api/clients/{cid}/", {"isActive": False}, format="json")
+        self.assertEqual(r_disc.status_code, 200)
+        self.assertFalse(r_disc.data["isActive"])
+
+        # Excluded from active list, included in ?active=0
+        self.assertNotIn(cid, [c["id"] for c in self.api.get("/api/clients/").data])
+        self.assertIn(cid, [c["id"] for c in self.api.get("/api/clients/?active=0").data])
+
+        # Calendar generation blocked while discontinued
+        self.assertEqual(self.api.post(f"/api/clients/{cid}/generate-calendar/", {"month": "2027-02"}, format="json").status_code, 400)
+
+        # Portal user login blocked while discontinued
+        anon = APIClient()
+        self.assertEqual(anon.post("/api/auth/login/", {"username": "pauseclient", "password": "Password@1"}, format="json").status_code, 400)
+
+        # Reactivate client
+        r_react = self.api.patch(f"/api/clients/{cid}/", {"isActive": True}, format="json")
+        self.assertEqual(r_react.status_code, 200)
+        self.assertTrue(r_react.data["isActive"])
+        self.assertIn(cid, [c["id"] for c in self.api.get("/api/clients/").data])
+        self.assertEqual(self.api.post(f"/api/clients/{cid}/generate-calendar/", {"month": "2027-02"}, format="json").status_code, 201)
