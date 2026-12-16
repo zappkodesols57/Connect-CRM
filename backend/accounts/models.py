@@ -49,8 +49,7 @@ class Profile(models.Model):
     @property
     def role_label(self) -> str:
         if self.role == Role.EMPLOYEE:
-            parts = ["Employee"] + ([self.designation.name] if self.designation else []) + (["First approver"] if self.is_first_approver else [])
-            return " · ".join(parts)
+            return self.designation.name if self.designation else "Employee"
         if self.role == Role.CLIENT and self.client:
             return f"Client · {self.client.name}"
         return self.get_role_display()
