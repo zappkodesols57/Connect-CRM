@@ -168,13 +168,20 @@ def _apply(c, d):
         raise ValidationError({"name": "A client with this name already exists."})
     c.full_clean()
     c.save()
+    from tasks.models import Notification
     if "memberIds" in d:
+        old_ids = set(c.members.values_list("id", flat=True))
         members = list(User.objects.filter(pk__in=d["memberIds"] or [], profile__role="employee"))
         if c.team_lead and c.team_lead not in members:
             members.append(c.team_lead)
         c.members.set(members)
+        added = [u for u in members if u.pk not in old_ids]
+        if added:
+            Notification.objects.bulk_create([Notification(user=u, kind="client", text=f"You were assigned to client {c.name}") for u in added])
     elif c.team_lead:
-        c.members.add(c.team_lead)
+        if not c.members.filter(pk=c.team_lead.pk).exists():
+            c.members.add(c.team_lead)
+            Notification.objects.create(user=c.team_lead, kind="client", text=f"You were assigned as Team Lead for {c.name}")
     if "deliverables" in d:
         c.deliverables.all().delete()
         seen = set()

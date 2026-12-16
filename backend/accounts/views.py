@@ -72,6 +72,8 @@ def user_row(u):
     data = user_brief(u)
     p = u.profile
     data.update({"username": u.username, "email": u.email, "isActive": u.is_active, "isFirstApprover": p.first_approver,
+                 "isSecondApprover": p.is_second_approver, "isThirdApprover": p.is_third_approver,
+                 "canOnboardClient": p.can_onboard_client, "canAddCalendarHistory": p.can_add_calendar_history,
                  "designationId": p.designation_id, "clientId": p.client_id,
                  "clients": list(u.member_clients.values_list("id", flat=True))})
     return data
@@ -129,8 +131,18 @@ def _apply_profile(p: Profile, d):
         raise ValidationError({"clientId": "A client user must belong to a client."})
     if "isFirstApprover" in d:
         p.is_first_approver = bool(d["isFirstApprover"])
+    if "isSecondApprover" in d:
+        p.is_second_approver = bool(d["isSecondApprover"])
+    if "isThirdApprover" in d:
+        p.is_third_approver = bool(d["isThirdApprover"])
+    if "canOnboardClient" in d:
+        p.can_onboard_client = bool(d["canOnboardClient"])
+    if "canAddCalendarHistory" in d:
+        p.can_add_calendar_history = bool(d["canAddCalendarHistory"])
     if p.role != Role.EMPLOYEE:
         p.is_first_approver = False  # Admin / Manager approve anyway; clients never
+    if p.role == Role.CLIENT:
+        p.is_second_approver = p.is_third_approver = p.can_onboard_client = p.can_add_calendar_history = False
     if d.get("color"):
         p.color = str(d["color"])[:9]
     p.save()

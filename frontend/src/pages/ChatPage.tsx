@@ -3,11 +3,11 @@ import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
 import { Avatar, Empty, Skeleton } from "../components/ui";
-import { Header } from "../layout/AppShell";
+import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { ago, fmtDate } from "../lib/format";
 import { useData } from "../lib/useData";
-import type { ChatMsg } from "../lib/types";
+import type { ChatMsg, TeamUser } from "../lib/types";
 
 /** Team chat — Admin, Manager and Employees only. Clients are completely excluded (API answers 404). */
 export default function ChatPage() {
@@ -15,8 +15,26 @@ export default function ChatPage() {
   const { data: channels, reload } = useData(() => api.channels(), []);
   const [active, setActive] = useState<number | null>(null);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
+  const { clients } = useShell();
+  const [users, setUsers] = useState<TeamUser[]>([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  useEffect(() => {
+    api.users().then((list) => setUsers(list.filter((u) => u.isActive && u.role !== "client"))).catch(() => {});
+  }, []);
+
+  const mentionMatch = text.match(/(?:^|\s)([@#])([^\s@#]*)$/);
+  const mentionKind = mentionMatch?.[1] as "@" | "#" | undefined;
+  const mentionQuery = (mentionMatch?.[2] ?? "").toLowerCase();
+  const mentionItems = mentionKind === "@"
+    ? users.filter((u) => u.name.toLowerCase().includes(mentionQuery) || u.username.toLowerCase().includes(mentionQuery)).slice(0, 6).map((u) => ({ key: `u-${u.id}`, label: u.name, sub: `@${u.username}`, insert: `@${u.username} ` }))
+    : mentionKind === "#"
+      ? clients.filter((c) => c.name.toLowerCase().includes(mentionQuery)).slice(0, 6).map((c) => ({ key: `c-${c.id}`, label: c.name, sub: "Client", insert: `#${c.name.replace(/\s+/g, "")} ` }))
+      : [];
+
+  const pickMention = (insert: string) => {
+    setText((prev) => prev.replace(/([@#][^\s@#]*)$/, insert));
+  };
   const [showList, setShowList] = useState(true);
   const list = useRef<HTMLDivElement>(null);
   const current = channels?.find((c) => c.id === active) ?? null;
@@ -53,7 +71,6 @@ export default function ChatPage() {
       <div className="cc-content ch-wrap">
         <div className={`cc-card ch${showList ? " ch-list-open" : ""}`}>
           <nav className="ch-channels" aria-label="Channels">
-            <div className="ch-note"><Icon name="lock" size={14} />Internal — clients never see this</div>
             {!channels ? <Skeleton rows={4} /> : (["general", "client", "dm"] as const).map((kind) => {
               const rows = channels.filter((c) => c.kind === kind);
               if (!rows.length) return null;
@@ -92,10 +109,23 @@ export default function ChatPage() {
                 );
               })}
             </div>
-            <div className="tm-composer ch-composer">
+            <div className="tm-composer ch-composer" style={{ position: "relative" }}>
+              {mentionItems.length > 0 && (
+                <div className="cc-card" style={{ position: "absolute", bottom: "100%", left: 0, right: 0, marginBottom: 6, padding: 6, zIndex: 20, maxHeight: 200, overflowY: "auto" }}>
+                  {mentionItems.map((it) => (
+                    <button key={it.key} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => pickMention(it.insert)}>
+                      <span>{it.label}</span>
+                      <span className="cc-muted cc-small">{it.sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <label className="cc-sr-only" htmlFor="ch-text">Message</label>
               <textarea id="ch-text" rows={2} value={text} placeholder={current ? `Message ${current.kind === "dm" ? current.name : "#" + current.name}` : ""} onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
+                onKeyDown={(e) => {
+                  if (e.key === "Tab" && mentionItems.length > 0) { e.preventDefault(); pickMention(mentionItems[0].insert); return; }
+                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (mentionItems.length > 0) pickMention(mentionItems[0].insert); else send(); }
+                }} />
               <div className="tm-composer-bar">
                 <label className="cc-icon-btn cc-ghost" aria-label="Attach file"><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
                 {file && <span className="cc-tag">{file.name}<button aria-label="Remove file" onClick={() => setFile(null)}>×</button></span>}

@@ -71,15 +71,15 @@ def allowed_actions(task: Task, user) -> list[str]:
         out.append("assign")
     if s == Stage.CHANGES and can_assign(user, task):
         out.append("reassign")
-    if s == Stage.ASSIGNED and is_assignee(user, task):
+    if s in (Stage.ASSIGNED, Stage.CHANGES) and is_assignee(user, task):
         out.append("start")
     if s == Stage.WORKING and is_assignee(user, task):
         out.append("submit")
     if s == Stage.APPROVAL_1 and can_first_approve(user, task):
         out += ["approve", "reject"]
-    if s == Stage.APPROVAL_2 and role in (Role.ADMIN, Role.MANAGER):
+    if s == Stage.APPROVAL_2 and (role in (Role.ADMIN, Role.MANAGER) or getattr(user.profile, "is_second_approver", False)):
         out += ["approve", "reject"]
-    if s == Stage.APPROVAL_3 and role == Role.ADMIN:
+    if s == Stage.APPROVAL_3 and (role == Role.ADMIN or getattr(user.profile, "is_third_approver", False)):
         out += ["send_to_client", "reject"]
     if s == Stage.CLIENT_APPROVAL and not task.client_approved and role == Role.CLIENT and user.profile.client_id == task.client_id:
         out += ["client_approve", "client_changes"]

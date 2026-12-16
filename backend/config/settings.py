@@ -24,7 +24,7 @@ DEBUG = env_bool("DJANGO_DEBUG", True)
 SECRET_KEY = env("DJANGO_SECRET_KEY") or ("dev-only-insecure-key" if DEBUG else None)
 if not SECRET_KEY:
     raise RuntimeError("Set DJANGO_SECRET_KEY in production.")
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,zconnect.zappcode.in")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -117,7 +117,7 @@ REST_FRAMEWORK = {
 
 # ---------------------------------------------------------------- security
 # The Vite dev server (and nginx in production) proxy /api to Django, so the browser sees one origin.
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,https://zconnect.zappcode.in")
 CSRF_COOKIE_HTTPONLY = False        # the TS client reads `csrftoken` and sends X-CSRFToken
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
