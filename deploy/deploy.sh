@@ -10,7 +10,7 @@ SERVICE="${SERVICE:-connect-crm-backend}"
 DB_NAME="${DB_NAME:-connect_crm}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/connect-crm}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-14}"
-HEALTH_URL="${HEALTH_URL:-http://64.227.156.148/api/auth/csrf/}"  # through nginx, the way users reach it
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/api/health/}"
 
 # uv lives in ~/.local/bin (new installer) or ~/.cargo/bin (old one): look in both.
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
