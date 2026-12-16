@@ -26,7 +26,9 @@ export function Menu({ label, icon, text, className = "", align = "right", child
   function toggle() {
     if (open) return setPos(null);
     const r = btn.current!.getBoundingClientRect();
-    setPos(align === "right" ? { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : { top: r.bottom + 6, left: Math.min(r.left, window.innerWidth - 248) });
+    const horiz = align === "right" ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.min(r.left, window.innerWidth - 248) };
+    const vert = r.bottom + 80 > window.innerHeight ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 };
+    setPos({ ...vert, ...horiz });
   }
   return (
     <div className="cc-menu-wrap" ref={wrap}>

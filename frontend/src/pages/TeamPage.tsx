@@ -71,7 +71,7 @@ export default function TeamPage() {
                         return <button key={c.id} className="cc-filter-chip cc-chip-xs" aria-pressed={on} disabled={!isAdmin} onClick={() => patch(u, { clients: on ? u.clients.filter((x) => x !== c.id) : [...u.clients, c.id] })}>{c.name}</button>;
                       }) : <span className="cc-faint">All clients</span>}
                     </div></td>
-                    {isAdmin && <td>{u.id !== me.id && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => patch(u, { isActive: false }, "User deactivated")}>Deactivate</button>}</td>}
+                    {isAdmin && <td><div className="cc-row cc-gap-sm"><button type="button" className="cc-btn cc-btn-sm" onClick={() => { const pw = window.prompt(`New password for ${u.name}`); if (pw) patch(u, { password: pw }, "Password updated"); }}>Password</button>{u.id !== me.id && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => patch(u, { isActive: false }, "User deactivated")}>Deactivate</button>}</div></td>}
                   </tr>
                 ))}
               </tbody>

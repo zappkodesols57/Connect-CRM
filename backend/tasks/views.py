@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -388,7 +388,8 @@ def queue(request, name):
     u = request.user
     qs = with_people(visible_tasks(u))
     if name == "my-tasks":
-        qs = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING]).order_by("due_at", "post_at")
+        prio_order = Case(When(priority="high", then=0), When(priority="medium", then=1), default=2, output_field=IntegerField())
+        qs = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING]).order_by(prio_order, "due_at", "post_at")
     elif name == "needs-assignment":
         qs = qs.filter(stage__in=[Stage.CREATED, Stage.CHANGES]).order_by("post_at")
     elif name in ("approval-1", "approval-2", "approval-3"):

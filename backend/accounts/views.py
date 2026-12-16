@@ -148,6 +148,11 @@ def user_update(request, pk):
             raise ValidationError({"isActive": "You can’t deactivate yourself."})
         u.is_active = bool(request.data["isActive"])
         u.save(update_fields=["is_active"])
+    if request.data.get("password"):
+        pw = str(request.data["password"])
+        validate_password(pw, u)
+        u.set_password(pw)
+        u.save(update_fields=["password"])
     _apply_profile(u.profile, request.data)
     return Response(user_row(u))
 

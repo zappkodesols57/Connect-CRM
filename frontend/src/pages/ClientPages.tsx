@@ -272,10 +272,10 @@ export function ClientCalendarPage() {
   const cal = cals?.find((x) => x.month === shown);
 
   // Arriving from a link: show the 1st of that month (unless the URL already has a date in it)
+  const ready = Boolean(params.get("date"));
   useEffect(() => {
     if (!/^\d{4}-\d{2}$/.test(month)) return;
-    const d = params.get("date");
-    if (!d || !d.startsWith(month)) setParams((p) => { p.set("date", `${month}-01`); if (!p.get("view")) p.set("view", "month"); return p; }, { replace: true });
+    if (!params.get("date")) setParams((p) => { p.set("date", `${month}-01`); if (!p.get("view")) p.set("view", "month"); return p; }, { replace: true });
   }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the path in step with the month being viewed (no extra history entries)
@@ -299,7 +299,7 @@ export function ClientCalendarPage() {
           {c?.canImport && <button className="cc-btn" onClick={() => shell.openImport(id, shown)}>{cal ? "Re-import" : "+ Import this month"}</button>}
         </div>
       </div>
-      <Calendar key={id} lockedClientId={id} onMonthChange={onMonthChange} />
+      {ready && <Calendar key={id} lockedClientId={id} onMonthChange={onMonthChange} />}
     </>
   );
 }

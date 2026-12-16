@@ -835,3 +835,7 @@ button.cc-agenda-date:hover b { color: var(--cc-primary-hover); }
 .cc-ob-page .cc-chip.is-active { border-color: #4F46E5; background: #EEF2FF; color: #4F46E5; font-weight: 600; }
 .cc-ob-page .cc-chip button { all: unset; cursor: pointer; font-size: 14px; line-height: 1; opacity: 0.7; }
 .cc-ob-page .cc-chip button:hover { opacity: 1; }
+
+/* Inline spinner for async actions */
+@keyframes cc-rot { to { transform: rotate(360deg); } }
+.cc-spin { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; display: inline-block; animation: cc-rot 0.7s linear infinite; flex-shrink: 0; }
