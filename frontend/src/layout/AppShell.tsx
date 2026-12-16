@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import { useMe, useAuth } from "../auth/AuthContext";
 import { Icon, LogoMark } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
+import { Modal } from "../components/Modal";
 import { ToastHost } from "../components/Toast";
 import { Avatar, ClientDot } from "../components/ui";
 import { api } from "../lib/api";
@@ -46,6 +47,7 @@ export function AppShell() {
   const [expanded, setExpanded] = useState<number[]>(readExpanded);
   const [filter, setFilter] = useState<string | null>(null);
   const [importFor, setImportFor] = useState<{ clientId?: number | "new"; month?: string } | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const internal = me.role !== "client";
   const staff = me.role === "admin" || me.role === "manager";
@@ -193,8 +195,8 @@ export function AppShell() {
           <div className="cc-user">
             <Avatar u={me} size={34} />
             <div className="cc-user-text"><div className="cc-user-name">{me.name}</div><div className="cc-user-role">{me.roleLabel}</div></div>
-            <Menu label="Account" icon="more" className="cc-icon-btn cc-xs">
-              {(close) => <MenuItem icon="logout" onClick={async () => { close(); await logout(); nav("/login"); }}>Sign out</MenuItem>}
+            <Menu label="Account" icon="more" align="left" className="cc-icon-btn cc-ghost cc-xs cc-user-more">
+              {(close) => <MenuItem icon="logout" onClick={() => { close(); setConfirmLogout(true); }}>Sign out</MenuItem>}
             </Menu>
           </div>
         </aside>
@@ -242,6 +244,18 @@ export function AppShell() {
         {taskId && <TaskModal key={taskId} id={taskId} onClose={closeTask} />}
         {creating && <CreateTaskModal clientId={Number(params.get("nc")) || undefined} date={params.get("nd") ?? undefined} onClose={closeNew}
           onCreated={(id) => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); p.set("task", String(id)); return p; })} />}
+        {confirmLogout && (
+          <Modal title="Confirm sign out" onClose={() => setConfirmLogout(false)} footer={
+            <>
+              <button type="button" className="cc-btn cc-btn-ghost" onClick={() => setConfirmLogout(false)}>Cancel</button>
+              <button type="button" className="cc-btn" style={{ background: "#DC2626", color: "#fff", borderColor: "#DC2626" }} onClick={async () => { setConfirmLogout(false); await logout(); nav("/login"); }}>Confirm sign out</button>
+            </>
+          }>
+            <p style={{ margin: 0, padding: "16px 22px", color: "var(--cc-text-2)", fontSize: 14, lineHeight: 1.5 }}>
+              Are you sure you want to sign out of connectCRM?
+            </p>
+          </Modal>
+        )}
       </div>
     </ShellContext>
   );
