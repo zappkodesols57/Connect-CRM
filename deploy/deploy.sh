@@ -15,7 +15,7 @@ SERVICE="${SERVICE:-connect-crm-backend}"
 DB_NAME="${POSTGRES_DB:-connect_crm}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/connect-crm}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-14}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/api/health/}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8001/api/health/}"  # backend service listens on 8001 (ExecStart)
 
 # uv lives in ~/.local/bin (new installer) or ~/.cargo/bin (old one): look in both.
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:$PATH"
