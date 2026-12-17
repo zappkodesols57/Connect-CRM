@@ -292,7 +292,7 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
   return (
     <header className="cc-header">
       <title>{`${title} · connectCRM`}</title>
-      <button className="cc-btn cc-icon-btn cc-menu-btn" aria-label="Open menu" aria-controls="cc-sidebar" onClick={shell.openDrawer}><Icon name="menu" /></button>
+      <button className="cc-btn cc-icon-btn cc-menu-btn" aria-label="Open menu" aria-controls="cc-sidebar" onClick={() => shell?.openDrawer()}><Icon name="menu" /></button>
       <div className="cc-header-title">
         {crumb && <div className="cc-crumb">{crumb}</div>}
         <h1>{title}</h1>

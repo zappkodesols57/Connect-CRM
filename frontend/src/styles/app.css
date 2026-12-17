@@ -858,3 +858,12 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
   outline: none !important;
   box-shadow: none !important;
 }
+
+.cc-more-vert { height: 38px; width: 34px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; }
+.cc-more-vert svg { transform: rotate(90deg); }
+
+.cc-menu-danger { background: #FEF2F2 !important; color: #B91C1C !important; }
+.cc-menu-danger:hover { background: #FEE2E2 !important; }
+
+.cc-menu-item.is-danger, .cc-menu-item.danger { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+.cc-menu-item.is-danger:hover, .cc-menu-item.danger:hover { background: #FEE2E2; }
