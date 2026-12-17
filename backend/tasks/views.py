@@ -89,9 +89,12 @@ class TasksView(APIView):
         post_at = parse_dt(d.get("postAt"), "postAt")
         if not post_at:
             raise ValidationError({"postAt": "Post date is required."})
+        plats = [p for p in (d.get("platforms") or []) if p in PLATFORM_KEYS]
+        ctypes = [c for c in (d.get("contentTypes") or []) if c in ContentType.values]
         t = Task(client=client, title=title, created_by=request.user, post_at=post_at,
-                 platform=_choice(d.get("platform", "ig"), PLATFORM_KEYS, "platform"),
-                 content_type=_choice(d.get("contentType", "post"), ContentType.values, "contentType"),
+                 platform=plats[0] if plats else _choice(d.get("platform", "ig"), PLATFORM_KEYS, "platform"),
+                 content_type=ctypes[0] if ctypes else _choice(d.get("contentType", "post"), ContentType.values, "contentType"),
+                 platforms=plats, content_types=ctypes,
                  priority=_choice(d.get("priority", "normal"), Priority.values, "priority"),
                  description=str(d.get("description", "")), caption=str(d.get("caption", "")))
         t.full_clean(exclude=["calendar_import", "created_by"])

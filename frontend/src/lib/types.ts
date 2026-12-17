@@ -65,7 +65,8 @@ export interface ClientOverview {
 
 export interface TaskSummary {
   id: number; code: string; title: string; client: ClientBrief; platform: Platform; contentType: ContentType; stage: Stage;
-  clientApproved: boolean; round: number; priority: Priority; date: string; time: string; postAt: string; dueAt: string | null;
+  platforms?: Platform[]; contentTypes?: ContentType[];
+  clientApproved: boolean; round: number; priority: Priority; isGenerated?: boolean; date: string; time: string; postAt: string; dueAt: string | null;
   stageChangedAt: string; occasion: string; assignees: UserBrief[]; allowedActions?: Action[]; waitingOn?: string;
 }
 

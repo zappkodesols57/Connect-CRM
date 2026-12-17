@@ -197,6 +197,37 @@ function Overview({ c }: { c: ClientFull }) {
             </div>
           </>
         )}
+        {(() => {
+          const quotas = data?.quotas ?? [];
+          if (!quotas.length) return null;
+          const totalTarget = quotas.reduce((s, q) => s + q.perMonth, 0);
+          const totalPlanned = quotas.reduce((s, q) => s + q.planned, 0);
+          const remaining = Math.max(0, totalTarget - totalPlanned);
+          return (
+            <>
+              <div className="cc-row cc-between" style={{ marginTop: 18, marginBottom: 8 }}>
+                <h4 style={{ margin: 0 }}>Monthly deliverables (Target vs Added)</h4>
+                <span className="cc-small cc-muted">
+                  <b>{totalPlanned}</b> / {totalTarget} added · <b>{remaining}</b> remaining
+                </span>
+              </div>
+              <div className="cc-type-list">
+                {quotas.map((q) => {
+                  const left = Math.max(0, q.perMonth - q.planned);
+                  return (
+                    <div key={`${q.platform}-${q.contentType}`} className="cc-type-row">
+                      <div className="cc-type-label">
+                        <span>{PLATFORM[q.platform]?.name ?? q.platform} · {typeLabel(q.contentType)}</span>
+                        <span className="cc-muted">{q.planned} / {q.perMonth} ({left === 0 ? "✓ Done" : `${left} left`})</span>
+                      </div>
+                      <Bar pct={q.perMonth ? Math.min(100, (q.planned / q.perMonth) * 100) : 0} label={`${q.platform} ${q.contentType} planned`} />
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          );
+        })()}
       </div>
       <div className="cc-side-col">
         <div className="cc-card cc-details">
