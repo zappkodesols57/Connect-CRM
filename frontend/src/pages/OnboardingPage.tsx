@@ -338,11 +338,11 @@ export default function OnboardingPage() {
         </section>
 
         <div className="form-actions">
-          <button type="button" className="cc-btn cc-btn-ghost" disabled={saving} onClick={() => submit(false)}>
-            {saving ? "Saving…" : "Save draft"}
+          <button type="button" className="cc-btn cc-btn-ghost" disabled={saving} onClick={() => nav(-1)}>
+            Cancel
           </button>
-          <button type="submit" className="cc-btn cc-btn-primary" disabled={saving}>
-            {saving ? "Saving…" : "Save & generate calendar"}
+          <button type="button" className="cc-btn cc-btn-primary" disabled={saving} onClick={() => submit(false)}>
+            {saving ? "Saving…" : editId ? "Save client" : "Save & onboard client"}
           </button>
         </div>
       </form>

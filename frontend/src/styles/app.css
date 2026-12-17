@@ -867,3 +867,7 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 
 .cc-menu-item.is-danger, .cc-menu-item.danger { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
 .cc-menu-item.is-danger:hover, .cc-menu-item.danger:hover { background: #FEE2E2; }
+
+.cc-chip-del { margin-left: auto; opacity: 0; font-weight: 700; padding: 0 3px; border-radius: 4px; cursor: pointer; }
+.cc-chip:hover .cc-chip-del { opacity: 0.75; }
+.cc-chip-del:hover { opacity: 1 !important; background: rgba(0,0,0,0.08); }

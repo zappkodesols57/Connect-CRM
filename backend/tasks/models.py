@@ -58,6 +58,8 @@ class Task(models.Model):
     description = models.TextField(blank=True, help_text="Plain text (shown with line breaks)")
     platform = models.CharField(max_length=2, choices=PLATFORMS, default="ig")
     content_type = models.CharField(max_length=10, choices=ContentType.choices, default=ContentType.POST)
+    platforms = models.JSONField(default=list, blank=True)
+    content_types = models.JSONField(default=list, blank=True)
     stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.CREATED, db_index=True)
     client_approved = models.BooleanField(default=False, help_text="Client approved; waiting to be posted")
     round = models.PositiveSmallIntegerField(default=1)

@@ -5,6 +5,8 @@ import { Icon } from "../components/Icon";
 import { Avatars, ErrorBox, PlatformBadge, StagePill } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
+import { toast } from "../components/Toast";
+import { refreshAll } from "../lib/http";
 import { DOW, LEGEND, MONTHS, PIPELINE, PLATFORM, STAGE, stageLabel, typeLabel, visual } from "../lib/constants";
 import { fmtDate, fmtTime, monthKey, parseYmd, plural, ymd } from "../lib/format";
 import { useData } from "../lib/useData";
@@ -147,6 +149,10 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
                     return (
                       <button key={t.id} className="cc-chip" onClick={() => shell.openTask(t.id)} style={{ background: s.bg, color: s.fg }} title={`${t.title} · ${stageLabel(visual(t), me.role)}`}>
                         <PlatformBadge p={t.platform} /><span className="cc-chip-text">{t.title}</span>
+                        {t.isGenerated && canCreate && (
+                          <span role="button" tabIndex={0} className="cc-chip-del" aria-label={`Remove ${t.title}`}
+                            onClick={async (e) => { e.stopPropagation(); await api.deleteTask(t.id); toast("Task removed"); refreshAll(); }}>×</span>
+                        )}
                       </button>
                     );
                   })}

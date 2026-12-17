@@ -28,7 +28,9 @@ def task_summary(t, user=None):
     return {
         "id": t.pk, "code": t.code, "title": t.title, "client": client_brief(t.client),
         "platform": t.platform, "contentType": t.content_type, "stage": t.stage,
+        "platforms": t.platforms or [t.platform], "contentTypes": t.content_types or [t.content_type],
         "clientApproved": t.client_approved, "round": t.round, "priority": t.priority,
+        "isGenerated": bool(t.calendar_import_id and t.calendar_import.source == "generated"),
         "date": post.date().isoformat(), "time": post.strftime("%H:%M"),
         "postAt": iso(t.post_at), "dueAt": iso(t.due_at), "stageChangedAt": iso(t.stage_changed_at),
         "occasion": t.occasion,

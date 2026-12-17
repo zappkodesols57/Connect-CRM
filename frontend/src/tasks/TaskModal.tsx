@@ -17,6 +17,14 @@ const PRIORITY: Record<Priority, { label: string; color: string }> = {
 };
 
 /** ClickUp-style task modal. Opened with ?task=ID on any page. */
+const timeLeft = (iso: string) => {
+  const mins = Math.floor((new Date(iso).getTime() - Date.now()) / 60000);
+  const abs = Math.abs(mins);
+  const d = Math.floor(abs / 1440), h = Math.floor((abs % 1440) / 60), m = abs % 60;
+  const span = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+  return mins <= 0 ? `Overdue by ${span}` : `${span} left`;
+};
+
 export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) {
   const me = useMe();
   const internal = me.role !== "client";
@@ -99,7 +107,15 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
           <div className={`tm-body${internal ? "" : " tm-body-client"}${sideOpen ? " tm-side-open" : ""}`}>
             <div className="tm-main">
               <div className="tm-type-row">
-                <span className="tm-chip"><PlatformBadge p={task.platform} />{PLATFORM[task.platform].name} · {typeLabel(task.contentType)}</span>
+                <div className="cc-row cc-gap-sm" style={{ flexWrap: "wrap" }}>
+                  {(task.platforms?.length ? task.platforms : [task.platform]).map((p) => (
+                    <span key={p} className="tm-chip" style={{ gap: 6 }}>
+                      <PlatformBadge p={p} />
+                      <span>{PLATFORM[p].name}</span>
+                      <span>· {(task.contentTypes?.length ? task.contentTypes : [task.contentType]).map(typeLabel).join(", ")}</span>
+                    </span>
+                  ))}
+                </div>
                 {task.occasion && <span className="tm-chip">🎉 {task.occasion}</span>}
                 {task.source && <span className="tm-chip" title={`Row ${task.source.row}`}><Icon name="file" size={14} />{task.source.fileName} · row {task.source.row}</span>}
               </div>
@@ -358,7 +374,6 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
 
 function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: { task: TaskDetail; time: TimePayload | null; canEdit: boolean; isAssignee: boolean; internal: boolean; onSave: (p: Record<string, unknown>) => Promise<boolean>; onTime: (t: TimePayload) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const gapDays = task.dueAt ? Math.round((new Date(task.postAt).getTime() - new Date(task.dueAt).getTime()) / 86400000 * 10) / 10 : null;
   const overdue = task.dueAt && new Date(task.dueAt) < new Date() && !["posted", "client_approval"].includes(task.stage);
   const running = time?.running?.taskId === task.id;
   const timer = async () => { try { onTime(await api.timer(task.id, running ? "stop" : "start")); } catch (e) { toast((e as Error).message, "error"); } };
@@ -374,10 +389,10 @@ function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: {
       {internal && <Field icon="users" label="Assignees"><Avatars users={task.assignees} max={4} />{task.assignees.length > 0 && <span className="tm-names">{task.assignees.map((a) => a.name).join(", ")}</span>}</Field>}
       <Field icon="flag" label="Client"><ClientDot c={task.client} />{task.client.name}</Field>
       {internal && <Field icon="calendar" label="Due date" onEdit={canEdit ? () => setEditing("dueAt") : undefined}>
-        {editing === "dueAt" ? dateEditor("dueAt") : task.dueAt ? <span className={overdue ? "cc-err" : ""}>{fmtDateTime(task.dueAt)}{overdue ? " · overdue" : ""}</span> : <span className="cc-faint">Set when assigning</span>}
+        {editing === "dueAt" ? dateEditor("dueAt") : task.dueAt ? <span className={overdue ? "cc-err" : ""}>{fmtDateTime(task.dueAt)} <span className="tm-ok">{timeLeft(task.dueAt)}</span></span> : <span className="cc-faint">Set when assigning</span>}
       </Field>}
       <Field icon="today" label="Post date" onEdit={canEdit ? () => setEditing("postAt") : undefined}>
-        {editing === "postAt" ? dateEditor("postAt") : <>{fmtDateTime(task.postAt)}{internal && gapDays !== null && <span className="tm-ok">{gapDays} days after due</span>}</>}
+        {editing === "postAt" ? dateEditor("postAt") : <>{fmtDateTime(task.postAt)} <span className="tm-ok">{timeLeft(task.postAt)}</span></>}
       </Field>
       <Field icon="flag" label="Priority">
         {canEdit ? (
@@ -391,13 +406,21 @@ function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: {
         {isAssignee && <button className={`cc-btn cc-btn-sm${running ? " cc-btn-danger" : ""}`} onClick={timer}><Icon name={running ? "stop" : "play"} size={13} />{running ? "Stop timer" : "Start timer"}</button>}
       </Field>}
       <Field icon="tag" label="Type" >
-        {canEdit ? (
+        {task.contentTypes && task.contentTypes.length > 1 ? (
+          <span>{task.contentTypes.map(typeLabel).join(", ")}</span>
+        ) : canEdit ? (
           <select className="tm-select" value={task.contentType} onChange={(e) => onSave({ contentType: e.target.value })} aria-label="Content type">
             {CONTENT_TYPES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
         ) : typeLabel(task.contentType)}
       </Field>
-      <Field icon="flag" label="Platform"><PlatformBadge p={task.platform} />{PLATFORM[task.platform].name}</Field>
+      <Field icon="flag" label="Platform">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {(task.platforms?.length ? task.platforms : [task.platform]).map((p) => (
+            <span key={p} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><PlatformBadge p={p} />{PLATFORM[p].name}</span>
+          ))}
+        </span>
+      </Field>
       {internal && <Field icon="user" label="Created by">{task.createdBy ? <><Avatar u={task.createdBy} size={22} />{task.createdBy.name} · {fmtDate(task.createdAt)}</> : "—"}</Field>}
     </div>
   );
