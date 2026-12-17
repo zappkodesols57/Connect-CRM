@@ -1,0 +1,56 @@
+.cha {
+  --cha-height: 40px; /* ek hi jagah se sab buttons ki height */
+  --cha-gap: 12px;    /* buttons ke beech aur menu ke upar ki spacing */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cha-gap);
+}
+
+.cha-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--cha-height);
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #fff;
+  color: #344054;
+  font: 600 14px/1 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.cha-btn svg { width: 16px; height: 16px; flex: none; }
+.cha-btn:hover { background: #f9fafb; border-color: #98a2b3; }
+.cha-btn:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+
+.cha-btn--primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.cha-btn--primary:hover { background: #4338ca; border-color: #4338ca; }
+
+.cha-btn--icon { width: var(--cha-height); padding: 0; }
+.cha-btn--icon svg { width: 18px; height: 18px; }
+.cha-btn--icon[aria-expanded="true"] { background: #f2f4f7; border-color: #98a2b3; }
+
+.cha-more { position: relative; display: inline-flex; }
+.cha-menu {
+  position: absolute;
+  top: calc(100% + var(--cha-gap));
+  right: 0;
+  z-index: 50;
+}
+
+.cha-btn--danger {
+  border-color: #fda29b;
+  color: #b42318;
+  box-shadow: 0 8px 20px -4px rgb(16 24 40 / 0.16);
+}
+.cha-btn--danger:hover,
+.cha-btn--danger:focus-visible { background: #fef3f2; border-color: #f04438; }
+.cha-btn--danger:focus-visible { outline-color: #d92d20; }

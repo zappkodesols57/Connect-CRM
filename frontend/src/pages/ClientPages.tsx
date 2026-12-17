@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
+import { ClientHeaderActions } from "../components/ClientHeaderActions";
+import { Modal } from "../components/Modal";
 import { toast } from "../components/Toast";
 import { Bar, ClientDot, Empty, ErrorBox, Skeleton } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
@@ -77,6 +79,7 @@ function useClient(id: number) {
 function ClientHeaderCard({ c }: { c: ClientFull }) {
   const shell = useShell();
   const nav = useNavigate();
+  const [confirmStatus, setConfirmStatus] = useState(false);
   return (
     <div className="cc-card cc-client-head">
       <ClientDot c={c} size={48} />
@@ -85,21 +88,37 @@ function ClientHeaderCard({ c }: { c: ClientFull }) {
         <span className="cc-muted">{[c.industry, c.teamLead && `Team lead: ${c.teamLead.name}`].filter(Boolean).join(" · ") || "Client"}</span>
       </div>
       <div className="cc-head-actions">
-        <button className="cc-btn" onClick={() => nav(`/clients/${c.id}/calendar/${thisMonth()}`)}>Open {MONTHS[new Date().getMonth()]} calendar</button>
-        {c.canCreateTasks && <button className="cc-btn" onClick={() => shell.newTask({ clientId: c.id })}><Icon name="plus" size={16} />Task</button>}
-        {c.canEdit && (
-          <button type="button" className={`cc-btn ${c.isActive ? "cc-btn-ghost" : "cc-btn-primary"}`}
-            onClick={async () => {
-              await api.saveClient(c.id, { isActive: !c.isActive });
-              toast(c.isActive ? `${c.name} discontinued` : `${c.name} reactivated`);
-              refreshAll();
-            }}>
-            {c.isActive ? "Discontinue" : "Reactivate"}
-          </button>
-        )}
-        {c.canEdit && <Link className="cc-btn cc-btn-ghost" to={`/clients/${c.id}/edit`}><Icon name="edit" size={16} />Edit details</Link>}
-        {c.canImport && <button className="cc-btn cc-btn-primary" onClick={() => shell.openImport(c.id)}><Icon name="upload" size={16} />Import calendar</button>}
+        <ClientHeaderActions
+          calendarLabel={`Open ${MONTHS[new Date().getMonth()]} calendar`}
+          onOpenCalendar={() => nav(`/clients/${c.id}/calendar/${thisMonth()}`)}
+          onAddTask={() => shell.newTask({ clientId: c.id })}
+          onEditDetails={() => nav(`/clients/${c.id}/edit`)}
+          onImportCalendar={() => shell.openImport(c.id)}
+          onDiscontinue={c.canEdit ? () => setConfirmStatus(true) : undefined}
+        />
       </div>
+      {confirmStatus && (
+        <Modal title={c.isActive ? `Discontinue ${c.name}?` : `Reactivate ${c.name}?`} onClose={() => setConfirmStatus(false)} footer={
+          <>
+            <button type="button" className="cc-btn cc-btn-ghost" onClick={() => setConfirmStatus(false)}>Cancel</button>
+            <button type="button" className="cc-btn" style={c.isActive ? { background: "#FEF2F2", color: "#B91C1C", borderColor: "#FECACA" } : undefined}
+              onClick={async () => {
+                await api.saveClient(c.id, { isActive: !c.isActive });
+                toast(c.isActive ? `${c.name} discontinued` : `${c.name} reactivated`);
+                setConfirmStatus(false);
+                refreshAll();
+              }}>
+              {c.isActive ? "Confirm discontinue" : "Confirm reactivate"}
+            </button>
+          </>
+        }>
+          <p style={{ margin: 0, padding: "16px 22px", color: "var(--cc-text-2)", fontSize: 14, lineHeight: 1.5 }}>
+            {c.isActive
+              ? "Discontinuing this client hides them from the active sidebar and pauses new calendars and portal logins. All existing data is preserved."
+              : "Reactivating this client restores them to the active sidebar, calendars, and portal."}
+          </p>
+        </Modal>
+      )}
     </div>
   );
 }
