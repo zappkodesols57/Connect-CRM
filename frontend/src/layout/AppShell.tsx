@@ -51,6 +51,8 @@ export function AppShell() {
 
   const internal = me.role !== "client";
   const staff = me.role === "admin" || me.role === "manager";
+  const canOnboard = staff || !!me.canOnboardClient;
+  const canImportCal = staff || !!me.canAddCalendarHistory;
   const { data: clients } = useData(() => (internal ? api.clients() : Promise.resolve([] as ClientRow[])), [internal]);
   const { data: counts } = useData(() => api.counts(), []);
   const links = navFor(me.role);
@@ -123,7 +125,7 @@ export function AppShell() {
               <div className="cc-spaces-head">
                 <h2 id="cc-spaces-h">Clients</h2>
                 <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="Filter clients" aria-pressed={filter !== null} onClick={() => setFilter((f) => (f === null ? "" : null))}><Icon name="search" size={15} /></button>
-                {staff && <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="New client" onClick={() => nav("/clients/new")}><Icon name="plus" size={15} /></button>}
+                {canOnboard && <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="New client" onClick={() => nav("/clients/new")}><Icon name="plus" size={15} /></button>}
               </div>
               {filter !== null && (
                 <label className="cc-space-filter"><span className="cc-sr-only">Filter clients</span>
@@ -154,8 +156,8 @@ export function AppShell() {
                                 <MenuItem icon="home" onClick={() => { close(); nav(`/clients/${c.id}`); }}>Overview</MenuItem>
                                 <MenuItem icon="list" onClick={() => { close(); nav(`/clients/${c.id}/calendars`); }}>Calendar history</MenuItem>
                                 <MenuItem icon="calendar" onClick={() => { close(); nav(`/clients/${c.id}/calendar/${thisMonth()}`); }}>Open {MONTHS[new Date().getMonth()]} calendar</MenuItem>
-                                {staff && <MenuItem icon="edit" onClick={() => { close(); nav(`/clients/${c.id}/edit`); }}>Edit client details</MenuItem>}
-                                {staff && <MenuItem icon="upload" onClick={() => { close(); setImportFor({ clientId: c.id }); }}>Import calendar…</MenuItem>}
+                                {canOnboard && <MenuItem icon="edit" onClick={() => { close(); nav(`/clients/${c.id}/edit`); }}>Edit client details</MenuItem>}
+                                {canImportCal && <MenuItem icon="upload" onClick={() => { close(); setImportFor({ clientId: c.id }); }}>Import calendar…</MenuItem>}
                                 {(staff || me.isFirstApprover) && <MenuItem icon="plus" onClick={() => { close(); shell.newTask({ clientId: c.id }); }}>New task</MenuItem>}
                               </>
                             )}
@@ -279,6 +281,8 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
   const search = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const staff = me.role === "admin" || me.role === "manager";
+  const canOnboard = staff || !!me.canOnboardClient;
+  const canImportCal = staff || !!me.canAddCalendarHistory;
   const internal = me.role !== "client";
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); search.current?.focus(); } };
@@ -312,8 +316,8 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
             {(close) => (
               <>
                 <MenuItem icon="tasks" onClick={() => { close(); shell.newTask(); }}>New task</MenuItem>
-                {staff && <MenuItem icon="users" onClick={() => { close(); nav("/clients/new"); }}>New client (onboarding)</MenuItem>}
-                {staff && <MenuItem icon="upload" onClick={() => { close(); shell.openImport(); }}>Import calendar (Excel)</MenuItem>}
+                {canOnboard && <MenuItem icon="users" onClick={() => { close(); nav("/clients/new"); }}>New client (onboarding)</MenuItem>}
+                {canImportCal && <MenuItem icon="upload" onClick={() => { close(); shell.openImport(); }}>Import calendar (Excel)</MenuItem>}
               </>
             )}
           </Menu>

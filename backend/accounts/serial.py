@@ -21,6 +21,8 @@ def me_payload(u):
         "username": u.username, "email": u.email,
         "roleLabel": p.role_label,
         "isFirstApprover": p.first_approver,
+        "canOnboardClient": p.can_onboard_client,
+        "canAddCalendarHistory": p.can_add_calendar_history,
         "clientId": p.client_id,
         "clientName": p.client.name if p.client else None,
     })

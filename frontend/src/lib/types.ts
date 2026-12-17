@@ -10,7 +10,9 @@ export interface UserBrief { id: number; name: string; initials: string; color: 
 
 export interface Me extends Omit<UserBrief, "role"> {
   role: Role;
-  username: string; email: string; roleLabel: string; isFirstApprover: boolean; clientId: number | null; clientName: string | null;
+  username: string; email: string; roleLabel: string; isFirstApprover: boolean;
+  canOnboardClient?: boolean; canAddCalendarHistory?: boolean;
+  clientId: number | null; clientName: string | null;
 }
 
 export interface TeamUser extends UserBrief {

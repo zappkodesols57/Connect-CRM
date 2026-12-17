@@ -22,11 +22,13 @@ export function ClientsListPage() {
   const [q, setQ] = useState("");
   const [showActive, setShowActive] = useState(true);
   const staff = me.role === "admin" || me.role === "manager";
+  const canOnboard = staff || !!me.canOnboardClient;
+  const canImportCal = staff || !!me.canAddCalendarHistory;
   const { data, error, reload } = useData(() => api.clients(showActive), [showActive]);
   const list = (data ?? []).filter((c) => (c.name + c.industry).toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <Header crumb="Workspace" title="Clients" actions={staff ? <div className="cc-row cc-gap-sm cc-hide-sm"><Link className="cc-btn cc-btn-ghost" to="#" onClick={(e) => { e.preventDefault(); shell.openImport("new"); }}><Icon name="upload" size={16} />Import from Excel</Link><Link className="cc-btn cc-btn-primary" to="/clients/new"><Icon name="plus" size={16} />Add client</Link></div> : null} />
+      <Header crumb="Workspace" title="Clients" actions={(canOnboard || canImportCal) ? <div className="cc-row cc-gap-sm cc-hide-sm">{canImportCal && <Link className="cc-btn cc-btn-ghost" to="#" onClick={(e) => { e.preventDefault(); shell.openImport("new"); }}><Icon name="upload" size={16} />Import from Excel</Link>}{canOnboard && <Link className="cc-btn cc-btn-primary" to="/clients/new"><Icon name="plus" size={16} />Add client</Link>}</div> : null} />
       <div className="cc-content">
         <div className="cc-toolbar">
           <label className="cc-search-inline"><span className="cc-sr-only">Search clients</span><Icon name="search" size={16} />
