@@ -84,8 +84,8 @@ def client_row(c, user, full=False):
             "teamLead": user_brief(c.team_lead), "approvingManager": user_brief(c.approving_manager),
             "members": [user_brief(u) for u in c.members.select_related("profile")],
             "portalUsers": portal, "isActive": c.is_active, "createdAt": iso(c.created_at),
-            "canCreateTasks": can_create_tasks(user, c), "canImport": is_staff_role(user),
-            "canEdit": is_staff_role(user),
+            "canCreateTasks": can_create_tasks(user, c), "canImport": is_staff_role(user) or user.profile.can_add_calendar_history,
+            "canEdit": is_staff_role(user) or user.profile.can_onboard_client,
         })
     return data
 
@@ -100,10 +100,12 @@ class ClientsView(APIView):
 
     @transaction.atomic
     def post(self, request):
-        if not is_staff_role(request.user):
-            raise PermissionError("Only Admin or Manager can add clients.")
+        if not (is_staff_role(request.user) or request.user.profile.can_onboard_client):
+            raise PermissionError("Only Admin, Manager, or permitted users can add clients.")
         c = Client(name=str(request.data.get("name", "")).strip())
         _apply(c, request.data)
+        if request.user.profile.role == "employee":
+            c.members.add(request.user)
         return Response(client_row(c, request.user, full=True), status=201)
 
 
@@ -215,8 +217,8 @@ class ClientDetailView(APIView):
 
     @transaction.atomic
     def patch(self, request, pk):
-        if not is_staff_role(request.user):
-            raise PermissionError("Only Admin or Manager can edit clients.")
+        if not (is_staff_role(request.user) or request.user.profile.can_onboard_client):
+            raise PermissionError("Only Admin, Manager, or permitted users can edit clients.")
         c = get_object_or_404(visible_clients(request.user), pk=pk)
         _apply(c, request.data)
         return Response(client_row(c, request.user, full=True))
@@ -263,9 +265,11 @@ def client_calendars(request, pk):
 
 
 @api_view(["POST"])
-@permission_classes([IsStaffRole])
+@permission_classes([IsInternal])
 def import_calendar(request):
     """multipart: file, year, month (1–12), defaultPlatform, clientId | newClientName, dryRun=1 → preview only."""
+    if not (is_staff_role(request.user) or request.user.profile.can_add_calendar_history):
+        raise PermissionError("You don't have permission to import calendars.")
     f = request.FILES.get("file")
     if not f or not f.name.lower().endswith(".xlsx"):
         raise ValidationError({"file": "Upload an .xlsx file (Google Sheets: File › Download › Microsoft Excel)."})
@@ -386,9 +390,11 @@ def client_file_item(request, pk):
 
 
 @api_view(["POST"])
-@permission_classes([IsStaffRole])
+@permission_classes([IsInternal])
 @transaction.atomic
 def generate_calendar(request, pk):
+    if not (is_staff_role(request.user) or request.user.profile.can_add_calendar_history):
+        raise PermissionError("You don't have permission to generate calendars.")
     c = get_object_or_404(visible_clients(request.user), pk=pk)
     if not c.is_active:
         raise ValidationError({"client": "This client is discontinued."})
