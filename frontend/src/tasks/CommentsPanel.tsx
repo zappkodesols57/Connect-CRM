@@ -9,9 +9,11 @@ import { ago, fmtDateTime } from "../lib/format";
 import type { Comment, Media, TaskDetail, TaskEvent, TeamUser } from "../lib/types";
 
 /** Right panel of the task modal: internal comments (separate from team chat) + activity. */
-export function CommentsPanel({ task, events }: { task: TaskDetail; events: TaskEvent[] }) {
+export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; events: TaskEvent[]; forcedTab?: "comments" | "activity" }) {
   const me = useMe();
-  const [tab, setTab] = useState<"comments" | "activity">("comments");
+  const [internalTab, setInternalTab] = useState<"comments" | "activity">("comments");
+  const tab = forcedTab ?? internalTab;
+  const setTab = setInternalTab;
   const [list, setList] = useState<Comment[] | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Media[]>([]);
@@ -71,40 +73,77 @@ export function CommentsPanel({ task, events }: { task: TaskDetail; events: Task
 
   return (
     <div className="tm-side-inner">
-      <div className="tm-side-head">
-        <div className="tm-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "comments"} className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Comments{list ? ` (${list.filter((c) => !c.deleted).length})` : ""}</button>
-          <button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "on" : ""} onClick={() => setTab("activity")}>Activity</button>
+      {!forcedTab && (
+        <div className="tm-side-head">
+          <div className="tm-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === "comments"} className={tab === "comments" ? "on" : ""} onClick={() => setTab("comments")}>Comments{list ? ` (${list.filter((c) => !c.deleted).length})` : ""}</button>
+            <button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "on" : ""} onClick={() => setTab("activity")}>Activity</button>
+          </div>
         </div>
-      </div>
+      )}
       <div className="tm-thread" ref={thread}>
         {tab === "comments" ? (
           !list ? <span className="cc-muted">Loading…</span> : merged.length ? merged.map((x) => x.node) : <span className="cc-faint">No comments yet. Start the conversation.</span>
         ) : (
-          [...events].reverse().map((e) => (
-            <div key={e.id} className="tm-activity">
-              {e.actor ? <Avatar u={e.actor} size={22} /> : <span className="tm-sys-dot" />}
-              <div><b>{e.actor?.name ?? "System"}</b> {e.action.replace(/_/g, " ")}{e.toStage && e.toStage !== e.fromStage ? ` → ${STAGE[e.toStage as keyof typeof STAGE]?.label}` : ""}{e.note ? `: ${e.note}` : ""}<small>{fmtDateTime(e.at)}</small></div>
-            </div>
-          ))
+          <div className="tm-act-list">
+            {[...events].reverse().map((e) => {
+              const actionMap: Record<string, string> = {
+                import: "imported from calendar",
+                assign: "assigned",
+                start: "started",
+                submit: "submitted",
+                auto: "moved to",
+                approve: "approved",
+                client_approve: "approved as client",
+                send_to_client: "sent to client",
+                posted: "posted",
+              };
+              const verb = actionMap[e.action] ?? e.action.replace(/_/g, " ");
+              const stageName = e.toStage && e.toStage !== e.fromStage ? STAGE[e.toStage as keyof typeof STAGE]?.label : null;
+              return (
+                <div key={e.id} className="tm-activity">
+                  {e.actor ? <Avatar u={e.actor} size={28} /> : <span className="tm-sys-dot" />}
+                  <div className="tm-act-body">
+                    <div className="tm-act-line">
+                      <b>{e.actor?.name ?? "System"}</b> {verb}
+                      {stageName && <> → <span className="tm-act-chip">{stageName}</span></>}
+                    </div>
+                    {e.note && <div className="tm-act-note">{e.note}</div>}
+                    <small className="tm-act-time">{fmtDateTime(e.at)}</small>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
       {tab === "comments" && (
-        <div className="tm-composer">
+        <div className="cmp-wrap">
           {options.length > 0 && (
             <ul className="tm-mentions" role="listbox" aria-label="Mention someone">
               {options.map((u) => <li key={u.id}><button type="button" onClick={() => mention(u)}><Avatar u={u} size={20} />{u.name}<small>{u.designation ?? u.role}</small></button></li>)}
             </ul>
           )}
-          <label className="cc-sr-only" htmlFor="tm-comment">Write a comment</label>
-          <textarea id="tm-comment" ref={box} rows={2} placeholder="Write a comment… use @ to mention" value={text} onChange={(e) => onType(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !options.length) { e.preventDefault(); send(); } }} />
-          {files.length > 0 && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
-          <div className="tm-composer-bar">
-            <label className="cc-icon-btn cc-ghost" aria-label="Attach file" title="Attach"><Icon name="clip" size={16} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>
-            <button type="button" className="cc-icon-btn cc-ghost" aria-label="Mention someone" onClick={() => { onType(text + (text.endsWith(" ") || !text ? "@" : " @")); box.current?.focus(); }}>@</button>
-            <span className="cc-spacer" />
-            <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={busy || (!text.trim() && !files.length)} onClick={send}>Comment</button>
+          <div className="cmp">
+            <label htmlFor="cmp-input" className="cc-sr-only">Comment</label>
+            <textarea
+              id="cmp-input"
+              ref={box}
+              className="cmp-input"
+              placeholder="Write a comment… use @ to mention"
+              value={text}
+              onChange={(e) => onType(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && (text.trim() || files.length)) { e.preventDefault(); send(); } }}
+              data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"
+            />
+            {files.length > 0 && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
+            <div className="cmp-bar">
+              <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>
+              <button type="button" className="cmp-icon" aria-label="Mention someone" onClick={() => { onType(text + (text.endsWith(" ") || !text ? "@" : " @")); box.current?.focus(); }}>@</button>
+              <span className="cmp-spacer" />
+              <span className="cmp-hint">Ctrl + Enter</span>
+              <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !files.length)} onClick={send}>Comment</button>
+            </div>
           </div>
         </div>
       )}

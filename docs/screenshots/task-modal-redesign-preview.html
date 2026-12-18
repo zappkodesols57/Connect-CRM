@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task modal redesign preview</title>
+<style>
+  :root {
+    --indigo: #4f46e5; --indigo-600: #4338ca; --indigo-50: #eef2ff; --indigo-100: #e0e7ff;
+    --ink: #101828; --text: #344054; --muted: #667085; --faint: #98a2b3;
+    --line: #eaecf0; --field: #d0d5dd; --soft: #f9fafb; --soft-2: #f2f4f7;
+    --green: #12b76a; --green-700: #067647; --green-50: #ecfdf3;
+    --amber-700: #b54708; --amber-50: #fffaeb;
+    --red-700: #b42318; --red-50: #fef3f2;
+    --violet-700: #5925dc; --violet-50: #f4f3ff;
+    --glow: 0 0 0 4px rgb(99 102 241 / .16), 0 6px 20px -6px rgb(79 70 229 / .35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px;
+    background: rgb(16 24 40 / .55);
+    font-family: Inter, system-ui, -apple-system, sans-serif; color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  button, input, select, textarea { font-family: inherit; }
+
+  /* ---------- modal shell ---------- */
+  .modal {
+    width: min(1280px, 100%); height: min(880px, calc(100vh - 48px));
+    background: #fff; border-radius: 20px; overflow: hidden;
+    display: grid; grid-template-rows: auto 1fr;
+    box-shadow: 0 24px 48px -12px rgb(16 24 40 / .28);
+  }
+  .m-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 20px 14px 24px; border-bottom: 1px solid var(--line);
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); min-width: 0; }
+  .crumbs b { color: var(--ink); font-weight: 600; }
+  .crumbs .sep { color: #d0d5dd; }
+  .crumbs a { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 2px 4px; }
+  .crumbs a:hover { color: var(--indigo); background: var(--indigo-50); }
+  .head-right { display: flex; align-items: center; gap: 8px; }
+  .task-id {
+    font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted);
+    background: var(--soft-2); padding: 6px 8px; border-radius: 6px; letter-spacing: .02em;
+  }
+  .m-body { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
+  .main { overflow-y: auto; padding: 24px 32px 40px; scrollbar-gutter: stable; }
+  .side { border-left: 1px solid var(--line); background: #fcfcfd; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 14px; border: 1px solid var(--field); border-radius: 10px;
+    background: #fff; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 1px 2px rgb(16 24 40 / .05); transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn:hover { background: var(--soft); border-color: #98a2b3; }
+  .btn-primary { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+  .btn-primary:hover { background: var(--indigo-600); border-color: var(--indigo-600); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-lg { height: 44px; padding: 0 18px; font-size: 14px; border-radius: 12px; }
+  .icon-btn {
+    display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+    border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn:hover { background: var(--soft-2); color: var(--ink); }
+  :is(.btn, .icon-btn, .tab, .chip-link, .dropzone, a):focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+  /* ---------- chips & pills ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px;
+    border: 1px solid var(--line); border-radius: 999px; background: #fff;
+    font-size: 13px; color: var(--text); font-weight: 500;
+  }
+  .chip .muted { color: var(--muted); }
+  .chip-link { text-decoration: none; padding-left: 10px; }
+  .chip-link:hover { border-color: var(--field); background: var(--soft); }
+  .chip-link svg { width: 15px; height: 15px; color: #079455; }
+  .brand {
+    display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+    color: #fff; font-size: 10px; font-weight: 700; flex: none;
+  }
+  .gb { background: #15803d; } .bh { background: #9a3412; }
+  .title { margin: 0 0 14px; font: 700 28px/1.2 "Space Grotesk", Inter, sans-serif; letter-spacing: -.01em; }
+  .status-row { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+    border-radius: 999px; background: var(--violet-50); color: var(--violet-700);
+    font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    border: 1px solid #d9d6fe;
+  }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: #7a5af8; }
+  .live-link { display: inline-flex; align-items: center; gap: 6px; color: var(--indigo); font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 6px; }
+  .live-link:hover { text-decoration: underline; }
+  .live-link svg { width: 14px; height: 14px; }
+  .count {
+    display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 7px; margin-left: 8px;
+    border-radius: 999px; background: var(--soft-2); color: var(--text); font-size: 12px; font-weight: 600;
+  }
+  .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .tag-green { background: var(--green-50); color: var(--green-700); }
+  .tag-amber { background: var(--amber-50); color: var(--amber-700); }
+  .tag-red { background: var(--red-50); color: var(--red-700); }
+
+  /* ---------- stepper ---------- */
+  .stepper {
+    display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
+    padding: 18px 12px 16px; margin-bottom: 24px;
+    border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(#fff, #fcfcfd);
+  }
+  .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .step::before {
+    content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: var(--line); z-index: 0;
+  }
+  .step:first-child::before { display: none; }
+  .step.done::before, .step.current::before { background: var(--green); }
+  .dot {
+    position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px;
+    border-radius: 50%; border: 2px solid var(--field); background: #fff; color: var(--muted); font-size: 12px; font-weight: 700;
+  }
+  .dot svg { width: 14px; height: 14px; }
+  .step.done .dot { background: var(--green); border-color: var(--green); color: #fff; }
+  .step.current .dot { background: var(--indigo); border-color: var(--indigo); color: #fff; box-shadow: 0 0 0 5px var(--indigo-100); }
+  .step span { font-size: 12px; line-height: 1.3; color: var(--muted); font-weight: 500; }
+  .step.current span { color: var(--indigo); font-weight: 700; }
+
+  /* ---------- properties ---------- */
+  .props {
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px;
+    padding: 6px 18px; margin-bottom: 28px; border: 1px solid var(--line); border-radius: 16px;
+  }
+  .prop { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid #f2f4f7; }
+  .prop:nth-last-child(-n+2) { border-bottom: 0; }
+  .prop:nth-child(odd):nth-last-child(1) { border-bottom: 0; }
+  .prop-k { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+  .prop-k svg { width: 17px; height: 17px; color: var(--faint); flex: none; }
+  .prop-v { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--ink); font-weight: 500; min-width: 0; }
+  .av { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+  .av-sm { width: 22px; height: 22px; font-size: 9px; }
+  .person { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 3px; border-radius: 999px; background: var(--soft-2); }
+  .add-person { width: 28px; height: 28px; border: 1px dashed var(--field); border-radius: 50%; background: #fff; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .add-person:hover { border-color: var(--indigo); color: var(--indigo); }
+  .meter { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .meter-bar { flex: 1; max-width: 120px; height: 6px; border-radius: 99px; background: var(--soft-2); overflow: hidden; }
+  .meter-bar i { display: block; height: 100%; width: 100%; background: #f79009; border-radius: 99px; }
+
+  /* select field */
+  .select { position: relative; display: inline-flex; align-items: center; }
+  .select select {
+    appearance: none; height: 36px; min-width: 140px; padding: 0 36px 0 30px;
+    border: 1px solid var(--field); border-radius: 10px; background: #fff; color: var(--ink);
+    font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgb(16 24 40 / .05);
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .select.no-dot select { padding-left: 12px; }
+  .select select:hover { border-color: #98a2b3; }
+  .select select:focus { outline: none; border-color: #6366f1; box-shadow: var(--glow); }
+  .select .pdot { position: absolute; left: 12px; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; }
+  .select .chev { position: absolute; right: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+
+  /* ---------- sections ---------- */
+  .section { margin-bottom: 28px; }
+  .s-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-height: 36px; }
+  .s-head h3 { display: flex; align-items: center; margin: 0; font-size: 16px; font-weight: 600; }
+  .s-sub { color: var(--muted); font-size: 13px; }
+
+  /* fields */
+  .field {
+    display: block; width: 100%; padding: 12px 14px;
+    border: 1px solid var(--field); border-radius: 12px; background: #fff; color: var(--ink);
+    font: 400 15px/1.6 Inter, system-ui, sans-serif; box-shadow: 0 1px 2px rgb(16 24 40 / .05);
+    transition: border-color .18s, box-shadow .18s; outline: none;
+  }
+  textarea.field { resize: vertical; min-height: 84px; }
+  input.field { height: 44px; padding-top: 0; padding-bottom: 0; }
+  .field::placeholder { color: var(--faint); }
+  .field:hover { border-color: #98a2b3; }
+  .field:focus { border-color: #6366f1; box-shadow: var(--glow); }
+  .field.is-error, .field.is-error:focus { border-color: #f04438; box-shadow: 0 0 0 4px rgb(240 68 56 / .14); }
+  .edit-bar { display: none; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .editing .edit-bar { display: flex; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .hint b { color: var(--text); font-weight: 600; }
+  .ccount.over { color: #d92d20; font-weight: 600; }
+  .saved { display: none; align-items: center; gap: 6px; margin-top: 8px; color: var(--green-700); font-size: 13px; font-weight: 500; }
+  .saved.show { display: flex; }
+  .saved svg { width: 15px; height: 15px; }
+
+  .sheet { display: grid; grid-template-columns: 140px 1fr; gap: 10px 16px; padding: 14px 16px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: 14px; }
+  .sheet dt { color: var(--muted); } .sheet dd { margin: 0; color: var(--ink); }
+
+  .link-form { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 10px; }
+  .link-list { display: grid; gap: 8px; margin-top: 10px; }
+  .link-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .link-item .ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--indigo-50); color: var(--indigo); flex: none; }
+  .link-item .ic svg { width: 16px; height: 16px; }
+  .link-item a { color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; }
+  .link-item a:hover { color: var(--indigo); }
+  .link-item small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .link-item .icon-btn { margin-left: auto; }
+  .err { color: #d92d20; font-size: 12px; margin-top: 6px; display: none; }
+
+  .dropzone {
+    display: flex; align-items: center; gap: 14px; width: 100%; padding: 18px 20px;
+    border: 1.5px dashed var(--field); border-radius: 14px; background: var(--soft); cursor: pointer; text-align: left;
+    transition: border-color .15s, background-color .15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--indigo); background: var(--indigo-50); }
+  .dz-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #fff; border: 1px solid var(--line); color: var(--indigo); flex: none; }
+  .dz-ic svg { width: 20px; height: 20px; }
+  .dropzone strong { display: block; font-size: 14px; color: var(--ink); }
+  .dropzone strong u { color: var(--indigo); text-decoration: none; }
+  .dropzone small { color: var(--muted); font-size: 12px; }
+  .media-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .media { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; background: var(--soft-2); font-size: 13px; }
+
+  .work {
+    display: flex; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px;
+    border-left: 3px solid var(--green);
+  }
+  .ver { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--indigo-50); color: var(--indigo); font-weight: 700; flex: none; }
+  .work-main { flex: 1; min-width: 0; }
+  .work-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .work-top b { font-size: 14px; }
+  .work-top .when { color: var(--muted); font-weight: 400; }
+  .work p { margin: 4px 0 10px; color: var(--text); font-size: 14px; }
+  .file-link { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .file-link:hover { border-color: var(--field); background: var(--soft); }
+  .file-link svg { width: 14px; height: 14px; }
+
+  /* timeline */
+  .timeline { position: relative; margin: 0; padding: 0; list-style: none; }
+  .tl { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 14px; padding-bottom: 18px; }
+  .tl::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: #a6f4c5; }
+  .tl:last-child::before { display: none; }
+  .tl-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: #fff; }
+  .tl-dot svg { width: 14px; height: 14px; }
+  .tl-title { font-size: 14px; font-weight: 600; line-height: 28px; }
+  .tl-title .stage { margin-left: 6px; font-weight: 500; color: var(--muted); }
+  .tl-who { font-size: 13px; color: var(--muted); }
+  .tl-note { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 13px; color: var(--text); word-break: break-all; }
+  .tl-time { text-align: right; font-size: 13px; color: var(--text); font-weight: 500; line-height: 28px; white-space: nowrap; }
+  .tl-time .tag { margin-top: 2px; background: var(--soft-2); color: var(--muted); font-weight: 500; }
+
+  /* table */
+  .table { width: 100%; border: 1px solid var(--line); border-radius: 14px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 14px; }
+  .table th { text-align: left; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .table td { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .table tr:last-child td { border-bottom: 0; }
+  .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table tfoot td { background: var(--soft); font-weight: 600; }
+
+  /* ---------- side panel ---------- */
+  .tabs { display: flex; gap: 4px; padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
+  .tab {
+    display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted);
+    font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 8px 8px 0 0;
+  }
+  .tab:hover { color: var(--ink); background: var(--soft-2); }
+  .tab[aria-selected="true"] { color: var(--indigo); border-bottom-color: var(--indigo); }
+  .tab .count { margin-left: 0; }
+  .tab[aria-selected="true"] .count { background: var(--indigo-50); color: var(--indigo); }
+  .panel { overflow-y: auto; padding: 16px; min-height: 0; }
+  .panel[hidden] { display: none; }
+  .sysline { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+  .sysline::before, .sysline::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .sysline span { white-space: nowrap; }
+  .sysline b { color: var(--text); font-weight: 600; }
+  .comment { display: flex; gap: 10px; margin: 6px 0 16px; }
+  .bubble { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px 12px 12px 12px; background: #fff; font-size: 14px; color: var(--text); line-height: 1.5; }
+  .bubble .meta { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .bubble .meta b { color: var(--ink); }
+  .mention { color: var(--indigo); font-weight: 600; background: var(--indigo-50); border-radius: 4px; padding: 0 3px; }
+  .empty { margin: 6px 0 18px; padding: 16px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; }
+
+  .act { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; position: relative; }
+  .act::before { content: ""; position: absolute; left: 13px; top: 40px; bottom: -6px; width: 2px; background: var(--line); }
+  .act:last-child::before { display: none; }
+  .act .av { width: 28px; height: 28px; }
+  .act p { margin: 0; font-size: 13px; color: var(--text); line-height: 1.5; }
+  .act p b { color: var(--ink); }
+  .act .to { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin-left: 2px; border-radius: 999px; background: var(--soft-2); color: var(--text); font-size: 12px; font-weight: 600; }
+  .act .note { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); font-size: 12.5px; word-break: break-all; }
+  .act time { display: block; margin-top: 2px; font-size: 12px; color: var(--faint); }
+
+  .composer { padding: 12px 16px 16px; border-top: 1px solid var(--line); background: #fff; }
+  .composer-box {
+    border: 1px solid var(--field); border-radius: 14px; background: #fff;
+    box-shadow: 0 1px 2px rgb(16 24 40 / .05); transition: border-color .18s, box-shadow .18s;
+  }
+  .composer-box:hover { border-color: #98a2b3; }
+  .composer-box:focus-within { border-color: #6366f1; box-shadow: var(--glow); }
+  .composer textarea { display: block; width: 100%; min-height: 76px; max-height: 180px; padding: 12px 14px 4px; border: 0; outline: 0; resize: none; background: transparent; font-size: 14px; line-height: 1.5; color: var(--ink); }
+  .composer textarea::placeholder { color: var(--faint); }
+  .composer-bar { display: flex; align-items: center; gap: 2px; padding: 6px 8px 8px; }
+  .composer-bar .grow { flex: 1; }
+  .composer-bar .hint { margin-right: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 10px); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---------- responsive ---------- */
+  .crumbs > * { flex: none; }
+  .crumbs .day { white-space: nowrap; }
+  .chip { max-width: 100%; min-width: 0; }
+  .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .table-wrap { overflow-x: auto; border-radius: 14px; }
+
+  /* laptop / tablet landscape: panel goes under the main column, whole modal scrolls */
+  @media (max-width: 1100px) {
+    body { padding: 16px; align-items: flex-start; }
+    .modal { height: auto; min-height: calc(100vh - 32px); display: block; overflow: visible; }
+    .m-head { position: sticky; top: 0; z-index: 5; background: #fff; border-radius: 20px 20px 0 0; }
+    .m-body { display: block; }
+    .main { overflow: visible; padding: 24px 24px 32px; }
+    .side { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; display: block; }
+    .panel { max-height: 420px; }
+    .composer { border-radius: 0 0 20px 20px; }
+    .stepper { overflow-x: auto; grid-template-columns: repeat(10, minmax(84px, 1fr)); scroll-snap-type: x proximity; scrollbar-width: thin; }
+    .step { scroll-snap-align: center; }
+  }
+
+  /* tablet portrait */
+  @media (max-width: 860px) {
+    .props { grid-template-columns: 1fr; padding: 4px 16px; }
+    .prop, .prop:nth-last-child(2) { border-bottom: 1px solid #f2f4f7; }
+    .prop:last-child { border-bottom: 0; }
+    .link-form { grid-template-columns: 1fr 1fr; }
+    .link-form .btn { grid-column: 1 / -1; }
+  }
+
+  /* phones: full-screen sheet */
+  @media (max-width: 600px) {
+    body { padding: 0; background: #fff; }
+    .modal { width: 100%; min-height: 100vh; border-radius: 0; box-shadow: none; }
+    .m-head { border-radius: 0; padding: 10px 12px 10px 16px; gap: 8px; }
+    .crumbs { font-size: 13px; gap: 6px; overflow: hidden; }
+    .crumbs .hide-sm { display: none; }
+    .task-id { display: none; }
+    .btn-copy span { display: none; }
+    .btn-copy { width: 36px; padding: 0; }
+    .main { padding: 18px 16px 24px; }
+    .chips { flex-direction: column; align-items: flex-start; }
+    .title { font-size: 22px; }
+    .status-row { flex-wrap: wrap; gap: 10px; }
+    .stepper { margin: 0 -16px 20px; border-radius: 0; border-left: 0; border-right: 0; padding: 16px 8px 12px; }
+    .prop { grid-template-columns: 108px minmax(0, 1fr); gap: 10px; min-height: 48px; padding: 6px 0; }
+    .prop-k { font-size: 13px; gap: 8px; }
+    .prop-k svg { width: 16px; height: 16px; }
+    .select select { min-width: 0; width: 100%; }
+    .select { width: 100%; max-width: 200px; }
+    .meter { flex-wrap: wrap; row-gap: 4px; }
+    .s-head { flex-wrap: wrap; }
+    .s-head h3 { font-size: 15px; }
+    .field { font-size: 16px; }            /* 16px stops iOS from zooming on focus */
+    .composer textarea { font-size: 16px; }
+    .edit-bar { flex-direction: column; align-items: stretch; }
+    .edit-bar > div { justify-content: flex-end; }
+    .edit-bar .btn { flex: 1; height: 40px; }
+    .sheet { grid-template-columns: 1fr; gap: 2px; }
+    .sheet dd { margin-bottom: 8px; }
+    .link-form { grid-template-columns: 1fr; }
+    .dropzone { padding: 16px; }
+    .work { padding: 14px; gap: 12px; }
+    .ver { width: 38px; height: 38px; }
+    .work-top { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .tl { grid-template-columns: 28px minmax(0, 1fr); }
+    .tl-time { grid-column: 2; grid-row: 2; text-align: left; line-height: 1.5; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tl-time br { display: none; }
+    .tl-time .tag { margin: 0 0 0 6px; }
+    .tl > div:nth-child(2) { display: contents; }
+    .tl-title { grid-column: 2; line-height: 1.4; padding-top: 4px; }
+    .tl-who { grid-column: 2; }
+    .tl-note { grid-column: 2; }
+    .tl-title .stage { display: block; margin: 0; }
+    .tl-title .sep-dot { display: none; }
+    .table, .table tbody, .table tfoot { display: block; }
+    .table thead { display: none; }
+    .table tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    .table tfoot tr { background: var(--soft); border-bottom: 0; }
+    .table td { padding: 0; border: 0; }
+    .table tfoot td { background: none; }
+    .table .td-person { grid-column: 1; }
+    .table .td-dur { grid-column: 2; grid-row: 1; align-self: center; font-weight: 600; }
+    .table .td-when, .table .td-note { grid-column: 1; font-size: 13px; color: var(--muted); padding-left: 30px; }
+    .table .td-when::after { content: " ·"; }
+    .tabs { padding: 10px 12px 0; position: sticky; top: 57px; background: #fcfcfd; z-index: 4; }
+    .panel { max-height: none; padding: 14px 16px; }
+    .sysline span { white-space: normal; text-align: center; }
+    .composer { position: sticky; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 16px -8px rgb(16 24 40 / .12); }
+    .composer textarea { min-height: 48px; }
+    .composer-bar .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="taskTitle">
+
+  <!-- ========== header ========== -->
+  <header class="m-head">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span class="brand bh">BH</span>
+      <a href="#"><b>Brew Haven Café</b></a><span class="sep">/</span>
+      <a href="#" class="hide-sm">December 2026</a><span class="sep hide-sm">/</span>
+      <span class="day">2 Dec</span>
+    </nav>
+    <div class="head-right">
+      <span class="task-id">CRM-1022</span>
+      <button class="btn btn-copy" type="button" id="copyLink" aria-label="Copy link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+        <span>Copy link</span>
+      </button>
+      <button class="icon-btn" type="button" aria-label="Close" id="closeBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="m-body">
+    <!-- ========== main column ========== -->
+    <div class="main">
+      <div class="chips">
+        <span class="chip"><span class="brand gb">GB</span>Google Business <span class="muted">· Reel</span></span>
+        <a class="chip chip-link" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l4 4m0-4l-4 4M14 8h2M14 12h2M8 16h8"/></svg>
+          <span class="chip-text">brew_haven_cafe_december_2026_calendar.xlsx</span> <span class="muted" style="flex:none">· row 4</span>
+        </a>
+      </div>
+
+      <h1 class="title" id="taskTitle">Behind the bar: how we roast</h1>
+
+      <div class="status-row">
+        <span class="status"><i></i>Posted</span>
+        <a class="live-link" href="#">View live post
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        </a>
+      </div>
+
+      <ol class="stepper" aria-label="Task stage" id="stepper"></ol>
+
+      <!-- properties -->
+      <div class="props">
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>Assignees</div>
+          <div class="prop-v"><span class="person"><span class="av av-sm" style="background:#c1215b">NK</span>Neha Kapoor</span>
+            <button class="add-person" type="button" aria-label="Add assignee"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V9l9-6 9 6v12M9 21v-6h6v6"/></svg>Client</div>
+          <div class="prop-v"><span class="brand bh">BH</span>Brew Haven Café</div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Due date</div>
+          <div class="prop-v">30 Nov, 6:00 am <span class="tag tag-green">Done 8d early</span></div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>Post date</div>
+          <div class="prop-v">2 Dec, 10:00 am <span class="tag tag-green">Posted 28 Nov</span></div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><label for="priority">Priority</label></div>
+          <div class="prop-v">
+            <span class="select"><i class="pdot" id="pdot"></i>
+              <select id="priority"><option>Low</option><option selected>Normal</option><option>High</option><option>Urgent</option></select>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>
+          </div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Time tracked</div>
+          <div class="prop-v"><div class="meter">4h 1m <span style="color:var(--muted);font-weight:400">/ 3h est.</span><span class="meter-bar"><i></i></span><span class="tag tag-amber">+1h 1m</span></div></div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg><label for="ctype">Type</label></div>
+          <div class="prop-v">
+            <span class="select no-dot">
+              <select id="ctype"><option>Post</option><option selected>Reel</option><option>Carousel</option><option>Video</option><option>Story</option><option>Offer</option></select>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>
+          </div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Platform</div>
+          <div class="prop-v"><span class="brand gb">GB</span>Google Business</div>
+        </div>
+        <div class="prop">
+          <div class="prop-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Created by</div>
+          <div class="prop-v"><span class="person"><span class="av av-sm" style="background:#6941c6">RS</span>Riya Sharma</span><span style="color:var(--muted);font-weight:400">15 Dec 2026</span></div>
+        </div>
+      </div>
+
+      <!-- description -->
+      <section class="section" data-edit>
+        <div class="s-head"><h3><label for="desc">Description</label></h3></div>
+        <textarea class="field" id="desc" rows="3" placeholder="Add a brief for this task…">Hook: Behind the bar: how we roast
+Key message for Brew Haven Café — keep it short and friendly.</textarea>
+        <div class="edit-bar">
+          <span class="hint"><b>Ctrl + Enter</b> to save · <b>Esc</b> to cancel</span>
+          <div style="display:flex;gap:8px"><button class="btn" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save disabled>Save</button></div>
+        </div>
+        <div class="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>Description saved</div>
+      </section>
+
+      <!-- caption -->
+      <section class="section" data-edit data-limit="2200">
+        <div class="s-head">
+          <h3><label for="caption">Caption</label></h3>
+          <button class="btn" type="button" id="copyCaption">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span>Copy</span>
+          </button>
+        </div>
+        <textarea class="field" id="caption" rows="2" placeholder="Write a caption…">Behind the bar: how we roast ✨ #brew</textarea>
+        <div class="edit-bar">
+          <span class="hint"><span class="ccount">0 / 2200</span> · <b>Ctrl + Enter</b> to save · <b>Esc</b> to cancel</span>
+          <div style="display:flex;gap:8px"><button class="btn" type="button" data-cancel>Cancel</button><button class="btn btn-primary" type="button" data-save disabled>Save</button></div>
+        </div>
+        <div class="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>Caption saved</div>
+      </section>
+
+      <!-- calendar sheet -->
+      <section class="section">
+        <div class="s-head"><h3>From the calendar sheet</h3><span class="s-sub">Read-only · from row 4</span></div>
+        <dl class="sheet"><dt>Sr</dt><dd>2</dd><dt>Visuals</dt><dd>Brand colours, product close-up, logo bottom-right</dd></dl>
+      </section>
+
+      <!-- reference links -->
+      <section class="section">
+        <div class="s-head"><h3>Reference links<span class="count" id="linkCount">0</span></h3></div>
+        <form class="link-form" id="linkForm" novalidate>
+          <label class="sr" for="linkUrl">Link</label>
+          <input class="field" id="linkUrl" type="url" placeholder="Paste a link, e.g. https://instagram.com/p/…">
+          <label class="sr" for="linkTitle">Title</label>
+          <input class="field" id="linkTitle" type="text" placeholder="Title (optional)">
+          <button class="btn btn-primary btn-lg" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add
+          </button>
+        </form>
+        <div class="err" id="linkErr">Enter a full link starting with http:// or https://</div>
+        <div class="link-list" id="linkList"></div>
+      </section>
+
+      <!-- reference media -->
+      <section class="section">
+        <div class="s-head"><h3>Reference media<span class="count" id="mediaCount">0</span></h3></div>
+        <button class="dropzone" type="button" id="dropzone">
+          <span class="dz-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></span>
+          <span><strong>Drop files here or <u>browse</u></strong><small>Images, videos and PDFs · up to 100 MB each</small></span>
+        </button>
+        <input type="file" id="fileInput" multiple accept="image/*,video/*,application/pdf" hidden>
+        <div class="media-grid" id="mediaList"></div>
+      </section>
+
+      <!-- submitted work -->
+      <section class="section">
+        <div class="s-head"><h3>Submitted work<span class="count">1</span></h3></div>
+        <div class="work">
+          <span class="ver">v1</span>
+          <div class="work-main">
+            <div class="work-top"><b>Neha Kapoor <span class="when">· 22 Nov, 1:46 am</span></b><span class="tag tag-green">✓ Approved</span></div>
+            <p>v1 ready for review</p>
+            <a class="file-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>drive.google.com</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- pipeline -->
+      <section class="section">
+        <div class="s-head"><h3>Pipeline &amp; timeline</h3><span class="s-sub">Total so far: <b style="color:var(--ink)">10d 11h</b></span></div>
+        <ol class="timeline" id="timeline"></ol>
+      </section>
+
+      <!-- time logs -->
+      <section class="section" style="margin-bottom:0">
+        <div class="s-head"><h3>Time logs<span class="count">1</span></h3></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Person</th><th>When</th><th>Note</th><th class="num">Duration</th></tr></thead>
+          <tbody><tr>
+            <td class="td-person"><span class="person" style="background:none;padding:0"><span class="av av-sm" style="background:#c1215b">NK</span>Neha Kapoor</span></td>
+            <td class="td-when">21 Nov, 10:46 pm</td><td class="td-note">Design + edits</td><td class="num td-dur">4h 1m</td></tr></tbody>
+          <tfoot><tr><td colspan="3">Total <span style="color:var(--muted);font-weight:400">(estimate 3h)</span></td><td class="num">4h 1m</td></tr></tfoot>
+        </table></div>
+      </section>
+    </div>
+
+    <!-- ========== side panel ========== -->
+    <aside class="side">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-c" aria-selected="true" aria-controls="p-c">Comments <span class="count" id="cCount">0</span></button>
+        <button class="tab" role="tab" id="tab-a" aria-selected="false" aria-controls="p-a">Activity</button>
+      </div>
+      <div class="panel" id="p-c" role="tabpanel" aria-labelledby="tab-c">
+        <div id="cList"></div>
+        <div class="empty" id="cEmpty">No comments yet. Start the conversation below.</div>
+      </div>
+      <div class="panel" id="p-a" role="tabpanel" aria-labelledby="tab-a" hidden><div id="aList"></div></div>
+
+      <div class="composer">
+        <div class="composer-box">
+          <label class="sr" for="cText">Comment</label>
+          <textarea id="cText" placeholder="Write a comment… use @ to mention"></textarea>
+          <div class="composer-bar">
+            <button class="icon-btn" type="button" aria-label="Attach file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
+            <button class="icon-btn" type="button" aria-label="Mention someone" id="mentionBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></button>
+            <span class="grow"></span>
+            <span class="hint"><b>Ctrl + Enter</b></span>
+            <button class="btn btn-primary" type="button" id="cSend" disabled>Comment</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+  const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); };
+  const esc = (s) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* stepper */
+  const stages = ['Task created', 'Assigned', 'Working', 'Task done', '1st approval', '2nd approval', '3rd approval', 'Client approval', 'Client approved', 'Posted'];
+  const current = 9;
+  $('#stepper').innerHTML = stages.map((s, i) => {
+    const cls = i < current ? 'done' : i === current ? 'current' : '';
+    const mark = i < current ? check : i === current ? check : i + 1;
+    return `<li class="step ${cls}" ${i === current ? 'aria-current="step"' : ''}><span class="dot">${mark}</span><span>${s}</span></li>`;
+  }).join('');
+
+  const cur = document.querySelector('.step.current'), sp = $('#stepper');
+  const showCurrent = () => { if (sp.scrollWidth > sp.clientWidth) sp.scrollLeft = cur.getBoundingClientRect().left - sp.getBoundingClientRect().left + sp.scrollLeft - sp.clientWidth / 2 + cur.offsetWidth / 2; };
+  showCurrent(); addEventListener('resize', showCurrent);
+
+  /* timeline */
+  const tl = [
+    ['Imported from calendar', 'Task created', 'Riya Sharma', '18 Nov, 8:00 am', '', 'Imported from brew_haven_cafe_december_2026_calendar.xlsx (row 4)'],
+    ['Assigned', 'Assigned', 'Riya Sharma → Neha Kapoor', '19 Nov, 3:09 pm', '1d 7h'],
+    ['Started working', 'Working', 'Neha Kapoor', '20 Nov, 5:35 pm', '1d 2h'],
+    ['Task done — submitted', 'Task done', 'Neha Kapoor', '22 Nov, 1:46 am', '1d 8h'],
+    ['Sent for first approval', '1st approval', 'System', '23 Nov, 7:43 am', '1d 5h'],
+    ['Approved', '2nd approval', 'Riya Sharma', '24 Nov, 12:39 pm', '1d 4h'],
+    ['Approved', '3rd approval', 'Priya Menon', '25 Nov, 12:33 pm', '23h 54m', 'Looks good'],
+    ['Sent to client', 'Client approval', 'Manish', '26 Nov, 5:33 pm', '1d 4h'],
+    ['Client approved', 'Ready to post', 'Ananya Desai', '27 Nov, 9:57 pm', '1d 4h', 'Approved by client — ready to post'],
+    ['Posted', 'Posted', 'Priya Menon', '28 Nov, 7:18 pm', '21h 21m', 'https://www.instagram.com/p/demo22/'],
+  ];
+  $('#timeline').innerHTML = tl.map(([t, st, who, when, dur, note]) => `
+    <li class="tl"><span class="tl-dot">${check}</span>
+      <div><div class="tl-title">${t}${t !== st ? `<span class="stage"><span class="sep-dot">· </span>${st}</span>` : ''}</div>
+        <div class="tl-who">${who}</div>${note ? `<div class="tl-note">${note}</div>` : ''}</div>
+      <div class="tl-time">${when}${dur ? `<br><span class="tag">${dur}</span>` : ''}</div></li>`).join('');
+
+  /* activity */
+  const people = { PM: '#3e4784', AD: '#7a2e0e', M: '#c4320a', RS: '#6941c6', NK: '#c1215b', SY: '#98a2b3' };
+  const act = [
+    ['PM', 'Priya Menon', 'posted', 'Posted', '28 Nov, 7:18 pm', 'https://www.instagram.com/p/demo22/'],
+    ['AD', 'Ananya Desai', 'approved as client', 'Client approved', '27 Nov, 9:57 pm', 'Approved by client — ready to post'],
+    ['M', 'Manish', 'sent to client', 'Client approval', '26 Nov, 5:33 pm'],
+    ['PM', 'Priya Menon', 'approved', '3rd approval', '25 Nov, 12:33 pm', 'Looks good'],
+    ['RS', 'Riya Sharma', 'approved', '2nd approval', '24 Nov, 12:39 pm'],
+    ['SY', 'System', 'moved to', '1st approval', '23 Nov, 7:43 am'],
+    ['NK', 'Neha Kapoor', 'submitted', 'Task done', '22 Nov, 1:46 am'],
+    ['NK', 'Neha Kapoor', 'started', 'Working', '20 Nov, 5:35 pm'],
+    ['RS', 'Riya Sharma', 'assigned Neha Kapoor', 'Assigned', '19 Nov, 3:09 pm'],
+    ['RS', 'Riya Sharma', 'imported from calendar', 'Task created', '18 Nov, 8:00 am', 'brew_haven_cafe_december_2026_calendar.xlsx (row 4)'],
+  ];
+  $('#aList').innerHTML = act.map(([i, n, verb, to, when, note]) => `
+    <div class="act"><span class="av" style="background:${people[i]}">${i === 'SY' ? '⚙' : i}</span>
+      <p><b>${n}</b> ${verb} → <span class="to">${to}</span>${note ? `<span class="note">${note}</span>` : ''}<time>${when}</time></p></div>`).join('');
+
+  /* comments tab: stage changes as quiet system lines */
+  const sys = act.slice().reverse().filter(a => a[3] !== 'Task created').map(a => `<div class="sysline"><span><b>${a[1]}</b> → ${a[3]} · ${a[4]}</span></div>`).join('');
+  $('#cList').innerHTML = sys;
+
+  /* tabs */
+  const tabs = [['#tab-c', '#p-c'], ['#tab-a', '#p-a']];
+  tabs.forEach(([t, p]) => $(t).addEventListener('click', () => {
+    tabs.forEach(([t2, p2]) => { $(t2).setAttribute('aria-selected', t2 === t); $(p2).hidden = t2 !== t; });
+  }));
+
+  /* editable sections */
+  document.querySelectorAll('[data-edit]').forEach(sec => {
+    const ta = $('textarea', sec), save = $('[data-save]', sec), cancel = $('[data-cancel]', sec);
+    const cnt = $('.ccount', sec), saved = $('.saved', sec), limit = +sec.dataset.limit || 0;
+    let original = ta.value;
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+    const refresh = () => {
+      const over = limit && ta.value.length > limit;
+      if (cnt) { cnt.textContent = ta.value.length + ' / ' + limit; cnt.classList.toggle('over', !!over); }
+      ta.classList.toggle('is-error', !!over);
+      save.disabled = !!over || ta.value === original;
+    };
+    const close = () => { sec.classList.remove('editing'); ta.blur(); };
+    ta.addEventListener('focus', () => { sec.classList.add('editing'); saved.classList.remove('show'); refresh(); });
+    ta.addEventListener('input', () => { grow(); refresh(); });
+    ta.addEventListener('blur', () => setTimeout(() => { if (!sec.contains(document.activeElement) && ta.value === original) sec.classList.remove('editing'); }, 0));
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !save.disabled) { e.preventDefault(); save.click(); }
+    });
+    cancel.onclick = () => { ta.value = original; grow(); refresh(); close(); };
+    save.onclick = () => { original = ta.value; refresh(); close(); saved.classList.add('show'); setTimeout(() => saved.classList.remove('show'), 2000); };
+    grow(); refresh();
+  });
+
+  $('#copyCaption').onclick = async (e) => {
+    try { await navigator.clipboard.writeText($('#caption').value); } catch {}
+    const s = $('span', e.currentTarget); s.textContent = 'Copied'; setTimeout(() => s.textContent = 'Copy', 1500);
+  };
+  $('#copyLink').onclick = async () => { try { await navigator.clipboard.writeText(location.href + '#CRM-1022'); } catch {} toast('Task link copied'); };
+  $('#closeBtn').onclick = () => toast('Modal would close here');
+
+  /* priority colour */
+  const pc = { Low: '#98a2b3', Normal: '#2e90fa', High: '#f79009', Urgent: '#f04438' };
+  const pr = $('#priority'), paint = () => $('#pdot').style.background = pc[pr.value];
+  pr.onchange = paint; paint();
+
+  /* reference links */
+  let links = 0;
+  $('#linkForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const u = $('#linkUrl'), t = $('#linkTitle');
+    let ok = false; try { ok = /^https?:$/.test(new URL(u.value.trim()).protocol); } catch {}
+    u.classList.toggle('is-error', !ok); $('#linkErr').style.display = ok ? 'none' : 'block';
+    if (!ok) { u.focus(); return; }
+    const url = u.value.trim(), host = new URL(url).hostname.replace(/^www\./, '');
+    const row = document.createElement('div'); row.className = 'link-item';
+    row.innerHTML = `<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span>
+      <div style="min-width:0"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(t.value.trim() || host)}</a><small>${esc(host)}</small></div>
+      <button class="icon-btn" type="button" aria-label="Remove link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    $('button', row).onclick = () => { row.remove(); $('#linkCount').textContent = --links; };
+    $('#linkList').append(row); $('#linkCount').textContent = ++links;
+    u.value = ''; t.value = '';
+  });
+  $('#linkUrl').addEventListener('input', e => { e.target.classList.remove('is-error'); $('#linkErr').style.display = 'none'; });
+
+  /* reference media */
+  const dz = $('#dropzone'), fi = $('#fileInput');
+  let media = 0;
+  const addFiles = (files) => [...files].forEach(f => {
+    const m = document.createElement('span'); m.className = 'media'; m.textContent = f.name;
+    $('#mediaList').append(m); $('#mediaCount').textContent = ++media;
+  });
+  dz.onclick = () => fi.click();
+  fi.onchange = () => { addFiles(fi.files); fi.value = ''; };
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+  dz.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+  /* comments */
+  const ct = $('#cText'), cs = $('#cSend');
+  let comments = 0;
+  ct.addEventListener('input', () => { cs.disabled = !ct.value.trim(); });
+  ct.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !cs.disabled) { e.preventDefault(); cs.click(); } });
+  $('#mentionBtn').onclick = () => { ct.focus(); ct.setRangeText('@', ct.selectionStart, ct.selectionEnd, 'end'); ct.dispatchEvent(new Event('input')); };
+  cs.onclick = () => {
+    const html = esc(ct.value.trim()).replace(/@(\w+)/g, '<span class="mention">@$1</span>').replace(/\n/g, '<br>');
+    const c = document.createElement('div'); c.className = 'comment';
+    c.innerHTML = `<span class="av" style="background:#6941c6">RS</span><div class="bubble"><span class="meta"><b>Riya Sharma</b> · just now</span>${html}</div>`;
+    $('#cList').append(c); $('#cEmpty')?.remove(); $('#cCount').textContent = ++comments;
+    ct.value = ''; cs.disabled = true; $('#p-c').scrollTop = 1e6;
+  };
+})();
+</script>
+</body>
+</html>

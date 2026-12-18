@@ -17,12 +17,36 @@ const PRIORITY: Record<Priority, { label: string; color: string }> = {
 };
 
 /** ClickUp-style task modal. Opened with ?task=ID on any page. */
-const timeLeft = (iso: string) => {
-  const mins = Math.floor((new Date(iso).getTime() - Date.now()) / 60000);
-  const abs = Math.abs(mins);
-  const d = Math.floor(abs / 1440), h = Math.floor((abs % 1440) / 60), m = abs % 60;
-  const span = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
-  return mins <= 0 ? `Overdue by ${span}` : `${span} left`;
+const spanDaysHours = (ms: number) => {
+  const mins = Math.max(1, Math.floor(Math.abs(ms) / 60000));
+  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  return d > 0 ? `${d}d${h > 0 ? ` ${h}h` : ""}` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+};
+
+const dueBadge = (task: TaskDetail) => {
+  if (!task.dueAt) return null;
+  const dueMs = new Date(task.dueAt).getTime();
+  const isDone = ["task_done", "approval_1", "approval_2", "ready_for_client", "client_approval", "approved", "posted"].includes(task.stage);
+  if (isDone) {
+    const doneMs = new Date(task.stageChangedAt || Date.now()).getTime();
+    const diff = dueMs - doneMs;
+    return diff >= 0
+      ? { cls: "tm-badge-green", text: `Done ${spanDaysHours(diff)} early` }
+      : { cls: "tm-badge-amber", text: `Done ${spanDaysHours(diff)} late` };
+  }
+  const diff = dueMs - Date.now();
+  return diff <= 0
+    ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` }
+    : { cls: "tm-badge-grey", text: `Due in ${spanDaysHours(diff)}` };
+};
+
+const postBadge = (task: TaskDetail) => {
+  if (!task.postAt) return null;
+  if (task.stage === "posted") {
+    return { cls: "tm-badge-green", text: `Posted ${fmtDateTime(task.postAt)}` };
+  }
+  const diff = new Date(task.postAt).getTime() - Date.now();
+  return diff <= 0 ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` } : null;
 };
 
 export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) {
@@ -31,9 +55,36 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [time, setTime] = useState<TimePayload | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Action | null>(null);
-  const [sideOpen, setSideOpen] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1100px)").matches);
+  const [activeTab, setActiveTab] = useState<"details" | "comments" | "activity">(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "comments" || t === "activity") return t;
+    return typeof window !== "undefined" && window.matchMedia("(max-width: 1100px)").matches ? "details" : "comments";
+  });
+  const tabScrollRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1100px)");
+    const onChange = () => {
+      setIsNarrow(mq.matches);
+      if (!mq.matches) setActiveTab((prev) => (prev === "details" ? "comments" : prev));
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const switchTab = (next: "details" | "comments" | "activity", focusComposer = false) => {
+    if (ref.current) tabScrollRef.current[activeTab] = ref.current.scrollTop;
+    setActiveTab(next);
+    requestAnimationFrame(() => {
+      if (ref.current) ref.current.scrollTop = tabScrollRef.current[next] ?? 0;
+      if (focusComposer) setTimeout(() => document.getElementById("cmp-input")?.focus(), 100);
+    });
+  };
+  const [sideOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -89,35 +140,53 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
             {task ? (
               <>
                 <ClientDot c={task.client} />
-                {internal ? <Link to={`/clients/${task.client.id}`} onClick={onClose}><b>{task.client.name}</b></Link> : <b>{task.client.name}</b>}
-                <span>/</span>
-                {internal ? <Link to={`/clients/${task.client.id}/calendar/${task.date.slice(0, 7)}`} onClick={onClose}>{monthLabel(task.date.slice(0, 7))}</Link> : <span>{monthLabel(task.date.slice(0, 7))}</span>}
+                {internal ? <Link to={`/clients/${task.client.id}`} className="tm-crumb-client" onClick={onClose}><b>{task.client.name}</b></Link> : <b className="tm-crumb-client">{task.client.name}</b>}
+                <span className="tm-hide-sm">/</span>
+                <span className="tm-hide-sm">{internal ? <Link to={`/clients/${task.client.id}/calendar/${task.date.slice(0, 7)}`} onClick={onClose}>{monthLabel(task.date.slice(0, 7))}</Link> : <span>{monthLabel(task.date.slice(0, 7))}</span>}</span>
                 <span>/</span><span>{fmtDate(task.date, { day: "numeric", month: "short" })}</span>
               </>
             ) : <span>Loading…</span>}
           </div>
           <span className="cc-spacer" />
           {task && <span className="tm-code">{task.code}</span>}
-          {task && <button className="cc-btn cc-btn-sm tm-hide-sm" onClick={() => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?task=${id}`); toast("Link copied"); }}><Icon name="copy" size={15} />Copy link</button>}
-          {internal && <button className="cc-icon-btn cc-ghost tm-side-btn" aria-label="Comments" onClick={() => setSideOpen((o) => !o)}><Icon name="message" /></button>}
+          {task && <button className="cc-btn cc-btn-sm tm-hide-sm" onClick={() => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?task=${id}`); toast("Task link copied"); }}><Icon name="link" size={15} />Copy link</button>}
           <button className="cc-icon-btn cc-ghost" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
         </div>
 
+        {isNarrow && internal && (
+          <div className="mtabs" role="tablist" aria-label="Task sections" onKeyDown={(e) => {
+            const order: ("details" | "comments" | "activity")[] = ["details", "comments", "activity"];
+            const idx = order.indexOf(activeTab);
+            if (e.key === "ArrowRight") { e.preventDefault(); switchTab(order[(idx + 1) % 3]); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); switchTab(order[(idx + 2) % 3]); }
+            else if (e.key === "Home") { e.preventDefault(); switchTab("details"); }
+            else if (e.key === "End") { e.preventDefault(); switchTab("activity"); }
+          }}>
+            <button type="button" role="tab" id="tab-details" aria-selected={activeTab === "details"} aria-controls="panel-details" onClick={() => switchTab("details")}>Details</button>
+            <button type="button" role="tab" id="tab-comments" aria-selected={activeTab === "comments"} aria-controls="panel-comments" onClick={() => switchTab("comments")}>Comments</button>
+            <button type="button" role="tab" id="tab-activity" aria-selected={activeTab === "activity"} aria-controls="panel-activity" onClick={() => switchTab("activity")}>Activity</button>
+          </div>
+        )}
         {error ? <div className="tm-pad"><ErrorBox message={error} onRetry={load} /></div> : !task ? <div className="tm-pad"><Skeleton rows={8} /></div> : (
           <div className={`tm-body${internal ? "" : " tm-body-client"}${sideOpen ? " tm-side-open" : ""}`}>
-            <div className="tm-main">
-              <div className="tm-type-row">
-                <div className="cc-row cc-gap-sm" style={{ flexWrap: "wrap" }}>
-                  {(task.platforms?.length ? task.platforms : [task.platform]).map((p) => (
-                    <span key={p} className="tm-chip" style={{ gap: 6 }}>
-                      <PlatformBadge p={p} />
-                      <span>{PLATFORM[p].name}</span>
-                      <span>· {(task.contentTypes?.length ? task.contentTypes : [task.contentType]).map(typeLabel).join(", ")}</span>
-                    </span>
-                  ))}
-                </div>
-                {task.occasion && <span className="tm-chip">🎉 {task.occasion}</span>}
-                {task.source && <span className="tm-chip" title={`Row ${task.source.row}`}><Icon name="file" size={14} />{task.source.fileName} · row {task.source.row}</span>}
+            {(!isNarrow || !internal || activeTab === "details") && (
+              <div id={isNarrow ? "panel-details" : "tm-details-panel"} role={isNarrow && internal ? "tabpanel" : undefined} aria-labelledby={isNarrow && internal ? "tab-details" : undefined} className="tm-main">
+              <div className="task-chips">
+                {(task.platforms?.length ? task.platforms : [task.platform]).map((p) => (
+                  <span key={p} className="task-chip">
+                    <PlatformBadge p={p} />
+                    <span>{PLATFORM[p].name}</span>
+                    <span className="chip-muted">· {(task.contentTypes?.length ? task.contentTypes : [task.contentType]).map(typeLabel).join(", ")}</span>
+                  </span>
+                ))}
+                {task.occasion && <span className="task-chip">🎉 {task.occasion}</span>}
+                {task.source && (
+                  <span className="task-chip task-chip--link" title={`Row ${task.source.row}`}>
+                    <Icon name="file" size={15} />
+                    <span className="chip-text">{task.source.fileName}</span>
+                    <span className="chip-muted">· row {task.source.row}</span>
+                  </span>
+                )}
               </div>
 
               <InlineTitle task={task} editable={canEditAll} onSave={(title) => save({ title })} />
@@ -129,11 +198,11 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
               <Fields task={task} time={time} canEdit={canEditAll} isAssignee={isAssignee} internal={internal} onSave={save} onTime={setTime} />
 
               <Section title="Description">
-                <EditableText value={task.description} editable={canEditText} placeholder="Add a brief, script or notes…" onSave={(description) => save({ description })} />
+                <EditableText id="tm-description" value={task.description} editable={canEditText} placeholder="Add a brief, script or notes…" onSave={(description) => save({ description })} />
               </Section>
 
-              <Section title="Caption" right={task.caption ? <button className="cc-btn cc-btn-sm" onClick={() => { navigator.clipboard?.writeText(task.caption); toast("Caption copied"); }}><Icon name="copy" size={14} />Copy</button> : null}>
-                <EditableText value={task.caption} editable={canEditText} placeholder="Add the post caption and hashtags…" onSave={(caption) => save({ caption })} />
+              <Section title="Caption" right={task.caption ? <button className="cc-btn cc-btn-sm" onClick={() => { navigator.clipboard?.writeText(task.caption); setCopied(true); setTimeout(() => setCopied(false), 2000); toast("Caption copied"); }}><Icon name="copy" size={14} />{copied ? "Copied" : "Copy"}</button> : null}>
+                <EditableText id="tm-caption" value={task.caption} editable={canEditText} placeholder="Write a caption…" maxLength={2200} showSavedMessage onSave={(caption) => save({ caption })} />
               </Section>
 
               {internal && (task.purpose || task.visuals) && (
@@ -153,8 +222,19 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
               {task.feedback.length > 0 && <FeedbackSection task={task} />}
               {internal && <Timeline task={task} events={events} />}
               {internal && time && <TimeLogs time={time} />}
+              {isNarrow && internal && (
+                <button type="button" className="cc-btn tm-view-comments-btn" onClick={() => switchTab("comments", true)}>
+                  View comments
+                </button>
+              )}
             </div>
-            {internal && <aside className="tm-side" aria-label="Comments and activity"><CommentsPanel task={task} events={events} /></aside>}
+            )}
+            {internal && !isNarrow && <aside id="tm-comments-panel" className="tm-side" aria-label="Comments and activity"><CommentsPanel task={task} events={events} /></aside>}
+            {internal && isNarrow && activeTab !== "details" && (
+              <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="tm-side">
+                <CommentsPanel task={task} events={events} forcedTab={activeTab} />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -181,21 +261,95 @@ function InlineTitle({ task, editable, onSave }: { task: TaskDetail; editable: b
   return <input id="tm-title" className="tm-title tm-title-input" autoFocus value={v} maxLength={200} aria-label="Title" onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") { e.stopPropagation(); setV(task.title); setEdit(false); } }} />;
 }
 
-function EditableText({ value, editable, placeholder, onSave }: { value: string; editable: boolean; placeholder: string; onSave: (v: string) => Promise<boolean> }) {
+function EditableText({ id, value, editable, placeholder, maxLength, showSavedMessage, onSave }: { id?: string; value: string; editable: boolean; placeholder: string; maxLength?: number; showSavedMessage?: boolean; onSave: (v: string) => Promise<boolean> }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => setV(value), [value]);
+
+  const dirty = v !== value;
+  const overLimit = maxLength !== undefined && v.length > maxLength;
+
+  const handleSave = async () => {
+    if (!dirty || overLimit || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const ok = await onSave(v);
+      if (ok) {
+        setEdit(false);
+        setFocused(false);
+        if (showSavedMessage) {
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        }
+      } else {
+        setSaveError("Could not save changes. Please try again.");
+      }
+    } catch (err) {
+      setSaveError((err as Error).message || "Could not save changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (edit) {
+    const showBar = focused || dirty || !!saveError;
     return (
       <div className="tm-edit">
-        <textarea className="cc-input" rows={Math.min(14, Math.max(4, v.split("\n").length + 1))} value={v} autoFocus onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setV(value); setEdit(false); } }} />
-        <div className="tm-edit-bar"><button className="cc-btn cc-btn-sm" onClick={() => { setV(value); setEdit(false); }}>Cancel</button><button className="cc-btn cc-btn-sm cc-btn-primary" onClick={async () => { if (await onSave(v)) setEdit(false); }}>Save</button></div>
+        <textarea
+          id={id}
+          className={`cc-input field${overLimit ? " is-error" : ""}`}
+          rows={Math.min(14, Math.max(4, v.split("\n").length + 1))}
+          value={v}
+          placeholder={placeholder}
+          autoFocus
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(e) => { setV(e.target.value); if (saveError) setSaveError(null); }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setV(value);
+              setSaveError(null);
+              setEdit(false);
+            } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              e.preventDefault();
+              void handleSave();
+            }
+          }}
+        />
+        {showBar && (
+          <div className="tm-edit-bar">
+            <div className="tm-edit-meta">
+              {maxLength !== undefined && (
+                <span className={`tm-char-count${overLimit ? " is-over" : ""}`}>
+                  {v.length} / {maxLength}
+                </span>
+              )}
+              <span className="tm-edit-hint">Ctrl + Enter to save · Esc to cancel</span>
+            </div>
+            <div className="tm-edit-actions">
+              <button type="button" className="cc-btn cc-btn-sm" onClick={() => { setV(value); setSaveError(null); setEdit(false); }}>Cancel</button>
+              <button type="button" className="cc-btn cc-btn-sm cc-btn-primary" disabled={!dirty || overLimit || saving} onClick={handleSave}>
+                {saving ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </div>
+        )}
+        {saveError && <div className="tm-error-msg">{saveError}</div>}
       </div>
     );
   }
   return (
-    <div className={`tm-desc${editable ? " is-editable" : ""}`} onClick={() => editable && setEdit(true)} role={editable ? "button" : undefined} tabIndex={editable ? 0 : undefined} onKeyDown={(e) => editable && e.key === "Enter" && setEdit(true)}>
-      {value ? <p className="tm-pre">{value}</p> : <span className="cc-faint">{editable ? placeholder : "Nothing added."}</span>}
+    <div>
+      <div className={`tm-desc field${editable ? " is-editable" : ""}`} onClick={() => editable && setEdit(true)} role={editable ? "button" : undefined} tabIndex={editable ? 0 : undefined} onKeyDown={(e) => editable && e.key === "Enter" && setEdit(true)}>
+        {value ? <p className="tm-pre">{value}</p> : <span className="cc-faint">{editable ? placeholder : "Nothing added."}</span>}
+      </div>
+      {saved && <div className="tm-saved-msg">✓ Caption saved</div>}
     </div>
   );
 }
@@ -208,10 +362,10 @@ function StageRow({ task, panel, setPanel }: { task: TaskDetail; panel: Action |
   const waitedMin = minutesBetween(task.stageChangedAt);
   return (
     <div className="tm-stage-row">
-      <span className="tm-stage" style={{ background: s.solid }}>{stageLabel(v, me.role)}</span>
+      <span className={`status-pill${task.stage === "posted" ? " is-posted" : ""}`} style={task.stage === "posted" ? undefined : { background: s.bg, color: s.fg, borderColor: s.bg }}>{stageLabel(v, me.role)}</span>
       {task.round > 1 && <span className="tm-round">Round {task.round} · rejected {task.round - 1}×</span>}
       {task.stage !== "posted" && <span className="tm-waiting">{acts.length ? "Your turn" : `Waiting on ${task.waitingOn || "—"}`} · {duration(waitedMin)}</span>}
-      {task.stage === "posted" && task.postedUrl && safeUrl(task.postedUrl) && <a className="tm-waiting" href={task.postedUrl} target="_blank" rel="noopener noreferrer">View live post <Icon name="external" size={13} /></a>}
+      {task.stage === "posted" && task.postedUrl && safeUrl(task.postedUrl) && <a className="tm-live-link" href={task.postedUrl} target="_blank" rel="noopener noreferrer">View live post <Icon name="external" size={13} /></a>}
       <span className="cc-spacer" />
       {acts.map((a) => {
         const danger = a === "reject" || a === "client_changes";
@@ -252,12 +406,12 @@ function StageStepper({ task, panel, setPanel }: { task: TaskDetail; panel: Acti
           const state = cur === "changes_requested" ? (i < 2 ? "done" : "todo") : i < curIdx ? "done" : i === curIdx ? "current" : "todo";
           const label = STEP_LABEL[s] ?? STAGE[s].label;
           return (
-            <li key={s} className={`tm-step is-${state}${action ? " is-enabled" : ""}`}>
+            <li key={s} className={`tm-step step ${state}${action ? " is-enabled" : ""}`}>
               <button type="button" disabled={!action} aria-current={state === "current" ? "step" : undefined} aria-pressed={!!action && panel === action}
                 title={action ? `Move to: ${label}` : state === "todo" ? `Done by ${STAGE_OWNER[s] ?? "—"}` : label}
                 onClick={() => action && setPanel(panel === action ? null : action)}>
-                <span className="tm-step-dot" style={state !== "todo" ? { background: STAGE[s].solid, borderColor: STAGE[s].solid } : action ? { borderColor: STAGE[s].solid } : undefined}>{state === "done" ? "✓" : i + 1}</span>
-                <span className="tm-step-label">{label}</span>
+                <span className="tm-step-dot step-dot">{state === "done" || state === "current" ? "✓" : i + 1}</span>
+                <span className="tm-step-label step-label">{label}</span>
               </button>
             </li>
           );
@@ -374,7 +528,6 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
 
 function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: { task: TaskDetail; time: TimePayload | null; canEdit: boolean; isAssignee: boolean; internal: boolean; onSave: (p: Record<string, unknown>) => Promise<boolean>; onTime: (t: TimePayload) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const overdue = task.dueAt && new Date(task.dueAt) < new Date() && !["posted", "client_approval"].includes(task.stage);
   const running = time?.running?.taskId === task.id;
   const timer = async () => { try { onTime(await api.timer(task.id, running ? "stop" : "start")); } catch (e) { toast((e as Error).message, "error"); } };
 
@@ -389,16 +542,20 @@ function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: {
       {internal && <Field icon="users" label="Assignees"><Avatars users={task.assignees} max={4} />{task.assignees.length > 0 && <span className="tm-names">{task.assignees.map((a) => a.name).join(", ")}</span>}</Field>}
       <Field icon="flag" label="Client"><ClientDot c={task.client} />{task.client.name}</Field>
       {internal && <Field icon="calendar" label="Due date" onEdit={canEdit ? () => setEditing("dueAt") : undefined}>
-        {editing === "dueAt" ? dateEditor("dueAt") : task.dueAt ? <span className={overdue ? "cc-err" : ""}>{fmtDateTime(task.dueAt)} <span className="tm-ok">{timeLeft(task.dueAt)}</span></span> : <span className="cc-faint">Set when assigning</span>}
+        {editing === "dueAt" ? dateEditor("dueAt") : task.dueAt ? (() => { const b = dueBadge(task); return <><span className={b?.cls === "tm-badge-red" ? "cc-err" : ""}>{fmtDateTime(task.dueAt)}</span>{b && <span className={b.cls}>{b.text}</span>}</>; })() : <span className="cc-faint">Set when assigning</span>}
       </Field>}
       <Field icon="today" label="Post date" onEdit={canEdit ? () => setEditing("postAt") : undefined}>
-        {editing === "postAt" ? dateEditor("postAt") : <>{fmtDateTime(task.postAt)} <span className="tm-ok">{timeLeft(task.postAt)}</span></>}
+        {editing === "postAt" ? dateEditor("postAt") : (() => { const b = postBadge(task); return <>{fmtDateTime(task.postAt)}{b && <span className={b.cls}>{b.text}</span>}</>; })()}
       </Field>
       <Field icon="flag" label="Priority">
         {canEdit ? (
-          <select className="tm-select" value={task.priority} onChange={(e) => onSave({ priority: e.target.value })} style={{ color: PRIORITY[task.priority].color }} aria-label="Priority">
-            {(Object.keys(PRIORITY) as Priority[]).map((p) => <option key={p} value={p}>{PRIORITY[p].label}</option>)}
-          </select>
+          <span className="prop-select has-dot">
+            <span className="prio-dot" style={{ background: PRIORITY[task.priority].color }} />
+            <select value={task.priority} onChange={(e) => onSave({ priority: e.target.value })} aria-label="Priority">
+              {(Object.keys(PRIORITY) as Priority[]).map((p) => <option key={p} value={p}>{PRIORITY[p].label}</option>)}
+            </select>
+            <Icon name="down" size={16} className="chev" />
+          </span>
         ) : <b style={{ color: PRIORITY[task.priority].color }}>{PRIORITY[task.priority].label}</b>}
       </Field>
       {internal && <Field icon="clock" label="Time tracked">
@@ -409,9 +566,12 @@ function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: {
         {task.contentTypes && task.contentTypes.length > 1 ? (
           <span>{task.contentTypes.map(typeLabel).join(", ")}</span>
         ) : canEdit ? (
-          <select className="tm-select" value={task.contentType} onChange={(e) => onSave({ contentType: e.target.value })} aria-label="Content type">
-            {CONTENT_TYPES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>
+          <span className="prop-select">
+            <select value={task.contentType} onChange={(e) => onSave({ contentType: e.target.value })} aria-label="Content type">
+              {CONTENT_TYPES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+            <Icon name="down" size={16} className="chev" />
+          </span>
         ) : typeLabel(task.contentType)}
       </Field>
       <Field icon="flag" label="Platform">
@@ -436,15 +596,16 @@ function Field({ icon, label, children, onEdit }: { icon: string; label: string;
 }
 
 function Links({ task, canEdit, onChange }: { task: TaskDetail; canEdit: boolean; onChange: () => void }) {
-  const [adding, setAdding] = useState(false);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
+  const [linkErr, setLinkErr] = useState<string | null>(null);
   async function add() {
-    if (!safeUrl(url.trim())) { toast("Enter a link starting with http:// or https://", "error"); return; }
-    try { await api.addLink(task.id, url.trim(), title.trim()); setUrl(""); setTitle(""); setAdding(false); onChange(); } catch (e) { toast((e as Error).message, "error"); }
+    if (!safeUrl(url.trim())) { setLinkErr("Enter a valid link starting with http:// or https://"); return; }
+    setLinkErr(null);
+    try { await api.addLink(task.id, url.trim(), title.trim()); setUrl(""); setTitle(""); onChange(); } catch (e) { setLinkErr((e as Error).message); }
   }
   return (
-    <Section title="Reference links" count={task.links?.length ?? 0} right={canEdit ? <button className="cc-btn cc-btn-sm" onClick={() => setAdding((a) => !a)}><Icon name="plus" size={14} />Add link</button> : null}>
+    <Section title="Reference links" count={task.links?.length ?? 0}>
       <div className="tm-links">
         {task.links?.map((l) => (
           <div key={l.id} className="tm-link-row">
@@ -453,13 +614,16 @@ function Links({ task, canEdit, onChange }: { task: TaskDetail; canEdit: boolean
             {canEdit && <button className="cc-icon-btn cc-ghost cc-xs" aria-label={`Remove ${l.title || l.url}`} onClick={async () => { await api.removeLink(l.id); onChange(); }}><Icon name="trash" size={15} /></button>}
           </div>
         ))}
-        {!task.links?.length && !adding && <span className="cc-faint">No links yet.</span>}
-        {adding && (
-          <div className="tm-add-link">
-            <input className="cc-input" type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus aria-label="Link URL" />
-            <input className="cc-input" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Link title" />
-            <button className="cc-btn cc-btn-primary" onClick={add}>Add</button>
-          </div>
+        {!task.links?.length && !canEdit && <span className="cc-faint">No links yet.</span>}
+        {canEdit && (
+          <>
+            <div className="tm-add-link">
+              <input className={`cc-input field${linkErr ? " is-error" : ""}`} type="url" placeholder="Paste a link, e.g. https://instagram.com/p/…" value={url} onChange={(e) => { setUrl(e.target.value); if (linkErr) setLinkErr(null); }} aria-label="Link URL" />
+              <input className="cc-input field" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Link title" />
+              <button className="cc-btn cc-btn-primary" onClick={add}>Add</button>
+            </div>
+            {linkErr && <div className="tm-error-msg">{linkErr}</div>}
+          </>
         )}
       </div>
     </Section>

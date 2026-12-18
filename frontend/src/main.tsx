@@ -7,6 +7,7 @@ import { AppShell } from "./layout/AppShell";
 import { homeFor } from "./lib/constants";
 import type { Role } from "./lib/types";
 import LoginPage from "./pages/LoginPage";
+import { HelpPage, PrivacyPage, TermsPage } from "./pages/LegalPages";
 import { CalendarRoute } from "./pages/CalendarPage";
 import { ClientCalendarPage, ClientPage, ClientsListPage } from "./pages/ClientPages";
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
@@ -31,6 +32,9 @@ const lazyPage = (el: React.ReactNode) => <Suspense fallback={<div className="cc
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
+  { path: "/terms", element: <TermsPage /> },
+  { path: "/help", element: <HelpPage /> },
   {
     element: <Guard><AppShell /></Guard>,
     children: [

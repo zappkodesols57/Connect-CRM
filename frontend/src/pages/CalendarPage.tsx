@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
+import { CalendarMonthControl } from "../components/CalendarMonthControl";
 import { Avatars, ErrorBox, PlatformBadge, StagePill } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
@@ -77,23 +78,37 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
   const shiftDay = (n: number) => go(new Date(y, m, selected.getDate() + n));
   const setMonthYear = (yy: number, mm: number) => go(new Date(yy, mm, Math.min(selected.getDate(), new Date(yy, mm + 1, 0).getDate())), "month");
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); view === "day" ? shiftDay(-1) : shiftMonth(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); view === "day" ? shiftDay(1) : shiftMonth(1); }
+      else if (e.key.toLowerCase() === "t") { e.preventDefault(); go(today); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const offset = (new Date(y, m, 1).getDay() + 6) % 7;
   const cells = Array.from({ length: Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7) * 7 }, (_, i) => new Date(y, m, i - offset + 1));
-  const years = [...new Set([today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1, y])].sort();
   const legend = isClient ? (["client_approval", "ready", "posted"] as const) : LEGEND;
 
   return (
     <div className="cc-content">
       <div className="cc-toolbar">
-        <button className="cc-btn cc-icon-btn" onClick={() => (view === "day" ? shiftDay(-1) : shiftMonth(-1))} aria-label={view === "day" ? "Previous day" : "Previous month"}><Icon name="left" /></button>
-        <label><span className="cc-sr-only">Month</span>
-          <select className="cc-select" value={m} onChange={(e) => setMonthYear(y, Number(e.target.value))}>{MONTHS.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
-        </label>
-        <label><span className="cc-sr-only">Year</span>
-          <select className="cc-select" value={y} onChange={(e) => setMonthYear(Number(e.target.value), m)}>{years.map((yy) => <option key={yy}>{yy}</option>)}</select>
-        </label>
-        <button className="cc-btn cc-icon-btn" onClick={() => (view === "day" ? shiftDay(1) : shiftMonth(1))} aria-label={view === "day" ? "Next day" : "Next month"}><Icon name="chevron" /></button>
-        <button className="cc-btn" onClick={() => go(today)}>Today</button>
+        <CalendarMonthControl
+          year={y}
+          month={m}
+          todayYear={today.getFullYear()}
+          todayMonth={today.getMonth()}
+          onPrev={() => (view === "day" ? shiftDay(-1) : shiftMonth(-1))}
+          onNext={() => (view === "day" ? shiftDay(1) : shiftMonth(1))}
+          onSelect={setMonthYear}
+          onToday={() => go(today)}
+          prevAriaLabel={view === "day" ? "Previous day" : "Previous month"}
+          nextAriaLabel={view === "day" ? "Next day" : "Next month"}
+        />
         <span className="cc-spacer" />
         {canCreate && <button className="cc-btn" onClick={() => shell.newTask({ clientId: clientFilter ?? undefined, date: ymd(selected) })}><Icon name="plus" size={16} />Task</button>}
         <div className="cc-segmented" role="group" aria-label="View">
