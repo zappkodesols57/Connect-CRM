@@ -53,11 +53,5 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
 }
 
 export function LogoMark({ size = 32 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill="#4F46E5" />
-      <path d="M43.31 20.69A16 16 0 1 0 43.31 43.31" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
-      <circle cx="49.5" cy="32" r="4.75" fill="#F79009" />
-    </svg>
-  );
+  return <img src="/logo.png" alt="Zconnect" style={{ height: size, width: "auto", objectFit: "contain", display: "block" }} />;
 }

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar month switcher preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 360px; background: #f4f5f7; font-family: Inter, system-ui, sans-serif; color: #101828; }
+  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 20px; background: #fff; border: 1px solid #eaecf0; border-radius: 16px; max-width: 900px; }
+  .nav { display: flex; align-items: center; gap: 8px; position: relative; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 14px; border: 1px solid #d0d5dd; border-radius: 10px; background: #fff;
+    color: #344054; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 1px 2px rgb(16 24 40 / .05); transition: background-color .15s, border-color .15s;
+  }
+  .btn:hover { background: #f9fafb; border-color: #98a2b3; }
+  .btn:focus-visible, .row:focus-visible, .yr-btn:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .arrow { width: 40px; padding: 0; color: #475467; }
+  .month { min-width: 176px; color: #101828; }
+  .month .cal { color: #667085; }
+  .month .chev { width: 14px; height: 14px; color: #667085; transition: transform .15s; }
+  .month[aria-expanded="true"] { border-color: #6366f1; box-shadow: 0 0 0 4px rgb(99 102 241 / .16); }
+  .month[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .today[hidden] { display: none; }
+
+  .menu {
+    position: absolute; top: calc(100% + 6px); left: 48px; z-index: 20;
+    width: max(200px, var(--w, 200px)); padding: 6px;
+    background: #fff; border: 1px solid #eaecf0; border-radius: 12px;
+    box-shadow: 0 12px 24px -6px rgb(16 24 40 / .18);
+  }
+  .menu[hidden] { display: none; }
+  .yr { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 8px; margin-bottom: 4px; border-bottom: 1px solid #f2f4f7; }
+  .yr b { font-size: 14px; font-weight: 600; }
+  .yr-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #475467; cursor: pointer; }
+  .yr-btn:hover { background: #f2f4f7; }
+  .yr-btn svg { width: 16px; height: 16px; }
+  .list { max-height: 280px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  .row {
+    display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 8px;
+    font-size: 14px; color: #344054; cursor: pointer; outline: none;
+  }
+  .row:hover, .row.active { background: #f9fafb; }
+  .row[aria-selected="true"] { background: #eef2ff; color: #4f46e5; font-weight: 600; }
+  .row .tag { margin-left: auto; font-size: 11px; font-weight: 600; color: #667085; background: #f2f4f7; border-radius: 999px; padding: 2px 8px; }
+  .row .tick { margin-left: auto; width: 16px; height: 16px; color: #4f46e5; display: none; }
+  .row[aria-selected="true"] .tick { display: block; }
+  .row[aria-selected="true"] .tag ~ .tick { margin-left: 6px; }
+  .note { max-width: 900px; margin-top: 14px; color: #667085; font-size: 13px; }
+  .note kbd { font: 600 11px Inter; background: #fff; border: 1px solid #d0d5dd; border-radius: 5px; padding: 1px 6px; color: #344054; }
+  .lbl-short { display: none; }
+  @media (max-width: 600px) {
+    .month { min-width: 0; }
+    .month .cal, .lbl-long { display: none; }
+    .lbl-short { display: inline; }
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="nav">
+      <button class="btn arrow" type="button" id="prev" aria-label="Previous month">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <button class="btn month" type="button" id="monthBtn" aria-haspopup="listbox" aria-expanded="false">
+        <svg class="cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        <span class="lbl-long" id="lblLong">August 2027</span><span class="lbl-short" id="lblShort">Aug 2027</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="btn arrow" type="button" id="next" aria-label="Next month">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <div class="menu" id="menu" hidden>
+        <div class="yr">
+          <button class="yr-btn" type="button" id="yPrev" aria-label="Previous year"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <b id="yLabel">2027</b>
+          <button class="yr-btn" type="button" id="yNext" aria-label="Next year"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <ul class="list" id="list" role="listbox" aria-label="Choose month" tabindex="-1"></ul>
+      </div>
+    </div>
+    <button class="btn today" type="button" id="today">Today</button>
+  </div>
+  <p class="note">Try: click the month, change the year, pick a month · <kbd>←</kbd> <kbd>→</kbd> change month · <kbd>T</kbd> today · in the list <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd></p>
+
+<script>
+(() => {
+  const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const NOW = { m: 11, y: 2026 };               // "today" = December 2026
+  let cur = { m: 7, y: 2027 }, viewY = cur.y, active = 0;
+  const $ = (id) => document.getElementById(id);
+  const btn = $('monthBtn'), menu = $('menu'), list = $('list');
+
+  const render = () => {
+    $('lblLong').textContent = `${M[cur.m]} ${cur.y}`;
+    $('lblShort').textContent = `${M[cur.m].slice(0, 3)} ${cur.y}`;
+    $('today').hidden = cur.m === NOW.m && cur.y === NOW.y;
+  };
+  const go = (d) => { cur.m += d; if (cur.m < 0) { cur.m = 11; cur.y--; } if (cur.m > 11) { cur.m = 0; cur.y++; } render(); };
+
+  const drawList = () => {
+    $('yLabel').textContent = viewY;
+    list.innerHTML = '';
+    M.forEach((name, i) => {
+      const li = document.createElement('li');
+      li.className = 'row' + (i === active ? ' active' : '');
+      li.id = 'opt' + i; li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', i === cur.m && viewY === cur.y);
+      li.innerHTML = `<span>${name}</span>${i === NOW.m && viewY === NOW.y ? '<span class="tag">Today</span>' : ''}<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>`;
+      li.onmouseenter = () => { active = i; mark(); };
+      li.onclick = () => pick(i);
+      list.appendChild(li);
+    });
+    list.setAttribute('aria-activedescendant', 'opt' + active);
+  };
+  const mark = () => {
+    [...list.children].forEach((li, i) => li.classList.toggle('active', i === active));
+    list.setAttribute('aria-activedescendant', 'opt' + active);
+    list.children[active].scrollIntoView({ block: 'nearest' });
+  };
+  const open = () => {
+    viewY = cur.y; active = cur.m;
+    menu.style.setProperty('--w', btn.offsetWidth + 'px');
+    menu.style.left = btn.offsetLeft + 'px';
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    drawList(); list.focus(); mark();
+  };
+  const close = (refocus = true) => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus(); };
+  const pick = (i) => { cur = { m: i, y: viewY }; render(); close(); };
+
+  btn.onclick = () => (menu.hidden ? open() : close());
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+  $('today').onclick = () => { cur = { ...NOW }; render(); };
+  $('yPrev').onclick = () => { viewY--; drawList(); list.focus(); };
+  $('yNext').onclick = () => { viewY++; drawList(); list.focus(); };
+
+  list.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(11, active + 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); mark(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(active); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); close(); return; }
+    if (!menu.hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
+    else if (e.key.toLowerCase() === 't') { cur = { ...NOW }; render(); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) close(false); });
+  render();
+})();
+</script>
+</body>
+</html>

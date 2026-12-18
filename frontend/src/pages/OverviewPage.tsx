@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { MonthSwitcher } from "../components/MonthSwitcher";
 import { Link } from "react-router";
 import { Avatar, Bar, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, StagePill } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { MONTHS, STAGE, type Visual } from "../lib/constants";
-import { duration, minutesBetween, monthKey, monthLabel, thisMonth } from "../lib/format";
+import { duration, minutesBetween, monthLabel, thisMonth } from "../lib/format";
 import { useData } from "../lib/useData";
 
 const STAGE_BARS: Visual[] = ["created", "assigned", "working", "changes_requested", "approval_1", "approval_2", "approval_3", "client_approval", "posted"];
@@ -14,8 +15,7 @@ export default function OverviewPage() {
   const shell = useShell();
   const [month, setMonth] = useState(thisMonth());
   const { data, error, reload } = useData(() => api.dashboard(month), [month]);
-  const [y, m] = month.split("-").map(Number);
-  const shift = (n: number) => { const d = new Date(y, m - 1 + n, 1); setMonth(monthKey(d.getFullYear(), d.getMonth())); };
+  const [, m] = month.split("-").map(Number);
 
   const byStage = data?.byStage ?? {};
   const posted = byStage.posted ?? 0;
@@ -27,11 +27,7 @@ export default function OverviewPage() {
   return (
     <>
       <Header crumb="Workspace" title="Overview" actions={
-        <div className="cc-month-switch" role="group" aria-label="Month">
-          <button className="cc-btn cc-icon-btn cc-btn-sm" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
-          <span>{monthLabel(month)}</span>
-          <button className="cc-btn cc-icon-btn cc-btn-sm" onClick={() => shift(1)} aria-label="Next month">›</button>
-        </div>
+        <MonthSwitcher month={month} onChange={(m) => setMonth(m)} />
       } />
       <div className="cc-content">
         {error && <ErrorBox message={error} onRetry={reload} />}

@@ -4,6 +4,7 @@ import { useMe, useAuth } from "../auth/AuthContext";
 import { Icon, LogoMark } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Modal } from "../components/Modal";
+import { SidebarCollapsed } from "../components/SidebarCollapsed";
 import { ToastHost } from "../components/Toast";
 import { Avatar, ClientDot } from "../components/ui";
 import { api } from "../lib/api";
@@ -44,6 +45,7 @@ export function AppShell() {
   const loc = useLocation();
   const [params, setParams] = useSearchParams();
   const [drawer, setDrawer] = useState(false);
+  const [mini, setMini] = useState(false);
   const [expanded, setExpanded] = useState<number[]>(readExpanded);
   const [filter, setFilter] = useState<string | null>(null);
   const [importFor, setImportFor] = useState<{ clientId?: number | "new"; month?: string } | null>(null);
@@ -84,27 +86,61 @@ export function AppShell() {
   const shell = useMemo<Shell>(() => ({
     counts, clients: clients ?? [],
     openImport: (clientId, month) => setImportFor({ clientId, month }),
-    openTask: (id) => setParams((p) => { p.set("task", String(id)); p.delete("new"); return p; }),
-    newTask: (o = {}) => setParams((p) => { p.set("new", "task"); if (o.clientId) p.set("nc", String(o.clientId)); if (o.date) p.set("nd", o.date); return p; }),
+    openTask: (id) => setParams((p) => { p.set("task", String(id)); p.delete("new"); return p; }, { replace: true }),
+    newTask: (o = {}) => setParams((p) => { p.set("new", "task"); if (o.clientId) p.set("nc", String(o.clientId)); if (o.date) p.set("nd", o.date); return p; }, { replace: true }),
     openDrawer: () => setDrawer(true)
   }), [counts, clients, setParams]);
 
   const taskId = Number(params.get("task")) || null;
-  const closeTask = () => setParams((p) => { p.delete("task"); return p; });
+  const closeTask = () => setParams((p) => { p.delete("task"); return p; }, { replace: true });
   const creating = params.get("new") === "task";
-  const closeNew = () => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); return p; });
+  const closeNew = () => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); return p; }, { replace: true });
   const goToday = () => nav(`/calendar?view=day&date=${ymd(new Date())}`);
 
   return (
     <ShellContext value={shell}>
-      <div className={`cc-app${drawer ? " cc-nav-open" : ""}`}>
+      <div className={`cc-app${drawer ? " cc-nav-open" : ""}${mini ? " is-mini" : ""}`}>
         <a href="#cc-content" className="cc-skip">Skip to content</a>
         <div className="cc-overlay" aria-hidden="true" onClick={() => setDrawer(false)} />
 
         {/* ============================== sidebar */}
+        {mini ? (
+          <SidebarCollapsed
+            logo={<span style={{ display: "inline-block", width: 28, height: 28, overflow: "hidden" }}><img src="/logo.png" alt="Zconnect" style={{ height: 28, width: "auto", maxWidth: "none", objectPosition: "left center" }} /></span>}
+            nav={primary.map((n) => ({
+              id: n.to, label: n.label, icon: <Icon name={n.icon} size={18} />,
+              active: loc.pathname === n.to || loc.pathname.startsWith(n.to + "/"),
+              badge: n.badge ? counts?.[n.badge] : undefined,
+              onClick: () => nav(n.to),
+            }))}
+            more={secondary.map((n) => ({
+              id: n.to, label: n.label, icon: <Icon name={n.icon} size={18} />,
+              active: loc.pathname === n.to,
+              onClick: () => nav(n.to),
+            }))}
+            clients={(clients ?? []).map((c) => ({
+              id: String(c.id), name: c.name, initials: c.initials, color: c.color,
+              active: loc.pathname.startsWith(`/clients/${c.id}`),
+              links: c.calendars.map((cal) => ({
+                id: String(cal.id), label: cal.month,
+                active: loc.pathname === `/clients/${c.id}/calendar/${cal.month}`,
+                onClick: () => nav(`/clients/${c.id}/calendar/${cal.month}`),
+              })),
+              onOpen: () => nav(`/clients/${c.id}`),
+            }))}
+            allClientsActive={loc.pathname === "/clients"}
+            onAllClients={() => nav("/clients")}
+            user={{ name: me.name, role: me.roleLabel, initials: me.initials, color: me.color }}
+            onExpand={() => setMini(false)}
+            onSignOut={() => setConfirmLogout(true)}
+          />
+        ) : (
         <aside className="cc-sidebar" id="cc-sidebar" aria-label="Main navigation">
           <div className="cc-brand-row">
-            <Link className="cc-brand" to="/"><LogoMark size={30} /><span className="cc-wordmark">connect<b>CRM</b></span></Link>
+            <Link className="cc-brand" to="/"><LogoMark size={mini ? 32 : 74} /></Link>
+            <button type="button" className="cc-icon-btn cc-ghost cc-xs cc-hide-sm" aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setMini((m) => !m)}>
+              <span style={mini ? { display: "inline-flex", transform: "rotate(180deg)" } : undefined}><Icon name="left" size={16} /></span>
+            </button>
             <button className="cc-icon-btn cc-ghost cc-drawer-close" aria-label="Close menu" onClick={() => setDrawer(false)}><Icon name="close" /></button>
           </div>
 
@@ -202,6 +238,7 @@ export function AppShell() {
             </Menu>
           </div>
         </aside>
+        )}
 
         {/* ============================== main */}
         <div className="cc-main">
@@ -274,7 +311,7 @@ function SideLink({ n, counts, sub }: { n: ReturnType<typeof navFor>[number]; co
 }
 
 /* ------------------------------------------------------------------ page header with quick actions */
-export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: string; actions?: ReactNode }) {
+export function Header({ crumb: _crumb, title, actions }: { crumb?: ReactNode; title: string; actions?: ReactNode }) {
   const me = useMe();
   const shell = useShell();
   const nav = useNavigate();
@@ -289,39 +326,49 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
+  const loc = useLocation();
+  void loc;
   return (
     <header className="cc-header">
       <title>{`${title} · connectCRM`}</title>
-      <button className="cc-btn cc-icon-btn cc-menu-btn" aria-label="Open menu" aria-controls="cc-sidebar" onClick={() => shell?.openDrawer()}><Icon name="menu" /></button>
-      <div className="cc-header-title">
-        {crumb && <div className="cc-crumb">{crumb}</div>}
-        <h1>{title}</h1>
+      <div className="cc-head-left">
+        <button className="cc-btn cc-icon-btn cc-menu-btn" aria-label="Open menu" aria-controls="cc-sidebar" onClick={() => shell?.openDrawer()}><Icon name="menu" /></button>
+        <button type="button" className="cc-btn cc-back-btn" onClick={() => {
+          const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+          if (idx > 0) nav(-1); else nav("/clients");
+        }}><Icon name="left" size={16} />Back</button>
       </div>
-      {internal && (
-        <form className="cc-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`); }}>
-          <label className="cc-sr-only" htmlFor="cc-q">Search tasks</label>
-          <Icon name="search" size={16} />
-          <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts and tasks…" />
-          <kbd aria-hidden="true">Ctrl K</kbd>
-        </form>
-      )}
-      <div className="cc-quick" role="group" aria-label="Quick actions">
-        {actions}
-        <button type="button" className="cc-quick-btn" onClick={() => nav(`/calendar?view=day&date=${ymd(new Date())}`)} aria-label={`Today: ${shell.counts?.postsToday ?? 0} posts`} title="Today's posts">
-          <Icon name="today" />{!!shell.counts?.postsToday && <span className="cc-dot-count">{shell.counts.postsToday}</span>}
-        </button>
-        <Notifications unread={shell.counts?.unread ?? 0} />
-        {(staff || me.isFirstApprover) && (
-          <Menu label="Create new" icon="plus" text="New" className="cc-btn cc-btn-primary cc-new-btn">
-            {(close) => (
-              <>
-                <MenuItem icon="tasks" onClick={() => { close(); shell.newTask(); }}>New task</MenuItem>
-                {canOnboard && <MenuItem icon="users" onClick={() => { close(); nav("/clients/new"); }}>New client (onboarding)</MenuItem>}
-                {canImportCal && <MenuItem icon="upload" onClick={() => { close(); shell.openImport(); }}>Import calendar (Excel)</MenuItem>}
-              </>
-            )}
-          </Menu>
+      <div className="cc-head-right">
+        {internal && (
+          <form className="cc-search" role="search" onSubmit={(e) => {
+            e.preventDefault();
+            if (!q.trim()) { search.current?.focus(); return; }
+            nav(`/search?q=${encodeURIComponent(q.trim())}`);
+          }}>
+            <label className="cc-sr-only" htmlFor="cc-q">Search posts and tasks</label>
+            <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts and tasks…" />
+            <kbd aria-hidden="true">Ctrl K</kbd>
+            <button type="submit" className="cc-search-submit" aria-label="Search"><Icon name="search" size={17} /></button>
+          </form>
         )}
+        <div className="cc-quick" role="group" aria-label="Quick actions">
+          {actions}
+          <button type="button" className="cc-quick-btn" onClick={() => nav(`/calendar?view=day&date=${ymd(new Date())}`)} aria-label={`Today: ${shell.counts?.postsToday ?? 0} posts`} title="Today's posts">
+            <Icon name="today" />{!!shell.counts?.postsToday && <span className="cc-dot-count">{shell.counts.postsToday}</span>}
+          </button>
+          <Notifications unread={shell.counts?.unread ?? 0} />
+          {(staff || me.isFirstApprover) && (
+            <Menu label="Create new" icon="plus" text="New" className="cc-btn cc-btn-primary cc-new-btn">
+              {(close) => (
+                <>
+                  <MenuItem icon="tasks" onClick={() => { close(); shell.newTask(); }}>New task</MenuItem>
+                  {canOnboard && <MenuItem icon="users" onClick={() => { close(); nav("/clients/new"); }}>New client (onboarding)</MenuItem>}
+                  {canImportCal && <MenuItem icon="upload" onClick={() => { close(); shell.openImport(); }}>Import calendar (Excel)</MenuItem>}
+                </>
+              )}
+            </Menu>
+          )}
+        </div>
       </div>
     </header>
   );
