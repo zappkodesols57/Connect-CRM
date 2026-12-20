@@ -623,3 +623,31 @@
 .mtabs button[aria-selected="true"] { color: #4F46E5; border-bottom-color: #4F46E5; }
 .mtabs-count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #F2F4F7; font-size: 12px; }
 .mtabs button[aria-selected="true"] .mtabs-count { background: #EEF2FF; color: #4F46E5; }
+
+/* --- CreateTaskModal light theme & reference image upload --- */
+.ctm-body { background: #FCFCFD; }
+.ctm-input { background: #fff; border-color: #D0D5DD; border-radius: 10px; }
+.ctm-input:focus { border-color: #6366F1; box-shadow: 0 0 0 3px rgba(99, 102, 241, .14); }
+.ctm-soft-card {
+  background: #F8FAFC; border: 1px solid #EAECF0; border-radius: 14px; padding: 14px;
+}
+.ctm-upload {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 8px 12px;
+  border: 1.5px dashed #C7D2FE; border-radius: 10px;
+  background: #EEF2FF; color: #4F46E5; font-size: 13.5px; font-weight: 600;
+  cursor: pointer; transition: background 150ms ease, border-color 150ms ease;
+}
+.ctm-upload:hover { background: #E0E7FF; border-color: #6366F1; }
+.ctm-file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ctm-file-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 8px; border-radius: 999px; background: #F2F4F7; border: 1px solid #EAECF0;
+  font-size: 12px; color: #344054;
+}
+.ctm-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.ctm-file-chip button {
+  border: 0; background: transparent; color: #667085; cursor: pointer;
+  font-size: 14px; line-height: 1; padding: 0 2px;
+}
+.ctm-file-chip button:hover { color: #F04438; }

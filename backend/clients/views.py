@@ -20,7 +20,7 @@ from tasks.serial import iso
 
 from .excel_import import ImportError_, read_workbook
 from .services import commit_import
-from .models import CONTENT_TYPES, PLATFORMS, WEEKDAYS, CalendarImport, Client, ClientDeliverable, ClientFile
+from .models import CONTENT_TYPES, PLATFORMS, WEEKDAYS, CalendarImport, Client, ClientDeliverable, ClientFile, IndustryEvent
 
 PLATFORM_KEYS = {k for k, _ in PLATFORMS}
 PLATFORM_NAMES = dict(PLATFORMS)
@@ -441,3 +441,28 @@ def generate_calendar(request, pk):
         )
         TaskEvent.objects.create(task=t, actor=request.user, action="create", note="Generated from monthly deliverables")
     return Response({"count": len(slots), "import": import_row(imp)}, status=201)
+
+
+@api_view(["GET"])
+def industry_events(request):
+    """Return DB-stored social media days & festivals for a given month and client/industry."""
+    try:
+        month = int(request.query_params.get("month") or timezone.localdate().month)
+    except (TypeError, ValueError):
+        month = timezone.localdate().month
+
+    client_id = request.query_params.get("client")
+    industries = {"All"}
+    if client_id:
+        c = visible_clients(request.user).filter(pk=client_id).first()
+        if c and c.industry:
+            industries.add(c.industry)
+    else:
+        for ind in visible_clients(request.user).exclude(industry="").values_list("industry", flat=True).distinct():
+            industries.add(ind)
+
+    qs = IndustryEvent.objects.filter(month=month, industry__in=industries).order_by("day", "title")
+    return Response([
+        {"id": e.id, "industry": e.industry, "month": e.month, "day": e.day, "title": e.title, "kind": e.kind}
+        for e in qs
+    ])

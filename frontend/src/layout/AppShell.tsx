@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import { useMe, useAuth } from "../auth/AuthContext";
 import { Icon, LogoMark } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
-import { Modal } from "../components/Modal";
 import { SidebarCollapsed } from "../components/SidebarCollapsed";
 import { ToastHost } from "../components/Toast";
 import { Avatar, ClientDot } from "../components/ui";
@@ -284,16 +283,24 @@ export function AppShell() {
         {creating && <CreateTaskModal clientId={Number(params.get("nc")) || undefined} date={params.get("nd") ?? undefined} onClose={closeNew}
           onCreated={(id) => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); p.set("task", String(id)); return p; })} />}
         {confirmLogout && (
-          <Modal title="Confirm sign out" onClose={() => setConfirmLogout(false)} footer={
-            <>
-              <button type="button" className="cc-btn cc-btn-ghost" onClick={() => setConfirmLogout(false)}>Cancel</button>
-              <button type="button" className="cc-btn" style={{ background: "#DC2626", color: "#fff", borderColor: "#DC2626" }} onClick={async () => { setConfirmLogout(false); await logout(); nav("/login"); }}>Confirm sign out</button>
-            </>
-          }>
-            <p style={{ margin: 0, padding: "16px 22px", color: "var(--cc-text-2)", fontSize: 14, lineHeight: 1.5 }}>
-              Are you sure you want to sign out of connectCRM?
-            </p>
-          </Modal>
+          <div className="cc-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setConfirmLogout(false); }} onKeyDown={(e) => { if (e.key === "Escape") setConfirmLogout(false); }}>
+            <div className="cc-modal so-modal" role="dialog" aria-modal="true" aria-labelledby="so-title">
+              <h2 id="so-title" className="so-title">Sign out of connectCRM?</h2>
+              <div className="so-user-card">
+                <Avatar u={me} size={40} />
+                <div className="so-user-meta">
+                  <b>{me.name}</b>
+                  <span>{me.email || me.username}</span>
+                </div>
+                <span className="so-role">{me.role.charAt(0).toUpperCase() + me.role.slice(1)}</span>
+              </div>
+              <p className="so-desc">You&apos;ll need to sign in again to access your calendars and approvals</p>
+              <div className="so-actions">
+                <button type="button" className="so-btn-out" onClick={async () => { setConfirmLogout(false); await logout(); nav("/login"); }}>Sign out</button>
+                <button type="button" className="so-btn-cancel" autoFocus onClick={() => setConfirmLogout(false)}>Cancel</button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </ShellContext>

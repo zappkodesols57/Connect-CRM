@@ -66,6 +66,16 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
 
   const visible = useCallback((t: TaskSummary) => !off.has(t.platform) && (!mine || t.assignees.some((a) => a.id === me.id)), [off, mine, me.id]);
   const itemsOn = useCallback((d: Date) => (data?.[monthKey(d.getFullYear(), d.getMonth())]?.items ?? []).filter((t) => t.date === ymd(d) && visible(t)), [data, visible]);
+  const { data: indEvents } = useData(() => api.industryEvents(m + 1, clientFilter), [m, clientFilter]);
+  const indByDay = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const e of indEvents ?? []) {
+      const prev = map.get(e.day);
+      map.set(e.day, prev ? `${prev} · ${e.title}` : e.title);
+    }
+    return map;
+  }, [indEvents]);
+
   const month = data?.[key];
   const monthItems = useMemo(() => (month?.items ?? []).filter(visible), [month, visible]);
   const dayItems = itemsOn(selected);
@@ -150,7 +160,7 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
             {cells.map((d) => {
               const inMonth = d.getMonth() === m;
               const list = inMonth ? itemsOn(d) : [];
-              const ev = inMonth ? month?.events[ymd(d)] ?? list.find((t) => t.occasion)?.occasion : undefined;
+              const ev = inMonth ? (month?.events[ymd(d)] ?? list.find((t) => t.occasion)?.occasion ?? indByDay.get(d.getDate())) : undefined;
               const open = () => go(d, "day");
               return (
                 <div key={ymd(d)} className={`cc-day${inMonth ? "" : " is-out"}${inMonth && sameDay(d, selected) ? " is-selected" : ""}`}>

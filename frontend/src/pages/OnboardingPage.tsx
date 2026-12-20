@@ -188,7 +188,18 @@ export default function OnboardingPage() {
                 <input className="cc-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Brew Haven Café" required />
               </label>
               <label className="cc-field">Industry
-                <input className="cc-input" value={industry} onChange={(e) => setIndustry(e.target.value)} placeholder="e.g. Food & Beverage" />
+                <select className="cc-select" value={industry} onChange={(e) => setIndustry(e.target.value)}>
+                  <option value="">Select industry…</option>
+                  <option value="Education / Academy">Education / Academy</option>
+                  <option value="Healthcare">Healthcare</option>
+                  <option value="Food & Beverage">Food &amp; Beverage</option>
+                  <option value="Fashion & Retail">Fashion &amp; Retail</option>
+                  <option value="Fitness & Wellness">Fitness &amp; Wellness</option>
+                  <option value="Real Estate">Real Estate</option>
+                  <option value="Tech & SaaS">Tech &amp; SaaS</option>
+                  <option value="Beauty & Salon">Beauty &amp; Salon</option>
+                  <option value="Other">Other</option>
+                </select>
               </label>
               <label className="cc-field">Website URL
                 <input className="cc-input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" />
