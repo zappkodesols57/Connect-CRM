@@ -137,3 +137,19 @@ class ClientFile(models.Model):
 
     def __str__(self):
         return f"{self.client} · {self.name}"
+
+
+class IndustryEvent(models.Model):
+    """DB-stored social media days & festivals by industry, shown automatically on client calendars."""
+    industry = models.CharField(max_length=80, db_index=True, help_text='Industry name or "All" for universal days')
+    month = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
+    day = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(31)])
+    title = models.CharField(max_length=120)
+    kind = models.CharField(max_length=20, choices=[("day", "Social Media Day"), ("festival", "Festival")], default="day")
+
+    class Meta:
+        ordering = ["month", "day", "title"]
+        constraints = [models.UniqueConstraint(fields=["industry", "month", "day", "title"], name="unique_industry_event")]
+
+    def __str__(self):
+        return f"{self.industry} · {self.month:02d}-{self.day:02d} · {self.title}"

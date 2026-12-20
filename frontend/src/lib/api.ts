@@ -17,6 +17,7 @@ export const api = {
   addDesignation: (name: string) => request<Designation>("/designations/", { body: { name } }),
   // clients & imports
   clients: (active = true) => request<ClientRow[]>("/clients/", { query: active ? undefined : { active: "0" } }),
+  industryEvents: (month: number, clientId?: number | null) => request<{ id: number; industry: string; month: number; day: number; title: string; kind: "day" | "festival" }[]>("/clients/industry-events/", { query: { month: String(month), ...(clientId ? { client: String(clientId) } : {}) } }),
   client: (id: number) => request<ClientFull>(`/clients/${id}/`),
   saveClient: (id: number | null, body: Record<string, unknown>) =>
     id ? request<ClientFull>(`/clients/${id}/`, { method: "PATCH", body }) : request<ClientFull>("/clients/", { body }),

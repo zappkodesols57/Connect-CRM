@@ -111,7 +111,7 @@ def waiting_on(task: Task) -> str:
 # ---------------------------------------------------------------- helpers
 def _validate_due(task, due_at):
     if not due_at:
-        raise ValidationError({"due_at": "Due date is required when assigning."})
+        return
     if due_at >= task.post_at:
         raise ValidationError({"due_at": f"Due date must be before the post date ({timezone.localtime(task.post_at):%d %b, %I:%M %p})."})
 
