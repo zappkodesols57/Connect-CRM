@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
+import { Menu, MenuItem } from "../components/Menu";
 import { ClientHeaderActions } from "../components/ClientHeaderActions";
 import { Modal } from "../components/Modal";
 import { toast } from "../components/Toast";
@@ -309,6 +310,15 @@ function CalendarsTab({ c }: { c: ClientFull }) {
                         <>
                           <button className="cc-btn cc-btn-sm cc-btn-primary" onClick={() => nav(`/clients/${c.id}/calendar/${r.month}`)}>Open</button>
                           {c.canImport && <button className="cc-btn cc-btn-sm" onClick={() => shell.openImport(c.id, r.month)}>Re-import</button>}
+                          <Menu label="Export" icon="download" text="Export" className="cc-btn cc-btn-sm">
+                            {(close) => (
+                              <>
+                                <MenuItem icon="file" onClick={() => { close(); window.open(`/api/clients/${c.id}/export-calendar/?month=${r.month}&fmt=xlsx`, "_blank"); }}>Excel (.xlsx)</MenuItem>
+                                <MenuItem icon="file" onClick={() => { close(); window.open(`/api/clients/${c.id}/export-calendar/?month=${r.month}&fmt=docx`, "_blank"); }}>Word (.doc)</MenuItem>
+                                <MenuItem icon="external" onClick={() => { close(); window.open(`/api/clients/${c.id}/export-calendar/?month=${r.month}&fmt=pdf`, "_blank"); }}>PDF</MenuItem>
+                              </>
+                            )}
+                          </Menu>
                           {c.canImport && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => setConfirm(r.id)} aria-label={`Remove ${monthLabel(r.month)} calendar`}>Remove</button>}
                         </>
                       )}
@@ -365,6 +375,15 @@ export function ClientCalendarPage() {
             <b>{c?.name ?? "…"} · {monthLabel(shown)}</b>
             <span className="cc-muted">{cal ? `Imported from ${cal.fileName} on ${fmtDate(cal.importedAt)} · ${cal.itemCount} items` : "No calendar imported for this month"}</span>
           </div>
+          <Menu label="Export calendar" icon="download" text="Export" className="cc-btn">
+            {(close) => (
+              <>
+                <MenuItem icon="file" onClick={() => { close(); window.open(`/api/clients/${id}/export-calendar/?month=${shown}&fmt=xlsx`, "_blank"); }}>Export Excel (.xlsx)</MenuItem>
+                <MenuItem icon="file" onClick={() => { close(); window.open(`/api/clients/${id}/export-calendar/?month=${shown}&fmt=docx`, "_blank"); }}>Export Word (.doc)</MenuItem>
+                <MenuItem icon="external" onClick={() => { close(); window.open(`/api/clients/${id}/export-calendar/?month=${shown}&fmt=pdf`, "_blank"); }}>Export PDF</MenuItem>
+              </>
+            )}
+          </Menu>
           {c?.canImport && <button className="cc-btn" onClick={() => shell.openImport(id, shown)}>{cal ? "Re-import" : "+ Import this month"}</button>}
         </div>
       </div>

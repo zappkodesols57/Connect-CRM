@@ -20,6 +20,8 @@ api = [
     path("designations/", acc.DesignationsView.as_view()),
     # clients & calendar imports
     path("clients/", cl.ClientsView.as_view()),
+    path("clients/import-template/", cl.import_template),
+    path("clients/industry-events/", cl.industry_events),
     path("clients/<int:pk>/", cl.ClientDetailView.as_view()),
     path("clients/<int:pk>/overview/", cl.client_overview),
     path("clients/<int:pk>/calendars/", cl.client_calendars),
@@ -27,6 +29,7 @@ api = [
     path("clients/<int:pk>/files/", cl.client_files),
     path("client-files/<int:pk>/", cl.client_file_item),
     path("clients/<int:pk>/generate-calendar/", cl.generate_calendar),
+    path("clients/<int:pk>/export-calendar/", cl.export_calendar),
     path("calendar-imports/", cl.import_calendar),
     path("calendar-imports/<int:pk>/", cl.calendar_import_item),
     # calendar, tasks, workflow

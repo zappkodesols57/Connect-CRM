@@ -22,12 +22,15 @@ ALIASES = {
     "date": ["date", "post date", "posting date"],
     "day": ["day", "weekday"],
     "occasion": ["occasion", "festival", "event", "special day"],
-    "platform": ["account", "platform", "channel", "handle"],
+    "title": ["title", "task title", "post title", "heading"],
+    "platform": ["account", "platform", "platforms", "channel", "handle"],
     "type": ["content type", "type", "format", "post type"],
+    "task_type": ["task type", "team", "department"],
     "purpose": ["purpose", "objective", "goal", "pillar", "theme"],
-    "content": ["content / script", "content/script", "content", "script", "copy", "content script"],
-    "visuals": ["visuals", "visual", "design", "design notes", "creative notes"],
-    "reference": ["reference", "refrence", "ref", "references", "link"],
+    "content": ["description", "desc", "brief", "content / script", "content/script", "content", "script", "copy", "content script"],
+    "visuals": ["visuals", "visual", "design", "design notes", "creative notes", "notes"],
+    "reference": ["reference", "reference url", "refrence", "ref", "references", "link"],
+    "image_url": ["image url", "image url (drive)", "images url", "drive link", "drive url", "media url"],
     "caption": ["caption", "captions"],
     "status": ["status", "progress"],
     "assignee": ["assignee", "assigned to", "designer", "editor", "owner"],
@@ -278,12 +281,24 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
 
         ctype = normalise_type(text(r, "type"))
         content, caption, status = text(r, "content"), text(r, "caption"), text(r, "status")
+        explicit_title = text(r, "title")
         stage, approved = sheet_status_to_stage(status)
+        ref_parts = [x for x in [text(r, "reference"), text(r, "image_url")] if x]
+        visual_parts = [text(r, "visuals")] if text(r, "visuals") else []
+        if text(r, "task_type"):
+            visual_parts.append(f"Team / Task Type: {text(r, 'task_type')}")
+        if text(r, "assignee"):
+            visual_parts.append(f"Assignee: {text(r, 'assignee')}")
+        mapped_cols = set(idx.values())
+        for ci, cell_val in enumerate(r):
+            if ci not in mapped_cols and has_value(cell_val):
+                col_name = str(rows[h][ci] or f"Column {ci + 1}").strip()
+                visual_parts.append(f"{col_name}: {str(cell_val).strip()}")
         res.rows.append(ParsedRow(
             row=row_no, date=current["date"], platform=normalise_platform(text(r, "platform"), default_platform),
-            content_type=ctype, title=make_title(content, caption, ctype), stage=stage, client_approved=approved,
+            content_type=ctype, title=explicit_title or make_title(content, caption, ctype), stage=stage, client_approved=approved,
             sr=text(r, "sr"), occasion=current["occasion"], purpose=text(r, "purpose"), content=content,
-            caption=caption, visuals=text(r, "visuals"), reference=text(r, "reference"), sheet_status=status,
+            caption=caption, visuals="\n".join(visual_parts), reference="\n".join(ref_parts), sheet_status=status,
         ))
 
     # an occasion written on any row of a date applies to the whole date

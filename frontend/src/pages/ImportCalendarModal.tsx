@@ -86,6 +86,7 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
     <Modal title="Import calendar" onClose={onClose} wide footer={
       <>
         <span className="cc-muted cc-small">{preview ? `${preview.count} items on ${preview.dates} dates → ${MONTHS[m]} ${y}` : "Choose an Excel file to see a preview."}</span>
+        <a className="cc-btn cc-btn-sm" href="/api/clients/import-template/" download="zconnect_calendar_template.xlsx">Download template (.xlsx)</a>
         <span className="cc-spacer" />
         <button className="cc-btn" onClick={onClose}>Cancel</button>
         <button className="cc-btn cc-btn-primary" disabled={!preview || !preview.count || busy} onClick={save}>{busy && preview ? "Importing…" : preview?.replaces ? "Replace & import" : "Import"}</button>

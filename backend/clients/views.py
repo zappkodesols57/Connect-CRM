@@ -466,3 +466,137 @@ def industry_events(request):
         {"id": e.id, "industry": e.industry, "month": e.month, "day": e.day, "title": e.title, "kind": e.kind}
         for e in qs
     ])
+
+
+@api_view(["GET"])
+def import_template(request):
+    """Download a sample .xlsx calendar import template."""
+    import io
+    import openpyxl
+    from django.http import HttpResponse
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Calendar"
+    headers = [
+        "Post Date", "Title", "Description", "Reference URL",
+        "Image URL (Drive)", "Assignee", "Task Type (Team)",
+        "Platforms", "Content Type", "Status", "Notes",
+    ]
+    ws.append(headers)
+    ws.append([
+        "2026-12-25", "Christmas Special Reel", "Warm holiday greeting with product showcase",
+        "https://instagram.com/p/example", "https://drive.google.com/file/d/example",
+        "Aman Verma", "Creative", "Instagram", "Reel", "Created", "Use brand red & gold",
+    ])
+    ws.append([
+        "2026-12-28", "Year-End SEO Blog & Carousel", "Top 5 highlights from 2026",
+        "", "", "Riya Sharma", "SEO", "Instagram, Facebook", "Carousel", "Created", "",
+    ])
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = 'attachment; filename="zconnect_calendar_template.xlsx"'
+    return resp
+
+
+@api_view(["GET"])
+def export_calendar(request, pk):
+    """Export a client's selected month calendar as Excel (.xlsx), Word (.doc), or printable PDF."""
+    import html
+    import io
+    import openpyxl
+    from django.http import HttpResponse
+
+    c = get_object_or_404(visible_clients(request.user), pk=pk)
+    ym = request.query_params.get("month") or timezone.localdate().strftime("%Y-%m")
+    fmt = (request.query_params.get("fmt") or request.query_params.get("type") or "xlsx").lower()
+    try:
+        yr, mo = map(int, ym.split("-"))
+    except ValueError:
+        yr, mo = timezone.localdate().year, timezone.localdate().month
+        ym = f"{yr}-{mo:02d}"
+
+    tasks = (
+        Task.objects.filter(client=c, post_at__year=yr, post_at__month=mo)
+        .prefetch_related("links")
+        .order_by("post_at", "id")
+    )
+    month_name = datetime.date(yr, mo, 1).strftime("%B %Y")
+    brand = getattr(c, "color", None) or "#4F46E5"
+
+    if fmt == "xlsx":
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = month_name[:31]
+        ws.append(["Post Date", "Title", "Description", "Caption", "Platforms", "Content Type", "Status", "Reference URLs"])
+        for t in tasks:
+            links = ", ".join(l.url for l in t.links.all())
+            plats = ", ".join(t.platforms or [t.platform])
+            ws.append([
+                timezone.localtime(t.post_at).strftime("%Y-%m-%d %H:%M"),
+                t.title,
+                t.description,
+                t.caption,
+                plats,
+                t.content_type,
+                t.stage,
+                links,
+            ])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        resp["Content-Disposition"] = f'attachment; filename="{c.name}_{ym}_calendar.xlsx"'
+        return resp
+
+    # Build grouped HTML for Word (.doc) and PDF (print)
+    by_date = {}
+    for t in tasks:
+        d_key = timezone.localtime(t.post_at).strftime("%d %b %Y (%A)")
+        by_date.setdefault(d_key, []).append(t)
+
+    sections = []
+    for d_label, items in by_date.items():
+        cards = []
+        for t in items:
+            plats = ", ".join(p.upper() for p in (t.platforms or [t.platform]))
+            links_html = "".join(f'<div><a href="{html.escape(l.url)}">{html.escape(l.title or l.url)}</a></div>' for l in t.links.all())
+            cards.append(f"""
+            <div style="border:1px solid #EAECF0;border-left:4px solid {brand};border-radius:10px;padding:12px 16px;margin-bottom:10px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong style="font-size:15px;color:#101828;">{html.escape(t.title)}</strong>
+                <span style="font-size:12px;font-weight:600;color:{brand};background:#F8FAFC;border:1px solid #EAECF0;padding:2px 8px;border-radius:999px;">{html.escape(plats)} · {html.escape(t.content_type.upper())} · {html.escape(t.stage.replace('_', ' ').title())}</span>
+              </div>
+              {f'<p style="margin:4px 0;font-size:13.5px;color:#344054;"><b>Description:</b> {html.escape(t.description)}</p>' if t.description else ''}
+              {f'<p style="margin:4px 0;font-size:13.5px;color:#344054;"><b>Caption:</b> {html.escape(t.caption)}</p>' if t.caption else ''}
+              {f'<div style="margin-top:6px;font-size:12.5px;color:#4F46E5;"><b>References:</b>{links_html}</div>' if links_html else ''}
+            </div>""")
+        sections.append(f"""
+        <div style="margin-top:20px;">
+          <h3 style="margin:0 0 10px;font-size:15px;color:{brand};border-bottom:1px solid #EAECF0;padding-bottom:6px;">{html.escape(d_label)}</h3>
+          {''.join(cards)}
+        </div>""")
+
+    body_html = f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>{html.escape(c.name)} - {month_name}</title>
+<style>body{{font-family:Inter,system-ui,sans-serif;color:#101828;max-width:860px;margin:0 auto;padding:28px;background:#fff;}} @media print{{body{{padding:0;}}}}</style>
+</head><body>
+  <div style="border-bottom:3px solid {brand};padding-bottom:14px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end;">
+    <div>
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:{brand};">Content Calendar</div>
+      <h1 style="margin:4px 0 0;font-size:26px;">{html.escape(c.name)}</h1>
+    </div>
+    <div style="font-size:16px;font-weight:600;color:#475467;">{month_name}</div>
+  </div>
+  {''.join(sections) if sections else '<p style="color:#667085;">No tasks scheduled for this month.</p>'}
+  {'<script>window.onload=()=>window.print();</script>' if fmt == 'pdf' else ''}
+</body></html>"""
+
+    if fmt == "docx":
+        resp = HttpResponse(body_html, content_type="application/msword")
+        resp["Content-Disposition"] = f'attachment; filename="{c.name}_{ym}_calendar.doc"'
+        return resp
+
+    return HttpResponse(body_html, content_type="text/html; charset=utf-8")
