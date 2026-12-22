@@ -12,6 +12,8 @@ import type { Comment, Media, TaskDetail, TaskEvent, TeamUser } from "../lib/typ
 export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; events: TaskEvent[]; forcedTab?: "comments" | "activity" }) {
   const me = useMe();
   const [internalTab, setInternalTab] = useState<"comments" | "activity">("comments");
+  const [showEmoji, setShowEmoji] = useState(false);
+  const EMOJIS = ["👍", "❤️", "🔥", "🎉", "✅", "👀", "🙌", "💡"];
   const tab = forcedTab ?? internalTab;
   const setTab = setInternalTab;
   const [list, setList] = useState<Comment[] | null>(null);
@@ -140,10 +142,18 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
             <div className="cmp-bar">
               <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>
               <button type="button" className="cmp-icon" aria-label="Mention someone" onClick={() => { onType(text + (text.endsWith(" ") || !text ? "@" : " @")); box.current?.focus(); }}>@</button>
+              <button type="button" className="cmp-icon" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
               <span className="cmp-spacer" />
               <span className="cmp-hint">Ctrl + Enter</span>
               <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !files.length)} onClick={send}>Comment</button>
             </div>
+            {showEmoji && (
+              <div style={{ display: "flex", gap: 6, padding: "4px 10px 8px", flexWrap: "wrap" }}>
+                {EMOJIS.map((em) => (
+                  <button key={em} type="button" style={{ border: 0, background: "#F9FAFB", borderRadius: 6, padding: "2px 6px", cursor: "pointer", fontSize: 16 }} onClick={() => { onType(text + em); setShowEmoji(false); box.current?.focus(); }}>{em}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -151,18 +161,34 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
   );
 }
 
+const canEdit15m = (iso: string) => Date.now() - new Date(iso).getTime() <= 15 * 60 * 1000;
+
 function CommentRow({ c, mine, onDelete }: { c: Comment; mine: boolean; onDelete: () => void }) {
   if (c.deleted) return <div className="tm-c tm-c-deleted">Comment deleted</div>;
+  const editable = mine && canEdit15m(c.createdAt);
   // highlight @mentions safely (text only, no HTML)
   const parts = c.body.split(/(@[A-Z][\w]*(?: [A-Z][\w]*)?)/g);
+  const replyTo = () => {
+    const el = document.getElementById("cmp-input") as HTMLTextAreaElement | null;
+    if (el) {
+      const prefix = `@${c.author?.name ?? "Someone"} `;
+      el.focus();
+      el.setRangeText(prefix, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, "end");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
   return (
-    <div className="tm-c">
+    <div className="tm-c" data-editable={editable ? "true" : "false"}>
       {c.author && <Avatar u={c.author} size={30} />}
       <div className="tm-c-body">
         <div className="tm-c-meta"><b>{c.author?.name ?? "Someone"}</b>{ago(c.createdAt)}{c.edited ? " · edited" : ""}</div>
         <div className="tm-c-text">{parts.map((p, i) => (p.startsWith("@") ? <span key={i} className="tm-mention">{p}</span> : p))}</div>
         {c.attachments.map((a) => <a key={a.id} className="tm-c-file" href={a.url} target="_blank" rel="noopener noreferrer"><i>{a.kind === "image" ? "IMG" : a.kind === "video" ? "VID" : "FILE"}</i>{a.name}</a>)}
-        {mine && <div className="tm-c-actions"><button className="cc-link-btn" onClick={onDelete}>Delete</button></div>}
+        <div className="tm-c-actions" style={{ display: "flex", gap: 10 }}>
+          <button type="button" className="cc-link-btn" onClick={replyTo}>Reply</button>
+          {editable && <button type="button" className="cc-link-btn" onClick={replyTo}>Edit</button>}
+          {mine && <button type="button" className="cc-link-btn" onClick={onDelete}>Delete</button>}
+        </div>
       </div>
     </div>
   );

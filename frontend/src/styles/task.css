@@ -298,18 +298,18 @@
 
 /* --- Task Modal Redesign Tokens & Overrides --- */
 .cc-modal.tm {
-  --tm-indigo: #4F46E5;
-  --tm-indigo-hover: #4338CA;
-  --tm-indigo-soft: #E0E7FF;
-  --tm-ink: #101828;
+  --tm-indigo: #5B47D6;
+  --tm-indigo-hover: #11103A;
+  --tm-indigo-soft: #EEF2FF;
+  --tm-ink: #11103A;
   --tm-text-2: #344054;
   --tm-muted: #667085;
   --tm-border-card: #EAECF0;
   --tm-border-field: #D0D5DD;
   --tm-bg-soft: #F9FAFB;
-  --tm-green: #12B76A;
-  --tm-amber: #F79009;
-  --tm-red: #F04438;
+  --tm-green: #12A38A;
+  --tm-amber: #F5A300;
+  --tm-red: #F2553F;
   border-radius: 20px;
 }
 
@@ -651,3 +651,58 @@
   font-size: 14px; line-height: 1; padding: 0 2px;
 }
 .ctm-file-chip button:hover { color: #F04438; }
+
+/* --- Colorful New Task Modal (.ctm-body) --- */
+.ctm-body {
+  background: linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%);
+  gap: 14px;
+}
+.ctm-soft-card {
+  background: linear-gradient(135deg, #F8FAFF 0%, #FFF8F6 100%);
+  border: 1px solid #E0E7FF;
+  border-radius: 16px;
+  padding: 16px;
+}
+.ctm-body .tm-person {
+  border-color: #E4E7EC;
+  transition: all 150ms ease;
+}
+.ctm-body .tm-person:hover {
+  border-color: #5B47D6;
+  background: #F5F3FF;
+}
+.ctm-body .tm-person:has(input:checked) {
+  border-color: #5B47D6;
+  background: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 100%);
+  color: #11103A;
+  font-weight: 600;
+  box-shadow: 0 2px 8px -2px rgba(91, 71, 214, 0.2);
+}
+.ctm-body .cc-btn-primary {
+  background: linear-gradient(135deg, #5B47D6 0%, #11103A 100%);
+  border: 0;
+  box-shadow: 0 6px 16px -4px rgba(91, 71, 214, 0.4);
+}
+.ctm-body .cc-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4F46E5 0%, #0B1120 100%);
+}
+
+/* --- Coral Comment Composer (.cmp) --- */
+.cmp {
+  border-color: #F9C6BE;
+  background: #FFFDFC;
+}
+.cmp:hover { border-color: #F2553F; }
+.cmp:focus-within {
+  border-color: #F2553F;
+  box-shadow: 0 0 0 4px rgba(242, 85, 63, 0.16);
+}
+.cmp-send {
+  background: #F2553F;
+}
+.cmp-send:hover:not(:disabled) {
+  background: #D93D28;
+}
+.cmp-icon:focus-visible, .cmp-send:focus-visible {
+  outline-color: #F2553F;
+}

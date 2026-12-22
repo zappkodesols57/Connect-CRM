@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from clients.models import Client
 
 from .access import IsAdminRole, IsInternal, is_staff_role
-from .models import Designation, Profile, Role
+from .models import Designation, Profile, Role, Team
 from .serial import me_payload, user_brief
 
 User = get_user_model()
@@ -76,7 +76,7 @@ def user_row(u):
     data.update({"username": u.username, "email": u.email, "isActive": u.is_active, "isFirstApprover": p.first_approver,
                  "isSecondApprover": p.is_second_approver, "isThirdApprover": p.is_third_approver,
                  "canOnboardClient": p.can_onboard_client, "canAddCalendarHistory": p.can_add_calendar_history,
-                 "designationId": p.designation_id, "clientId": p.client_id,
+                 "designationId": p.designation_id, "teamId": p.team_id, "teamName": p.team.name if p.team else None, "clientId": p.client_id,
                  "clients": list(u.member_clients.values_list("id", flat=True))})
     return data
 
@@ -86,7 +86,7 @@ class UsersView(APIView):
     permission_classes = [IsInternal]
 
     def get(self, request):
-        qs = User.objects.select_related("profile__designation", "profile__client").filter(is_active=True)
+        qs = User.objects.select_related("profile__designation", "profile__team", "profile__client").filter(is_active=True)
         role = request.query_params.get("role")
         if role:
             qs = qs.filter(profile__role=role)
@@ -106,6 +106,9 @@ class UsersView(APIView):
         username = str(d.get("username", "")).strip()
         if not username or User.objects.filter(username__iexact=username).exists():
             raise ValidationError({"username": "Choose a unique username."})
+        import re
+        if not (re.search(r"[A-Za-z]", username) and re.search(r"[0-9]", username)):
+            raise ValidationError({"username": "Username must include both letters and numbers."})
         role = d.get("role", Role.EMPLOYEE)
         if role not in Role.values:
             raise ValidationError({"role": "Unknown role."})
@@ -185,3 +188,22 @@ class DesignationsView(APIView):
             raise ValidationError({"name": "Enter a new designation name."})
         d = Designation.objects.create(name=name)
         return Response({"id": d.pk, "name": d.name}, status=201)
+
+
+class TeamsView(APIView):
+    """GET: list teams. POST (Admin): create a new team."""
+    permission_classes = [IsInternal]
+
+    def get(self, request):
+        return Response([{"id": t.id, "name": t.name} for t in Team.objects.all()])
+
+    def post(self, request):
+        if not hasattr(request.user, "profile") or request.user.profile.role != Role.ADMIN:
+            raise ValidationError({"detail": "Only admins can create teams."})
+        name = str(request.data.get("name", "")).strip()
+        if not name:
+            raise ValidationError({"name": "Enter a team name."})
+        t, created = Team.objects.get_or_create(name__iexact=name, defaults={"name": name})
+        if not created:
+            raise ValidationError({"name": "This team already exists."})
+        return Response({"id": t.id, "name": t.name}, status=201)

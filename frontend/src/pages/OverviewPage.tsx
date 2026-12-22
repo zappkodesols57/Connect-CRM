@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMe } from "../auth/AuthContext";
 import { MonthSwitcher } from "../components/MonthSwitcher";
 import { Link } from "react-router";
 import { Avatar, Bar, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, StagePill } from "../components/ui";
@@ -12,16 +13,21 @@ const STAGE_BARS: Visual[] = ["created", "assigned", "working", "changes_request
 
 /** Admin / Manager home: KPIs, pipeline, daily output, client progress, team workload, waiting approvals. */
 export default function OverviewPage() {
+  const me = useMe();
   const shell = useShell();
   const [month, setMonth] = useState(thisMonth());
-  const { data, error, reload } = useData(() => api.dashboard(month), [month]);
+  const [range, setRange] = useState<"today" | "yesterday" | "weekly" | "monthly" | "yearly">("monthly");
+  const { data, error, reload } = useData(() => api.dashboard(month, range), [month, range]);
+  const now = new Date();
+  const { data: todayEvents } = useData(() => api.industryEvents(now.getMonth() + 1), []);
+  const todayFestivals = (todayEvents ?? []).filter((e) => e.day === now.getDate() && e.kind === "festival");
+  const hr = now.getHours();
+  const greeting = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : hr < 21 ? "Good evening" : "Good night";
   const [, m] = month.split("-").map(Number);
 
   const byStage = data?.byStage ?? {};
   const posted = byStage.posted ?? 0;
   const inApproval = (byStage.approval_1 ?? 0) + (byStage.approval_2 ?? 0) + (byStage.approval_3 ?? 0);
-  const withClient = byStage.client_approval ?? 0;
-  const notStarted = (byStage.created ?? 0) + (byStage.changes_requested ?? 0);
   const maxDay = Math.max(1, ...(data?.days.map((d) => d.planned) ?? [1]));
 
   return (
@@ -34,12 +40,39 @@ export default function OverviewPage() {
         {!data && !error && <Skeleton rows={6} />}
         {data && (
           <>
-            <div className="ov-kpis">
-              <Kpi n={data.total} label="Planned this month" sub={`${data.clients.length} active clients`} />
-              <Kpi n={posted} label="Posted" sub={data.total ? `${Math.round((posted / data.total) * 100)}% of plan` : "—"} tone="ok" />
-              <Kpi n={inApproval} label="In internal approval" sub="1st · 2nd · 3rd" tone="warn" />
-              <Kpi n={withClient} label="With the client" sub="Waiting or ready to post" />
-              <Kpi n={notStarted} label="Needs assignment" sub="New or changes requested" tone={notStarted ? "bad" : undefined} />
+            <div className="cc-toolbar" style={{ marginBottom: 14 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--zc-navy)" }}>
+                  {greeting}, {me.name}
+                </h2>
+                {todayFestivals.length > 0 && (
+                  <span style={{ display: "inline-block", marginTop: 4, fontSize: 13, fontWeight: 600, color: "var(--zc-coral)" }}>
+                    🎉 Happy {todayFestivals.map((e) => e.title).join(" & ")}!
+                  </span>
+                )}
+              </div>
+              <span className="cc-spacer" />
+              <div className="cc-segmented" role="group" aria-label="Date filter">
+                {(["today", "yesterday", "weekly", "monthly", "yearly"] as const).map((r) => (
+                  <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>
+                    {r.charAt(0).toUpperCase() + r.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <span className="cc-spacer" />
+              <button type="button" className="cc-btn cc-btn-primary" onClick={() => shell.newTask()}>+ New Task</button>
+            </div>
+
+            <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+              <Kpi n={data.clients.length} label="Active clients" sub="Workspace" />
+              <Kpi n={data.total} label="Total tasks" sub={`${range} view`} />
+              <Kpi n={byStage.created ?? 0} label="Tasks created" sub="Unassigned" />
+              <Kpi n={byStage.assigned ?? 0} label="Assigned" sub="In queue" />
+              <Kpi n={byStage.working ?? 0} label="Working" sub="In progress" tone="ok" />
+              <Kpi n={byStage.changes_requested ?? 0} label="Rejected" sub="Needs changes" tone={(byStage.changes_requested ?? 0) ? "bad" : undefined} />
+              <Link to="/rejected" style={{ textDecoration: "none" }}><Kpi n={data.rejectionCount ?? 0} label="Rejection count" sub={`Total times rejected: ${data.totalRejections ?? 0}`} tone={(data.rejectionCount ?? 0) ? "bad" : undefined} /></Link>
+              <Kpi n={inApproval} label="Pending approvals" sub="1st · 2nd · 3rd" tone="warn" />
+              <Kpi n={posted} label="Posts published" sub={data.total ? `${Math.round((posted / data.total) * 100)}% of plan` : "—"} tone="ok" />
             </div>
 
             <div className="ov-grid">

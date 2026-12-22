@@ -13,12 +13,53 @@ import type { ChatMsg, TeamUser } from "../lib/types";
 export default function ChatPage() {
   const me = useMe();
   const { data: channels, reload } = useData(() => api.channels(), []);
+  const { data: teamUsersData } = useData(() => api.users(), []);
+  const teamUsers = teamUsersData ?? [];
   const [active, setActive] = useState<number | null>(null);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
   const { clients } = useShell();
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [menuId, setMenuId] = useState<number | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  useEffect(() => {
+    if (menuId === null && !showEmoji) return;
+    const close = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest("[data-chat-menu]")) setMenuId(null);
+      if (!el?.closest("[data-emoji-menu]")) setShowEmoji(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenuId(null); setShowEmoji(false); } };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", onKey); };
+  }, [menuId, showEmoji]);
+  const [reactions, setReactions] = useState<Record<number, Record<string, number>>>({});
+  const [emojiTab, setEmojiTab] = useState<"all" | "emoji" | "stickers">("all");
+  const [emojiSearch, setEmojiSearch] = useState("");
+  const EMOJI_LIST = [
+    { em: "👍", k: "thumbs up like ok" }, { em: "❤️", k: "heart love" }, { em: "😂", k: "laugh lol" },
+    { em: "😉", k: "wink" }, { em: "😍", k: "love heart eyes" }, { em: "😎", k: "cool sunglasses" },
+    { em: "🙌", k: "hands celebrate" }, { em: "🔥", k: "fire lit" }, { em: "🎉", k: "party celebrate" },
+    { em: "😢", k: "sad cry" }, { em: "😮", k: "wow surprised" }, { em: "🙏", k: "please thanks" },
+    { em: "✅", k: "done check" }, { em: "👀", k: "eyes look" }, { em: "💡", k: "idea" },
+    { em: "🚀", k: "rocket launch" }, { em: "✨", k: "sparkle" }, { em: "👏", k: "clap" },
+    { em: "💯", k: "100" }, { em: "😊", k: "smile happy" }, { em: "🤔", k: "think" },
+    { em: "🥳", k: "party" }, { em: "📌", k: "pin" }, { em: "📈", k: "growth chart" },
+  ];
+  const STICKERS = ["🎉 Celebrate!", "🚀 Shipped!", "✅ Approved!", "🔥 On Fire!", "💡 Great Idea!", "👏 Well Done!"];
+  const REACT_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉"];
+  const toggleReact = (msgId: number, em: string) => {
+    setReactions((prev) => {
+      const cur = prev[msgId] ?? {};
+      const next = { ...cur, [em]: cur[em] ? 0 : 1 };
+      if (!next[em]) delete next[em];
+      return { ...prev, [msgId]: next };
+    });
+    setMenuId(null);
+  };
   useEffect(() => {
     api.users().then((list) => setUsers(list.filter((u) => u.isActive && u.role !== "client"))).catch(() => {});
   }, []);
@@ -86,6 +127,24 @@ export default function ChatPage() {
                 </div>
               );
             })}
+            {teamUsers.filter((u) => u.id !== me.id).length > 0 && (
+              <div>
+                <h3>Direct messages</h3>
+                {teamUsers.filter((u) => u.id !== me.id).map((u) => (
+                  <button key={u.id} type="button" className="ch-channel" onClick={async () => {
+                    try {
+                      const ch = await api.openDm(u.id);
+                      reload();
+                      setActive(ch.id);
+                      setShowList(false);
+                    } catch { /* ignore */ }
+                  }}>
+                    <Avatar u={u} size={20} />
+                    <span>{u.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </nav>
           <section className="ch-room" aria-label={current ? `#${current.name}` : "Messages"}>
             <div className="ch-room-head">
@@ -98,11 +157,45 @@ export default function ChatPage() {
                 return (
                   <div key={m.id}>
                     {newDay && <div className="tm-sys">{fmtDate(m.createdAt, { weekday: "short", day: "numeric", month: "short" })}</div>}
-                    <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`}>
+                    <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`} style={{ position: "relative" }}>
                       {m.author && <Avatar u={m.author} size={30} />}
-                      <div><div className="tm-c-meta"><b>{m.author?.name ?? "System"}</b>{ago(m.createdAt)}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="tm-c-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <b>{m.author?.name ?? "System"}</b>
+                          <span>{ago(m.createdAt)}</span>
+                          <button type="button" data-chat-menu className="cc-link-btn" style={{ marginLeft: 6, fontSize: 15, fontWeight: 700, color: "#667085", padding: "0 6px" }} aria-label="Message actions" onClick={(e) => {
+                            if (menuId === m.id) { setMenuId(null); return; }
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setMenuPos({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 190) });
+                            setMenuId(m.id);
+                          }}>⋯</button>
+                        </div>
                         <div className="tm-c-text">{m.body}</div>
                         {m.attachment && <a className="tm-c-file" href={m.attachment.url} target="_blank" rel="noopener noreferrer"><i>FILE</i>{m.attachment.name}</a>}
+                        {reactions[m.id] && Object.keys(reactions[m.id]).length > 0 && (
+                          <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
+                            {Object.entries(reactions[m.id]).map(([em, cnt]) => (
+                              <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: "1px solid #EAECF0", background: "#EEF2FF", borderRadius: 999, padding: "1px 7px", fontSize: 12, cursor: "pointer" }}>{em} {cnt}</button>
+                            ))}
+                          </div>
+                        )}
+                        {menuId === m.id && (
+                          <div data-chat-menu className="cc-card" style={{ position: "fixed", left: menuPos.left, top: menuPos.top, zIndex: 100, padding: 6, minWidth: 170, boxShadow: "0 12px 24px -6px rgba(16,24,40,.18)" }}>
+                            <div style={{ display: "flex", gap: 4, padding: "4px 6px 6px", borderBottom: "1px solid #EAECF0", marginBottom: 4 }}>
+                              {REACT_EMOJIS.map((em) => (
+                                <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
+                              ))}
+                            </div>
+                            <button type="button" className="cc-menu-item" onClick={() => { setText((t) => `${t ? t + " " : ""}@${m.author?.name ?? "User"} `); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Reply</button>
+                            {m.author?.id === me.id && (Date.now() - new Date(m.createdAt).getTime() <= 15 * 60 * 1000) && (
+                              <button type="button" className="cc-menu-item" onClick={() => { setText(m.body); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Edit</button>
+                            )}
+                            <button type="button" className="cc-menu-item" onClick={() => { navigator.clipboard?.writeText(m.body); setMenuId(null); }}>Copy</button>
+                            {m.author?.id === me.id && (
+                              <button type="button" className="cc-menu-item" style={{ color: "#B42318" }} onClick={() => { setMsgs((prev) => prev?.filter((x) => x.id !== m.id) ?? null); setMenuId(null); }}>Delete</button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -121,17 +214,54 @@ export default function ChatPage() {
                 </div>
               )}
               <label className="cc-sr-only" htmlFor="ch-text">Message</label>
-              <textarea id="ch-text" rows={2} value={text} placeholder={current ? `Message ${current.kind === "dm" ? current.name : "#" + current.name}` : ""} onChange={(e) => setText(e.target.value)}
+              <textarea id="ch-text" rows={1} value={text} placeholder={current ? `Message ${current.kind === "dm" ? current.name : "#" + current.name}` : ""}
+                style={{ minHeight: 34, maxHeight: 140, resize: "none", overflowY: "auto", padding: "6px 4px" }}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Tab" && mentionItems.length > 0) { e.preventDefault(); pickMention(mentionItems[0].insert); return; }
                   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (mentionItems.length > 0) pickMention(mentionItems[0].insert); else send(); }
                 }} />
               <div className="tm-composer-bar">
                 <label className="cc-icon-btn cc-ghost" aria-label="Attach file"><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+                <button type="button" data-emoji-menu className="cc-icon-btn cc-ghost" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
                 {file && <span className="cc-tag">{file.name}<button aria-label="Remove file" onClick={() => setFile(null)}>×</button></span>}
                 <span className="cc-spacer" />
                 <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={!text.trim() && !file} onClick={send}><Icon name="send" size={14} />Send</button>
               </div>
+              {showEmoji && (
+                <div data-emoji-menu className="cc-card" style={{ position: "absolute", bottom: "100%", left: 8, marginBottom: 8, width: 320, zIndex: 40, padding: 12, boxShadow: "0 16px 32px -8px rgba(16,24,40,.22)" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", borderBottom: "1px solid #EAECF0", marginBottom: 10 }}>
+                    {(["all", "emoji", "stickers"] as const).map((t) => (
+                      <button key={t} type="button" onClick={() => setEmojiTab(t)} style={{ padding: "6px 0 8px", border: 0, borderBottom: emojiTab === t ? "2px solid #5B47D6" : "2px solid transparent", background: "transparent", fontWeight: 600, fontSize: 13, color: emojiTab === t ? "#11103A" : "#667085", cursor: "pointer", textTransform: "capitalize" }}>{t}</button>
+                    ))}
+                  </div>
+                  <input className="cc-input" style={{ height: 34, fontSize: 13, marginBottom: 10 }} placeholder="Find something fun" value={emojiSearch} onChange={(e) => setEmojiSearch(e.target.value)} />
+                  {(emojiTab === "all" || emojiTab === "emoji") && (
+                    <>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: "#667085", marginBottom: 6 }}>Emoji</div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 4, maxHeight: 150, overflowY: "auto" }}>
+                        {EMOJI_LIST.filter((x) => !emojiSearch.trim() || x.k.includes(emojiSearch.toLowerCase())).map((x) => (
+                          <button key={x.em} type="button" style={{ border: 0, background: "transparent", borderRadius: 8, padding: "4px 0", cursor: "pointer", fontSize: 20 }} onClick={() => { setText((t) => t + x.em); setShowEmoji(false); }}>{x.em}</button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {(emojiTab === "all" || emojiTab === "stickers") && (
+                    <div style={{ marginTop: emojiTab === "all" ? 10 : 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: "#667085", marginBottom: 6 }}>Quick Stickers</div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
+                        {STICKERS.filter((s) => !emojiSearch.trim() || s.toLowerCase().includes(emojiSearch.toLowerCase())).map((s) => (
+                          <button key={s} type="button" style={{ border: "1px solid #EAECF0", background: "#F9FAFB", borderRadius: 8, padding: "6px 8px", fontSize: 12.5, fontWeight: 600, color: "#11103A", cursor: "pointer", textAlign: "left" }} onClick={() => { setText((t) => (t ? `${t} ${s}` : s)); setShowEmoji(false); }}>{s}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
         </div>

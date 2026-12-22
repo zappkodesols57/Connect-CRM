@@ -454,7 +454,26 @@ def quick_counts(request):
 @permission_classes([IsInternal])
 def dashboard(request):
     key = request.query_params.get("month") or timezone.localdate().strftime("%Y-%m")
-    s, e = month_range(key)
+    rng = (request.query_params.get("range") or "monthly").lower()
+    today = timezone.localdate()
+    tz = timezone.get_current_timezone()
+    if rng == "today":
+        s = timezone.make_aware(datetime.combine(today, datetime.min.time()), tz)
+        e = s + timedelta(days=1)
+    elif rng == "yesterday":
+        yest = today - timedelta(days=1)
+        s = timezone.make_aware(datetime.combine(yest, datetime.min.time()), tz)
+        e = s + timedelta(days=1)
+    elif rng == "weekly":
+        start_wk = today - timedelta(days=today.weekday())
+        s = timezone.make_aware(datetime.combine(start_wk, datetime.min.time()), tz)
+        e = s + timedelta(days=7)
+    elif rng == "yearly":
+        yr = int(key.split("-")[0]) if "-" in key else today.year
+        s = timezone.make_aware(datetime(yr, 1, 1), tz)
+        e = timezone.make_aware(datetime(yr + 1, 1, 1), tz)
+    else:
+        s, e = month_range(key)
     qs = visible_tasks(request.user).filter(post_at__gte=s, post_at__lt=e)
     by_stage = dict(qs.values_list("stage").annotate(n=Count("id")))
     clients = []
@@ -473,7 +492,9 @@ def dashboard(request):
     for i in range((e - s).days):
         d = (s + timedelta(days=i)).date()
         days.append({"date": d.isoformat(), "planned": qs.filter(post_at__date=d).count(), "posted": qs.filter(post_at__date=d, stage=Stage.POSTED).count()})
-    return Response({"month": key, "total": qs.count(), "byStage": by_stage, "clients": clients, "team": team, "days": days,
+    total_rejections = TaskEvent.objects.filter(task__in=qs, action="reject").count()
+    rejection_count = qs.filter(events__action="reject").distinct().count()
+    return Response({"month": key, "total": qs.count(), "rejectionCount": rejection_count, "totalRejections": total_rejections, "byStage": by_stage, "clients": clients, "team": team, "days": days,
                      "waiting": [dict(task_summary(t, request.user), waitingOn=workflow.waiting_on(t))
                                  for t in with_people(qs.filter(stage__in=[Stage.APPROVAL_1, Stage.APPROVAL_2, Stage.APPROVAL_3])).order_by("stage_changed_at")[:8]]})
 
@@ -521,3 +542,18 @@ def portal_decide(request, pk, decision):
     except workflow.Conflict as e:
         return Response({"detail": str(e)}, status=409)
     return Response(task_detail(t, request.user))
+
+
+@api_view(["GET"])
+def rejected_tasks(request):
+    """Return currently rejected tasks (stage=changes_requested), scoped by role."""
+    qs = with_people(visible_tasks(request.user).filter(stage="changes_requested"))
+    if hasattr(request.user, "profile") and request.user.profile.role == Role.EMPLOYEE:
+        qs = qs.filter(Q(assignees=request.user) | Q(created_by=request.user)).distinct()
+    rows = []
+    for t in qs.order_by("-stage_changed_at"):
+        rej_ev = TaskEvent.objects.filter(task=t, action="reject").order_by("-id").first()
+        rej_count = max(max(0, t.round - 1), TaskEvent.objects.filter(task=t, action="reject").count())
+        item = dict(task_summary(t, request.user), rejectionCount=rej_count, lastReason=rej_ev.note if rej_ev else "")
+        rows.append(item)
+    return Response(rows)

@@ -318,7 +318,7 @@ function SideLink({ n, counts, sub }: { n: ReturnType<typeof navFor>[number]; co
 }
 
 /* ------------------------------------------------------------------ page header with quick actions */
-export function Header({ crumb: _crumb, title, actions }: { crumb?: ReactNode; title: string; actions?: ReactNode }) {
+export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: string; actions?: ReactNode }) {
   const me = useMe();
   const shell = useShell();
   const nav = useNavigate();
@@ -344,6 +344,10 @@ export function Header({ crumb: _crumb, title, actions }: { crumb?: ReactNode; t
           const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
           if (idx > 0) nav(-1); else nav("/clients");
         }}><Icon name="left" size={16} />Back</button>
+        <div className="cc-header-title">
+          {crumb && <div className="cc-crumb">{crumb}</div>}
+          <h1>{title}</h1>
+        </div>
       </div>
       <div className="cc-head-right">
         {internal && (

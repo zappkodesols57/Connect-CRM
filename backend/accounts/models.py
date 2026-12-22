@@ -16,6 +16,17 @@ class Role(models.TextChoices):
     CLIENT = "client", "Client"
 
 
+class Team(models.Model):
+    name = models.CharField(max_length=60, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Designation(models.Model):
     name = models.CharField(max_length=60, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -32,6 +43,7 @@ class Profile(models.Model):
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.EMPLOYEE, db_index=True)
     designation = models.ForeignKey(Designation, null=True, blank=True, on_delete=models.SET_NULL, related_name="profiles",
                                     help_text="Employees only")
+    team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
     client = models.ForeignKey("clients.Client", null=True, blank=True, on_delete=models.CASCADE, related_name="portal_users",
                                help_text="Client users only: the brand they belong to")
     is_first_approver = models.BooleanField(

@@ -18,13 +18,14 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
   const [priority, setPriority] = useState("normal");
   const [client, setClient] = useState(String(clientId ?? clients[0]?.id ?? ""));
   const [post, setPost] = useState(toLocalInput(new Date(`${date ?? new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)}T10:00`).toISOString()));
-  const [due, setDue] = useState("");
+  const [due, setDue] = useState(() => toLocalInput(new Date(new Date().setHours(18, 0, 0, 0)).toISOString()));
   const [refUrl, setRefUrl] = useState("");
   const [refFiles, setRefFiles] = useState<File[]>([]);
   const [people, setPeople] = useState<TeamUser[]>([]);
-  const [platforms, setPlatforms] = useState<Platform[]>(["ig"]);
+  const [platforms, setPlatforms] = useState<Platform[]>(["fb", "ig"]);
   const [contentTypes, setContentTypes] = useState<ContentType[]>(["post"]);
   const [assignees, setAssignees] = useState<number[]>([]);
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
   useEffect(() => { api.users({ role: "employee" }).then(setPeople, () => undefined); }, []);
   const dueErr = due && post && new Date(due) >= new Date(post) ? "Due date must be before the post date." : null;
   const linkErr = refUrl.trim() && !safeUrl(refUrl.trim()) ? "Enter a valid link starting with http:// or https://" : null;
@@ -125,14 +126,39 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
           </fieldset>
         </div>
 
-        <fieldset className="tm-people"><legend>Assignees</legend>
+        <fieldset className="tm-people"><legend>Assignees (by team)</legend>
           {!members.length && <span className="cc-muted cc-small">No employees are linked to this client yet.</span>}
-          {members.map((p) => (
-            <label key={p.id} className="tm-person">
-              <input type="checkbox" checked={assignees.includes(p.id)} onChange={() => setAssignees((a) => (a.includes(p.id) ? a.filter((x) => x !== p.id) : [...a, p.id]))} />
-              <Avatar u={p} size={24} /><span>{p.name}<small>{p.designation}</small></span>
-            </label>
-          ))}
+          {(() => {
+            const grouped = new Map<string, TeamUser[]>();
+            for (const p of members) {
+              const tName = p.teamName || "Social Media";
+              const list = grouped.get(tName) ?? [];
+              list.push(p);
+              grouped.set(tName, list);
+            }
+            return Array.from(grouped.entries()).map(([tName, list]) => {
+              const isOpen = openTeam === tName;
+              const selectedCount = list.filter((p) => assignees.includes(p.id)).length;
+              return (
+                <div key={tName} style={{ gridColumn: "1 / -1", border: "1px solid #EAECF0", borderRadius: 12, background: "#fff", overflow: "hidden" }}>
+                  <button type="button" onClick={() => setOpenTeam(isOpen ? null : tName)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", border: 0, background: isOpen ? "#EEF2FF" : "#F8FAFC", cursor: "pointer", fontWeight: 600, fontSize: 13.5, color: "#11103A" }}>
+                    <span>{tName} ({list.length})</span>
+                    <span style={{ fontSize: 12, color: selectedCount ? "#5B47D6" : "#667085" }}>{selectedCount ? `${selectedCount} selected · ` : ""}{isOpen ? "▲" : "▼"}</span>
+                  </button>
+                  {isOpen && (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 6, padding: 10 }}>
+                      {list.map((p) => (
+                        <label key={p.id} className="tm-person">
+                          <input type="checkbox" checked={assignees.includes(p.id)} onChange={() => setAssignees((a) => (a.includes(p.id) ? a.filter((x) => x !== p.id) : [...a, p.id]))} />
+                          <Avatar u={p} size={24} /><span>{p.name}<small>{p.designation}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            });
+          })()}
         </fieldset>
         {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
         <div className="cc-modal-foot cc-modal-foot-inline">
