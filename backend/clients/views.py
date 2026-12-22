@@ -455,10 +455,15 @@ def industry_events(request):
     industries = {"All"}
     if client_id:
         c = visible_clients(request.user).filter(pk=client_id).first()
+        if c and (c.state or "Maharashtra").strip().lower() != "maharashtra":
+            return Response([])
         if c and c.industry:
             industries.add(c.industry)
     else:
-        for ind in visible_clients(request.user).exclude(industry="").values_list("industry", flat=True).distinct():
+        mh_clients = visible_clients(request.user).filter(Q(state__iexact="maharashtra") | Q(state=""))
+        if not mh_clients.exists():
+            return Response([])
+        for ind in mh_clients.exclude(industry="").values_list("industry", flat=True).distinct():
             industries.add(ind)
 
     qs = IndustryEvent.objects.filter(month=month, industry__in=industries).order_by("day", "title")

@@ -18,6 +18,7 @@ api = [
     path("users/", acc.UsersView.as_view()),
     path("users/<int:pk>/", acc.user_update),
     path("designations/", acc.DesignationsView.as_view()),
+    path("teams/", acc.TeamsView.as_view()),
     # clients & calendar imports
     path("clients/", cl.ClientsView.as_view()),
     path("clients/import-template/", cl.import_template),
@@ -35,6 +36,7 @@ api = [
     # calendar, tasks, workflow
     path("calendar/", tk.calendar_month),
     path("tasks/", tk.TasksView.as_view()),
+    path("tasks/rejected/", tk.rejected_tasks),
     path("tasks/<int:pk>/", tk.TaskDetailView.as_view()),
     path("tasks/<int:pk>/transition/", tk.transition),
     path("tasks/<int:pk>/events/", tk.events),

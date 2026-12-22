@@ -1,6 +1,6 @@
 /* Shapes returned by the Django API (see backend serial.py files). */
 export type Role = "admin" | "manager" | "employee" | "client";
-export type Platform = "ig" | "fb" | "yt" | "gb" | "wb";
+export type Platform = "ig" | "fb" | "yt" | "gb" | "wb" | "li" | "pi";
 export type ContentType = "post" | "reel" | "story" | "carousel" | "video" | "short" | "blog" | "banner" | "offer";
 export type Stage = "created" | "assigned" | "working" | "done" | "approval_1" | "approval_2" | "approval_3" | "client_approval" | "posted" | "changes_requested";
 export type Action = "assign" | "reassign" | "start" | "submit" | "approve" | "reject" | "send_to_client" | "client_approve" | "client_changes" | "mark_posted";
@@ -18,7 +18,7 @@ export interface Me extends Omit<UserBrief, "role"> {
 export interface TeamUser extends UserBrief {
   username: string; email: string; isActive: boolean; isFirstApprover: boolean;
   isSecondApprover: boolean; isThirdApprover: boolean; canOnboardClient: boolean; canAddCalendarHistory: boolean;
-  designationId: number | null; clientId: number | null; clients: number[];
+  designationId: number | null; teamId?: number | null; teamName?: string | null; clientId: number | null; clients: number[];
 }
 
 export interface Designation { id: number; name: string }
@@ -102,6 +102,8 @@ export interface CalendarMonth { month: string; items: TaskSummary[]; events: Re
 export interface Counts { dueToday: number; overdue: number; approvals: number; postsToday: number; myTasks: number; needsAssignment: number; unread: number }
 
 export interface Dashboard {
+  rejectionCount?: number;
+  totalRejections?: number;
   month: string; total: number; byStage: Record<string, number>;
   clients: (ClientBrief & { total: number; done: number; review: number; pct: number })[];
   team: (UserBrief & { open: number; overdue: number })[];

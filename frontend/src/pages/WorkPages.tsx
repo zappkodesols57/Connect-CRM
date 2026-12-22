@@ -102,6 +102,9 @@ export function ApprovalsPage() {
   const { data, error, reload } = useData(() => api.queue(tab), [tab]);
   const [rejecting, setRejecting] = useState<number | null>(null);
   const [reason, setReason] = useState("");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const activeId = selectedId && data?.some((t) => t.id === selectedId) ? selectedId : data?.[0]?.id ?? null;
+  const { data: detail } = useData(() => (activeId ? api.task(activeId) : Promise.resolve(null)), [activeId]);
 
   async function act(t: TaskSummary, action: "approve" | "send_to_client" | "reject") {
     try {
@@ -115,7 +118,9 @@ export function ApprovalsPage() {
   const info = TABS.find((x) => x.key === tab)!;
   return (
     <>
-      <Header crumb="Workflow" title="Approvals" />
+      <Header crumb="Workflow" title="Approvals" actions={
+        data ? <span className="cc-tag" style={{ background: "#EEF2FF", color: "#5B47D6", fontWeight: 600, padding: "6px 12px" }}>Total approvals: {data.length}</span> : null
+      } />
       <div className="cc-content">
         <nav className="cc-page-tabs" aria-label="Queues">
           {visibleTabs.map((t) => <button key={t.key} aria-current={tab === t.key ? "page" : undefined} onClick={() => setParams({ tab: t.key })}>{t.label}</button>)}
@@ -125,30 +130,89 @@ export function ApprovalsPage() {
         {!data && !error && <Skeleton rows={5} />}
         {data && !data.length && <Empty title="Nothing here right now 🎉" />}
         {data && data.length > 0 && (
-          <div className="cc-card wk-group">
-            {data.map((t) => {
-              const canApprove = t.allowedActions?.includes("approve");
-              const canSend = t.allowedActions?.includes("send_to_client");
-              const canReject = t.allowedActions?.includes("reject");
-              return (
-                <div key={t.id}>
-                  <TaskRow t={t} waiting onOpen={() => shell.openTask(t.id)} actions={
-                    <div className="wk-actions">
-                      {canReject && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => { setRejecting(rejecting === t.id ? null : t.id); setReason(""); }}>Reject / suggest changes</button>}
-                      {canApprove && <button className="cc-btn cc-btn-sm cc-btn-success" onClick={() => act(t, "approve")}>{NEXT_LABEL[t.stage] ?? "Approve"}</button>}
-                      {canSend && <button className="cc-btn cc-btn-sm cc-btn-success" onClick={() => act(t, "send_to_client")}>Approve & send to client</button>}
-                      {!canApprove && !canSend && !canReject && <button className="cc-btn cc-btn-sm" onClick={() => shell.openTask(t.id)}>{t.allowedActions?.length ? "Open" : `Waiting on ${t.waitingOn}`}</button>}
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 360px) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {data.map((t) => {
+                const isSel = t.id === activeId;
+                return (
+                  <button key={t.id} type="button" onClick={() => setSelectedId(t.id)} className="cc-card" style={{ textAlign: "left", padding: "12px 14px", cursor: "pointer", borderColor: isSel ? "#5B47D6" : "#EAECF0", background: isSel ? "#F5F3FF" : "#fff" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                      <b style={{ fontSize: 13.5, color: "#11103A" }}>{t.title}</b>
+                      <StagePill task={t} />
                     </div>
-                  } />
-                  {rejecting === t.id && (
-                    <div className="wk-reject">
-                      <label className="cc-field">Reason or suggested changes (required)<textarea className="cc-input" rows={2} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-                      <div className="tm-action-bar"><button className="cc-btn cc-btn-sm" onClick={() => setRejecting(null)}>Cancel</button><button className="cc-btn cc-btn-sm cc-btn-danger-solid" disabled={!reason.trim()} onClick={() => act(t, "reject")}>Request changes</button></div>
+                    <div className="cc-muted cc-small">{t.client.name} · {t.platform.toUpperCase()} · {t.contentType}</div>
+                    <div className="cc-muted cc-small" style={{ marginTop: 4 }}>Goes live {fmtDate(t.postAt, { day: "numeric", month: "short" })}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {detail && (
+              <div className="cc-card" style={{ padding: 24, borderRadius: 16, boxShadow: "0 4px 16px -6px rgba(17,16,58,.08)", display: "flex", flexDirection: "column", gap: 18 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, paddingBottom: 14, borderBottom: "1px solid #EAECF0" }}>
+                  <div>
+                    <h3 style={{ margin: "0 0 6px", fontSize: 20, fontWeight: 700, color: "#11103A", letterSpacing: "-0.01em" }}>{detail.title}</h3>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="cc-muted cc-small" style={{ fontWeight: 600, color: "#344054" }}>{detail.client.name}</span>
+                      <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 11.5, fontWeight: 600, color: "#667085", background: "#F2F4F7", padding: "2px 7px", borderRadius: 6 }}>{detail.code}</span>
                     </div>
-                  )}
+                  </div>
+                  <StagePill task={detail} />
                 </div>
-              );
-            })}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 12, padding: "12px 14px" }}>
+                  <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Platform</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2 }}>{detail.platform.toUpperCase()}</div></div>
+                  <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Type</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2, textTransform: "capitalize" }}>{detail.contentType}</div></div>
+                  <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Scheduled</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2 }}>{fmtDate(detail.postAt, { day: "numeric", month: "short" })}</div></div>
+                </div>
+
+                {detail.description && (
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 4 }}>Brief</div>
+                    <div style={{ fontSize: 14, lineHeight: 1.55, color: "#344054", whiteSpace: "pre-wrap" }}>{detail.description}</div>
+                  </div>
+                )}
+
+                {detail.deliverables?.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 8 }}>Submitted Creative</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                      {detail.deliverables.flatMap((d) => d.files).map((f) => (
+                        <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", border: "1px solid #EAECF0", borderRadius: 12, overflow: "hidden", maxWidth: 200 }}>
+                          {f.kind === "image" ? <img src={f.url} alt={f.name} style={{ width: 200, height: 130, objectFit: "cover", display: "block" }} /> : <span style={{ display: "block", padding: "10px 12px", fontSize: 12.5 }}>{f.name}</span>}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {detail.caption && (
+                  <div style={{ background: "#F8FAFC", border: "1px solid #EAECF0", borderRadius: 12, padding: 14 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 6 }}>Caption</div>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#11103A", whiteSpace: "pre-wrap" }}>{detail.caption}</p>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid #EAECF0", paddingTop: 14 }}>
+                  <button className="cc-btn" onClick={() => shell.openTask(detail.id)}>Open full task</button>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    {detail.allowedActions?.includes("reject") && (
+                      rejecting === detail.id ? (
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <input className="cc-input" placeholder="Reason for changes…" value={reason} onChange={(e) => setReason(e.target.value)} />
+                          <button className="cc-btn cc-btn-danger" disabled={!reason.trim()} onClick={() => act(detail, "reject")}>Send back</button>
+                          <button className="cc-btn" onClick={() => setRejecting(null)}>Cancel</button>
+                        </div>
+                      ) : (
+                        <button className="cc-btn cc-btn-danger" onClick={() => { setRejecting(detail.id); setReason(""); }}>Request changes</button>
+                      )
+                    )}
+                    {detail.allowedActions?.includes("approve") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "approve")}>{NEXT_LABEL[detail.stage] ?? "Approve"}</button>}
+                    {detail.allowedActions?.includes("send_to_client") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "send_to_client")}>Approve & send to client</button>}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -181,6 +245,41 @@ export function NotFoundPage() {
     <>
       <Header title="Page not found" />
       <div className="cc-content"><Empty title="This page doesn’t exist."><a className="cc-btn" href="/"><Icon name="home" size={16} />Go home</a></Empty></div>
+    </>
+  );
+}
+
+/* ======================================================================= Rejected Tasks */
+export function RejectedPage() {
+  const shell = useShell();
+  const { data, error, reload } = useData(() => api.rejectedTasks(), []);
+  return (
+    <>
+      <Header crumb="Workflow" title="Rejected tasks" actions={
+        data ? <span className="cc-tag" style={{ background: "#FEF3F2", color: "#B42318", fontWeight: 600, padding: "6px 12px" }}>{data.length} active</span> : null
+      } />
+      <div className="cc-content">
+        {error && <ErrorBox message={error} onRetry={reload} />}
+        {!data && !error && <Skeleton rows={5} />}
+        {data && !data.length && <Empty title="No rejected tasks">All rejected tasks have been resolved or approved.</Empty>}
+        {data && data.length > 0 && (
+          <div className="cc-card wk-group">
+            {data.map((t) => (
+              <div key={t.id} style={{ padding: "12px 16px", borderBottom: "1px solid #F2F4F7", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 14, color: "#11103A" }}>{t.title}</b>
+                    <span className="cc-tag" style={{ background: "#FEF3F2", color: "#B42318", fontSize: 11.5 }}>Rejected {t.rejectionCount}×</span>
+                  </div>
+                  <div className="cc-muted cc-small" style={{ marginTop: 2 }}>{t.client.name} · {t.platform.toUpperCase()} · {t.contentType}</div>
+                  {t.lastReason && <div style={{ marginTop: 6, fontSize: 13, color: "#344054", background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 8, padding: "6px 10px" }}>{t.lastReason}</div>}
+                </div>
+                <button type="button" className="cc-btn cc-btn-sm" onClick={() => shell.openTask(t.id)}>Open task</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

@@ -8,7 +8,9 @@ export const PLATFORM: Record<Platform, { name: string; short: string; color: st
   fb: { name: "Facebook", short: "FB", color: "#1659C7" },
   yt: { name: "YouTube", short: "YT", color: "#B42318" },
   gb: { name: "Google Business", short: "GB", color: "#1E7E34" },
-  wb: { name: "Website", short: "WB", color: "#475467" }
+  wb: { name: "Website", short: "WB", color: "#475467" },
+  li: { name: "LinkedIn", short: "LI", color: "#0A66C2" },
+  pi: { name: "Pinterest", short: "PI", color: "#E60023" }
 };
 
 export const CONTENT_TYPES: { key: ContentType; label: string }[] = [

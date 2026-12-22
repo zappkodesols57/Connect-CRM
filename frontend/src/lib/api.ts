@@ -14,6 +14,8 @@ export const api = {
   createUser: (body: Record<string, unknown>) => request<TeamUser>("/users/", { body }),
   updateUser: (id: number, body: Record<string, unknown>) => request<TeamUser>(`/users/${id}/`, { method: "PATCH", body }),
   designations: () => request<Designation[]>("/designations/"),
+  teams: () => request<{ id: number; name: string }[]>("/teams/"),
+  createTeam: (name: string) => request<{ id: number; name: string }>("/teams/", { method: "POST", body: { name } }),
   addDesignation: (name: string) => request<Designation>("/designations/", { body: { name } }),
   // clients & imports
   clients: (active = true) => request<ClientRow[]>("/clients/", { query: active ? undefined : { active: "0" } }),
@@ -58,7 +60,8 @@ export const api = {
   editComment: (cid: number, body: string) => request<Comment>(`/comments/${cid}/`, { method: "PATCH", body: { body } }),
   deleteComment: (cid: number) => request<Comment>(`/comments/${cid}/`, { method: "DELETE" }),
   queue: (name: string) => request<TaskSummary[]>(`/queues/${name}/`),
-  dashboard: (month: string) => request<Dashboard>("/dashboard/", { query: { month } }),
+  dashboard: (month: string, range = "monthly") => request<Dashboard>("/dashboard/", { query: { month, range } }),
+  rejectedTasks: () => request<(TaskSummary & { rejectionCount: number; lastReason: string })[]>("/tasks/rejected/"),
   counts: () => request<Counts>("/counts/"),
   notifications: () => request<NotificationRow[]>("/notifications/"),
   readNotifications: (ids?: number[]) => request("/notifications/read/", { body: { ids } }),

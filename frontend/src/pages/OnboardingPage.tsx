@@ -30,6 +30,7 @@ export default function OnboardingPage() {
   // #s-business
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState("");
+  const [clientState, setClientState] = useState("Maharashtra");
   const [website, setWebsite] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -68,7 +69,7 @@ export default function OnboardingPage() {
     api.users().then(setUsers).catch(() => {});
     if (!editId) return;
     api.client(editId).then((c) => {
-      setName(c.name); setIndustry(c.industry); setWebsite(c.website);
+      setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || "Maharashtra"); setWebsite(c.website);
       setContactName(c.contactName); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
       setLogoUrl(c.logoUrl ?? null);
       setBrandColors(c.brandColors.length ? c.brandColors : ["#4F46E5"]);
@@ -112,6 +113,7 @@ export default function OnboardingPage() {
       const saved = await api.saveClient(editId, {
         name: name.trim(),
         industry: industry.trim(),
+        state: clientState,
         website: website.trim(),
         contactName: contactName.trim(),
         contactEmail: contactEmail.trim(),
@@ -198,6 +200,15 @@ export default function OnboardingPage() {
                   <option value="Real Estate">Real Estate</option>
                   <option value="Tech & SaaS">Tech &amp; SaaS</option>
                   <option value="Beauty & Salon">Beauty &amp; Salon</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+              <label className="cc-field">State
+                <select className="cc-select" value={clientState} onChange={(e) => setClientState(e.target.value)}>
+                  <option value="Maharashtra">Maharashtra</option>
+                  <option value="Gujarat">Gujarat</option>
+                  <option value="Karnataka">Karnataka</option>
+                  <option value="Delhi">Delhi</option>
                   <option value="Other">Other</option>
                 </select>
               </label>

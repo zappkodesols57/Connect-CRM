@@ -4,7 +4,7 @@ from django.db import models
 
 User = settings.AUTH_USER_MODEL
 
-PLATFORMS = [("ig", "Instagram"), ("fb", "Facebook"), ("yt", "YouTube"), ("gb", "Google Business"), ("wb", "Website")]
+PLATFORMS = [("ig", "Instagram"), ("fb", "Facebook"), ("yt", "YouTube"), ("gb", "Google Business"), ("wb", "Website"), ("li", "LinkedIn"), ("pi", "Pinterest")]
 CONTENT_TYPES = [
     ("post", "Post"), ("carousel", "Carousel"), ("story", "Story"), ("reel", "Reel"),
     ("video", "Video"), ("short", "Short"), ("offer", "Offer"), ("blog", "Blog"), ("banner", "Banner"),
@@ -23,6 +23,7 @@ class Client(models.Model):
     color = models.CharField(max_length=9, default="#4F46E5")
     logo = models.FileField(upload_to="logos/", blank=True)
     industry = models.CharField(max_length=80, blank=True)
+    state = models.CharField(max_length=80, blank=True, default="Maharashtra")
     website = models.URLField(blank=True)
     locations = models.CharField(max_length=255, blank=True)
     contact_name = models.CharField(max_length=120, blank=True)

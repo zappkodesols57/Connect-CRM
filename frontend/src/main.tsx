@@ -11,7 +11,7 @@ import { HelpPage, PrivacyPage, TermsPage } from "./pages/LegalPages";
 import { CalendarRoute } from "./pages/CalendarPage";
 import { ClientCalendarPage, ClientPage, ClientsListPage } from "./pages/ClientPages";
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
-import { ApprovalsPage, MyTasksPage, NotFoundPage, SearchPage } from "./pages/WorkPages";
+import { ApprovalsPage, MyTasksPage, NotFoundPage, RejectedPage, SearchPage } from "./pages/WorkPages";
 import "./styles/app.css";
 import "./styles/task.css";
 import "./styles/login.css";
@@ -50,6 +50,7 @@ const router = createBrowserRouter([
       { path: "clients/:id/calendar/:month", element: <Guard roles={INTERNAL}><ClientCalendarPage /></Guard> },
       { path: "my-tasks", element: <Guard roles={INTERNAL}><MyTasksPage /></Guard> },
       { path: "approvals", element: <Guard roles={INTERNAL}><ApprovalsPage /></Guard> },
+      { path: "rejected", element: <Guard roles={INTERNAL}><RejectedPage /></Guard> },
       { path: "search", element: <Guard roles={INTERNAL}><SearchPage /></Guard> },
       { path: "chat", element: <Guard roles={INTERNAL}>{lazyPage(<ChatPage />)}</Guard> },
       { path: "team", element: <Guard roles={INTERNAL}>{lazyPage(<TeamPage />)}</Guard> },

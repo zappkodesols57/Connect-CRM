@@ -56,6 +56,17 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [time, setTime] = useState<TimePayload | null>(null);
   const [copied, setCopied] = useState(false);
+  const [draftDesc, setDraftDesc] = useState("");
+  const [draftCap, setDraftCap] = useState("");
+  const [savingAll, setSavingAll] = useState(false);
+  useEffect(() => {
+    if (task) {
+      setDraftDesc(task.description ?? "");
+      setDraftCap(task.caption ?? "");
+    }
+  }, [task?.id, task?.description, task?.caption]);
+  const textDirty = !!task && (draftDesc !== (task.description ?? "") || draftCap !== (task.caption ?? ""));
+  const capOver = draftCap.length > 2200;
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Action | null>(null);
   const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1100px)").matches);
@@ -198,11 +209,38 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
               <Fields task={task} time={time} canEdit={canEditAll} isAssignee={isAssignee} internal={internal} onSave={save} onTime={setTime} />
 
               <Section title="Description">
-                <EditableText id="tm-description" value={task.description} editable={canEditText} placeholder="Add a brief, script or notes…" onSave={(description) => save({ description })} />
+                {canEditText ? (
+                  <textarea
+                    id="tm-description"
+                    className="cc-input field"
+                    rows={Math.min(12, Math.max(3, draftDesc.split("\n").length + 1))}
+                    value={draftDesc}
+                    placeholder="Add a brief, script or notes…"
+                    onChange={(e) => setDraftDesc(e.target.value)}
+                  />
+                ) : (
+                  <div className="tm-desc field">{task.description ? <p className="tm-pre">{task.description}</p> : <span className="cc-faint">Nothing added.</span>}</div>
+                )}
               </Section>
 
-              <Section title="Caption" right={task.caption ? <button className="cc-btn cc-btn-sm" onClick={() => { navigator.clipboard?.writeText(task.caption); setCopied(true); setTimeout(() => setCopied(false), 2000); toast("Caption copied"); }}><Icon name="copy" size={14} />{copied ? "Copied" : "Copy"}</button> : null}>
-                <EditableText id="tm-caption" value={task.caption} editable={canEditText} placeholder="Write a caption…" maxLength={2200} showSavedMessage onSave={(caption) => save({ caption })} />
+              <Section title="Caption" right={draftCap ? <button className="cc-btn cc-btn-sm" onClick={() => { navigator.clipboard?.writeText(draftCap); setCopied(true); setTimeout(() => setCopied(false), 2000); toast("Caption copied"); }}><Icon name="copy" size={14} />{copied ? "Copied" : "Copy"}</button> : null}>
+                {canEditText ? (
+                  <>
+                    <textarea
+                      id="tm-caption"
+                      className={`cc-input field${capOver ? " is-error" : ""}`}
+                      rows={Math.min(12, Math.max(3, draftCap.split("\n").length + 1))}
+                      value={draftCap}
+                      placeholder="Write a caption…"
+                      onChange={(e) => setDraftCap(e.target.value)}
+                    />
+                    <div className="tm-edit-meta" style={{ marginTop: 4 }}>
+                      <span className={`tm-char-count${capOver ? " is-over" : ""}`}>{draftCap.length} / 2200</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="tm-desc field">{task.caption ? <p className="tm-pre">{task.caption}</p> : <span className="cc-faint">Nothing added.</span>}</div>
+                )}
               </Section>
 
               {internal && (task.purpose || task.visuals) && (
@@ -222,6 +260,16 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
               {task.feedback.length > 0 && <FeedbackSection task={task} />}
               {internal && <Timeline task={task} events={events} />}
               {internal && time && <TimeLogs time={time} />}
+              {canEditText && textDirty && (
+                <div style={{ position: "sticky", bottom: 0, zIndex: 4, background: "#fff", borderTop: "1px solid #EAECF0", padding: "12px 0", display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                  <button type="button" className="cc-btn" onClick={() => { setDraftDesc(task.description ?? ""); setDraftCap(task.caption ?? ""); }}>Cancel</button>
+                  <button type="button" className="cc-btn cc-btn-primary" disabled={capOver || savingAll} onClick={async () => {
+                    setSavingAll(true);
+                    await save({ description: draftDesc, caption: draftCap });
+                    setSavingAll(false);
+                  }}>{savingAll ? "Saving…" : "Save"}</button>
+                </div>
+              )}
               {isNarrow && internal && (
                 <button type="button" className="cc-btn tm-view-comments-btn" onClick={() => switchTab("comments", true)}>
                   View comments
@@ -261,7 +309,8 @@ function InlineTitle({ task, editable, onSave }: { task: TaskDetail; editable: b
   return <input id="tm-title" className="tm-title tm-title-input" autoFocus value={v} maxLength={200} aria-label="Title" onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") { e.stopPropagation(); setV(task.title); setEdit(false); } }} />;
 }
 
-function EditableText({ id, value, editable, placeholder, maxLength, showSavedMessage, onSave }: { id?: string; value: string; editable: boolean; placeholder: string; maxLength?: number; showSavedMessage?: boolean; onSave: (v: string) => Promise<boolean> }) {
+void _EditableText;
+function _EditableText({ id, value, editable, placeholder, maxLength, showSavedMessage, onSave }: { id?: string; value: string; editable: boolean; placeholder: string; maxLength?: number; showSavedMessage?: boolean; onSave: (v: string) => Promise<boolean> }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(value);
   const [focused, setFocused] = useState(false);

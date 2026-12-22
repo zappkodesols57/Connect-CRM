@@ -5,12 +5,21 @@
 :root {
   --cc-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --cc-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --cc-primary: #4F46E5;
-  --cc-primary-hover: #4338CA;
+
+  /* Z-Connect Brand Palette */
+  --zc-navy: #11103A;
+  --zc-coral: #F2553F;
+  --zc-purple: #5B47D6;
+  --zc-blue: #0A94E0;
+  --zc-teal: #12A38A;
+  --zc-amber: #F5A300;
+
+  --cc-primary: #5B47D6;
+  --cc-primary-hover: #11103A;
   --cc-primary-tint: #EEF2FF;
   --cc-primary-soft: #F5F3FF;
-  --cc-amber: #F79009;
-  --cc-ink: #0F172A;
+  --cc-amber: #F5A300;
+  --cc-ink: #11103A;
   --cc-text-2: #344054;
   --cc-text-3: #475467;
   --cc-muted: #667085;
@@ -21,7 +30,7 @@
   --cc-bg: #F5F6F8;
   --cc-surface: #FFFFFF;
   --cc-surface-2: #F9FAFB;
-  --cc-success: #12B76A;
+  --cc-success: #12A38A;
   --cc-radius: 14px;
 }
 
@@ -1044,3 +1053,37 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 }
 .so-btn-cancel:hover { background: #F9FAFB; border-color: #D0D5DD; }
 .so-btn-out:focus-visible, .so-btn-cancel:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+
+/* --- Team Chat Brand Palette Polish --- */
+.ch-wrap { border-radius: 16px; overflow: hidden; border: 1px solid #EAECF0; background: #fff; box-shadow: 0 4px 16px -8px rgba(17, 16, 58, .08); }
+.ch-channels { background: #F8FAFC; border-right: 1px solid #EAECF0; }
+.ch-channels h3 { color: #667085; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.ch-ch.is-active, .ch-ch[aria-current="true"] {
+  background: #EEF2FF; color: #5B47D6; font-weight: 600;
+  box-shadow: inset 3px 0 0 #5B47D6;
+}
+.ch-room-head { border-bottom: 1px solid #EAECF0; color: #11103A; font-weight: 700; }
+.ch-room .tm-composer {
+  margin: 12px 16px 16px; border: 1px solid #D0D5DD; border-radius: 14px; background: #fff;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.ch-room .tm-composer:focus-within {
+  border-color: #5B47D6; box-shadow: 0 0 0 4px rgba(91, 71, 214, .16);
+}
+.ch-room .tm-composer textarea { border: 0; outline: 0; box-shadow: none; background: transparent; }
+.ch-room .cc-btn-primary {
+  background: linear-gradient(135deg, #5B47D6 0%, #11103A 100%);
+  border: 0; border-radius: 10px;
+}
+
+/* --- Compact Team Page Padding --- */
+.tm-page-compact { padding: 14px 24px; }
+.tm-page-compact .ov-kpi { padding: 12px 14px; }
+.tm-page-compact .ov-kpis { gap: 10px; margin-bottom: 10px !important; }
+.tm-page-compact .cc-table th, .tm-page-compact .cc-table td { padding: 8px 12px; }
+
+/* --- Team Table Brand Colors --- */
+.tm-page-compact .cc-table-wrap { border: 1px solid #E0E7FF; border-radius: 14px; overflow: hidden; }
+.tm-page-compact .cc-table th { background: #F8FAFF; color: #11103A; font-weight: 700; border-bottom: 1px solid #E0E7FF; }
+.tm-page-compact .cc-table tbody tr { transition: background 140ms ease; }
+.tm-page-compact .cc-table tbody tr:hover { background: #F5F3FF; }
