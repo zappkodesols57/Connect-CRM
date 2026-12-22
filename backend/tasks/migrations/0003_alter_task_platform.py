@@ -10,6 +10,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="task",
             name="platform",
-            field=models.CharField(choices=[("ig", "Instagram"), ("fb", "Facebook"), ("yt", "YouTube"), ("gb", "Google Business"), ("wb", "Website"), ("li", "LinkedIn"), ("pi", "Pinterest")], db_index=True, max_length=2),
+            field=models.CharField(choices=[("ig", "Instagram"), ("fb", "Facebook"), ("yt", "YouTube"), ("gb", "Google Business"), ("wb", "Website"), ("li", "LinkedIn"), ("pi", "Pinterest")], db_index=True, default="ig", max_length=2),
         ),
     ]
