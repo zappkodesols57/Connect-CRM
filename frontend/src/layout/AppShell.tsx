@@ -14,6 +14,24 @@ import type { ClientRow, Counts } from "../lib/types";
 import { ImportCalendarModal } from "../pages/ImportCalendarModal";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
 import { TaskModal } from "../tasks/TaskModal";
+import { FestiveProvider, SnowToggle, useFestive, type FestivePrefs } from "../components/festive/Festive";
+import { ChristmasLights, SantaHat, CardSnow } from "../components/festive/art";
+
+function AppSantaHat() {
+  const { theme, effectOn } = useFestive();
+  if (!effectOn || theme !== "christmas") return null;
+  return <SantaHat place="app" />;
+}
+
+function AppLights() {
+  const { theme, effectOn } = useFestive();
+  if (!effectOn || theme !== "christmas") return null;
+  return (
+    <div className="fx-lights-anchor">
+      <ChristmasLights place="app" />
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ shell context */
 interface Shell {
@@ -96,7 +114,18 @@ export function AppShell() {
   const closeNew = () => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); return p; }, { replace: true });
   const goToday = () => nav(`/calendar?view=day&date=${ymd(new Date())}`);
 
+  const prefs: FestivePrefs | null = me
+    ? { snowEnabled: me.snowEnabled ?? true, popupSeen: me.winterPopupSeen ?? false }
+    : null;
+  const saveFestivePrefs = useCallback((patch: Partial<FestivePrefs>) => {
+    api.patchMe({
+      ...(patch.snowEnabled !== undefined ? { snowEnabled: patch.snowEnabled } : {}),
+      ...(patch.popupSeen !== undefined ? { winterPopupSeen: patch.popupSeen } : {}),
+    }).catch(() => {});
+  }, []);
+
   return (
+    <FestiveProvider key={me.id} prefs={prefs} onSave={saveFestivePrefs}>
     <ShellContext value={shell}>
       <div className={`cc-app${drawer ? " cc-nav-open" : ""}${mini ? " is-mini" : ""}`}>
         <a href="#cc-content" className="cc-skip">Skip to content</a>
@@ -136,7 +165,10 @@ export function AppShell() {
         ) : (
         <aside className="cc-sidebar" id="cc-sidebar" aria-label="Main navigation">
           <div className="cc-brand-row">
-            <Link className="cc-brand" to="/"><LogoMark size={mini ? 32 : 74} /></Link>
+            <Link className="cc-brand" style={{ position: "relative" }} to="/">
+              <LogoMark size={mini ? 32 : 74} />
+              <AppSantaHat />
+            </Link>
             <button type="button" className="cc-icon-btn cc-ghost cc-xs cc-hide-sm" aria-label={mini ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setMini((m) => !m)}>
               <span style={mini ? { display: "inline-flex", transform: "rotate(180deg)" } : undefined}><Icon name="left" size={16} /></span>
             </button>
@@ -229,6 +261,7 @@ export function AppShell() {
           )}
 
           <div className="cc-spacer" />
+          <SnowToggle collapsed={mini} />
           <div className="cc-user">
             <Avatar u={me} size={34} />
             <div className="cc-user-text"><div className="cc-user-name">{me.name}</div><div className="cc-user-role">{me.roleLabel}</div></div>
@@ -241,6 +274,7 @@ export function AppShell() {
 
         {/* ============================== main */}
         <div className="cc-main">
+          <AppLights />
           <main id="cc-content" className="cc-main-inner"><Outlet /></main>
           <footer className="cc-footer">
             <span className="cc-footer-meta"><span className="cc-sync" aria-hidden="true" />connectCRM · Digital marketing workspace</span>
@@ -304,15 +338,22 @@ export function AppShell() {
         )}
       </div>
     </ShellContext>
+    </FestiveProvider>
   );
 }
 
 function SideLink({ n, counts, sub }: { n: ReturnType<typeof navFor>[number]; counts: Counts | null; sub?: boolean }) {
   const b = n.badge && counts ? counts[n.badge] : 0;
+  const { effectOn } = useFestive();
   return (
-    <NavLink to={n.to} className={({ isActive }) => `cc-nav-link${sub ? " cc-nav-sub" : ""}${isActive ? " is-active" : ""}`}>
-      <Icon name={n.icon} /><span className="cc-nav-label">{n.label}</span>
-      {b > 0 && <span className="cc-nav-count" aria-label={`${b} pending`}>{b}</span>}
+    <NavLink to={n.to} style={{ position: "relative" }} className={({ isActive }) => `cc-nav-link${sub ? " cc-nav-sub" : ""}${isActive ? " is-active" : ""}`}>
+      {({ isActive }) => (
+        <>
+          {isActive && effectOn && <CardSnow on="nav" />}
+          <Icon name={n.icon} /><span className="cc-nav-label">{n.label}</span>
+          {b > 0 && <span className="cc-nav-count" aria-label={`${b} pending`}>{b}</span>}
+        </>
+      )}
     </NavLink>
   );
 }

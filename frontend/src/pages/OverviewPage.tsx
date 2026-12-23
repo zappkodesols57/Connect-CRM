@@ -8,6 +8,9 @@ import { api } from "../lib/api";
 import { MONTHS, STAGE, type Visual } from "../lib/constants";
 import { duration, minutesBetween, monthLabel, thisMonth } from "../lib/format";
 import { useData } from "../lib/useData";
+import { FestiveBanner, useFestive } from "../components/festive/Festive";
+import { Snow } from "../components/festive/Snow";
+import { CardSnow } from "../components/festive/art";
 
 const STAGE_BARS: Visual[] = ["created", "assigned", "working", "changes_requested", "approval_1", "approval_2", "approval_3", "client_approval", "posted"];
 
@@ -15,6 +18,7 @@ const STAGE_BARS: Visual[] = ["created", "assigned", "working", "changes_request
 export default function OverviewPage() {
   const me = useMe();
   const shell = useShell();
+  const { effectOn } = useFestive();
   const [month, setMonth] = useState(thisMonth());
   const [range, setRange] = useState<"today" | "yesterday" | "weekly" | "monthly" | "yearly">("monthly");
   const { data, error, reload } = useData(() => api.dashboard(month, range), [month, range]);
@@ -73,6 +77,7 @@ export default function OverviewPage() {
               <Link to="/rejected" style={{ textDecoration: "none" }}><Kpi n={data.rejectionCount ?? 0} label="Rejection count" sub={`Total times rejected: ${data.totalRejections ?? 0}`} tone={(data.rejectionCount ?? 0) ? "bad" : undefined} /></Link>
               <Kpi n={inApproval} label="Pending approvals" sub="1st · 2nd · 3rd" tone="warn" />
               <Kpi n={posted} label="Posts published" sub={data.total ? `${Math.round((posted / data.total) * 100)}% of plan` : "—"} tone="ok" />
+              <FestiveBanner />
             </div>
 
             <div className="ov-grid">
@@ -167,10 +172,19 @@ export default function OverviewPage() {
           </>
         )}
       </div>
+      {effectOn && <Snow variant="app" />}
     </>
   );
 }
 
 function Kpi({ n, label, sub, tone }: { n: number; label: string; sub: string; tone?: "ok" | "warn" | "bad" }) {
-  return <div className={`cc-card ov-kpi${tone ? ` is-${tone}` : ""}`}><span>{label}</span><strong>{n}</strong><small>{sub}</small></div>;
+  const { effectOn } = useFestive();
+  return (
+    <div className={`cc-card ov-kpi${tone ? ` is-${tone}` : ""}`} style={{ position: "relative", overflow: "visible" }}>
+      {effectOn && <CardSnow on="kpi" />}
+      <span>{label}</span>
+      <strong>{n}</strong>
+      <small>{sub}</small>
+    </div>
+  );
 }

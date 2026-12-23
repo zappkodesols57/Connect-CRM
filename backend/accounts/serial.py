@@ -25,5 +25,7 @@ def me_payload(u):
         "canAddCalendarHistory": p.can_add_calendar_history,
         "clientId": p.client_id,
         "clientName": p.client.name if p.client else None,
+        "snowEnabled": p.snow_enabled,
+        "winterPopupSeen": p.winter_popup_seen,
     })
     return data
