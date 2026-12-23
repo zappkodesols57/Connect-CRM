@@ -66,7 +66,7 @@ def client_row(c, user, full=False):
         portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username}
                   for p in c.portal_users.select_related("user").filter(user__is_active=True)]
         data.update({
-            "website": c.website, "locations": c.locations,
+            "state": c.state, "website": c.website, "locations": c.locations,
             "contactName": c.contact_name, "contactEmail": c.contact_email, "contactPhone": c.contact_phone,
             "contractStart": c.contract_start.isoformat() if c.contract_start else None,
             "contractEnd": c.contract_end.isoformat() if c.contract_end else None,
@@ -112,7 +112,7 @@ class ClientsView(APIView):
 def _apply(c, d):
     from django.contrib.auth import get_user_model
     User = get_user_model()
-    for key, attr in (("name", "name"), ("industry", "industry"), ("website", "website"), ("locations", "locations"),
+    for key, attr in (("name", "name"), ("industry", "industry"), ("state", "state"), ("website", "website"), ("locations", "locations"),
                       ("contactName", "contact_name"), ("contactEmail", "contact_email"), ("contactPhone", "contact_phone"),
                       ("about", "about"), ("audience", "audience"), ("goals", "goals"),
                       ("secondaryColor", "secondary_color"), ("moto", "moto"), ("cta", "cta"),
