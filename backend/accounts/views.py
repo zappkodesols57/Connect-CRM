@@ -65,8 +65,19 @@ def logout_view(request):
     return Response({"ok": True})
 
 
-@api_view(["GET"])
+@api_view(["GET", "PATCH"])
 def me(request):
+    if request.method == "PATCH":
+        p = request.user.profile
+        fields = []
+        if "snowEnabled" in request.data:
+            p.snow_enabled = bool(request.data["snowEnabled"])
+            fields.append("snow_enabled")
+        if "winterPopupSeen" in request.data:
+            p.winter_popup_seen = bool(request.data["winterPopupSeen"])
+            fields.append("winter_popup_seen")
+        if fields:
+            p.save(update_fields=fields)
     return Response(me_payload(request.user))
 
 

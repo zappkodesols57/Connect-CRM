@@ -13,6 +13,8 @@ export interface Me extends Omit<UserBrief, "role"> {
   username: string; email: string; roleLabel: string; isFirstApprover: boolean;
   canOnboardClient?: boolean; canAddCalendarHistory?: boolean;
   clientId: number | null; clientName: string | null;
+  snowEnabled?: boolean;
+  winterPopupSeen?: boolean;
 }
 
 export interface TeamUser extends UserBrief {

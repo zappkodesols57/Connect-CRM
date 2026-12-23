@@ -1,0 +1,109 @@
+/* Zconnect festive theme. Copy as it is. Every number is part of the approved design. */
+
+/* ---------- motion ---------- */
+@keyframes fx-fall { from { transform: translateY(-4%); } to { transform: translateY(102%); } }
+@keyframes fx-sway { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes fx-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes fx-swing { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes fx-pop { from { transform: translateY(14px) scale(0.97); } to { transform: none; } }
+.fx-twinkle-a { animation: fx-twinkle 2.8s ease-in-out infinite; }
+.fx-twinkle-b { animation: fx-twinkle 2.8s ease-in-out -1.4s infinite; }
+.fx-bauble-a { animation: fx-twinkle 2.4s ease-in-out infinite; }
+.fx-bauble-b { animation: fx-twinkle 2.4s ease-in-out -1.2s infinite; }
+
+/* ---------- layers: .fx-stage holds the snow, .fx-over is the content drawn on top of it ---------- */
+.fx-stage { position: relative; }
+.fx-over { position: relative; }
+
+/* ---------- falling snow ---------- */
+.fx-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fx-track { position: absolute; top: 0; height: 100%; }
+.fx-flake { display: block; }
+
+/* ---------- string lights ---------- */
+.fx-lights { position: absolute; left: 0; right: 0; height: 60px; display: flex; overflow: hidden; pointer-events: none; }
+.fx-lights svg { flex: none; width: 200px; height: 60px; overflow: visible; }
+.fx-lights-login { top: 0; z-index: 2; }
+.fx-lights-anchor { position: relative; height: 0; pointer-events: none; }
+.fx-lights-app { top: -4px; }
+
+/* ---------- Santa hat ---------- */
+.fx-hat { position: absolute; transform: rotate(-16deg); pointer-events: none; }
+.fx-hat-login { width: 54px; height: 41px; left: -19px; top: -26px; }
+.fx-hat-app { width: 36px; height: 27px; left: -9px; top: -13px; }
+
+/* ---------- snow lying on cards and the button ---------- */
+.fx-cap { position: absolute; left: -3px; top: -9px; width: calc(100% + 6px); height: 24px; max-width: none; pointer-events: none; }
+.fx-cap-kpi { height: 21px; }
+.fx-cap-nav { top: -7px; height: 16px; }
+
+/* ---------- login: scene, drift, ornaments, greeting ---------- */
+.fx-scene { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; overflow: visible; pointer-events: none; }
+.fx-scene-login { position: relative; margin: auto calc(var(--fx-pad, 52px) * -1) 0; height: 196px; flex: none; display: flex; flex-direction: column; justify-content: flex-end; }
+.fx-drift { position: absolute; left: 0; bottom: 0; width: 100%; height: 104px; max-width: none; pointer-events: none; }
+.fx-ornament { position: absolute; top: 20px; transform-origin: 50% 0; pointer-events: none; }
+.fx-ornament-red { width: 40px; height: 190px; right: 78px; animation: fx-swing 4s ease-in-out infinite alternate; }
+.fx-ornament-star { width: 32px; height: 130px; right: 34px; animation: fx-swing 3.4s ease-in-out -1s infinite alternate; }
+.fx-greeting { margin: 20px 0 10px; display: flex; align-items: center; gap: 8px; font: 600 15px/20px Inter, system-ui, sans-serif; color: #b42318; }
+.fx-greeting svg { flex: none; width: 30px; height: 20px; }
+.fx-snow-link { min-height: 44px; padding: 0 4px; border: 0; background: none; font: 600 13.5px Inter, system-ui, sans-serif; color: #4338ca; cursor: pointer; }
+
+/* ---------- Overview banner ---------- */
+.fx-banner { grid-column: 1 / -1; position: relative; min-height: 98px; overflow: hidden; border-radius: 13px; background: linear-gradient(180deg, #141130, #23336f); }
+.fx-banner-art { position: absolute; left: 0; right: 0; top: 14px; bottom: -14px; }
+.fx-banner-text { position: relative; padding: 15px 20px; color: #ffffff; }
+.fx-banner-text strong { display: block; font: 700 19px/1.3 'Space Grotesk', Inter, sans-serif; }
+.fx-banner-text span { display: block; font: 400 13.5px/1.45 Inter, system-ui, sans-serif; color: #dcdbea; }
+@media (min-width: 1200px) { .fx-banner { grid-column: 2 / -1; } }
+
+/* ---------- popup ---------- */
+.fx-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(15, 16, 45, 0.58); }
+.fx-dialog { box-sizing: border-box; width: 100%; max-width: 440px; overflow: hidden; border-radius: 20px; background: #ffffff; box-shadow: 0 24px 60px rgba(10, 10, 40, 0.38); animation: fx-pop 0.28s ease-out; }
+.fx-dialog-art { position: relative; height: 178px; overflow: hidden; background: linear-gradient(180deg, #141130, #23336f); }
+.fx-dialog-scene { position: absolute; left: 0; right: 0; top: 42px; bottom: -42px; }
+.fx-dialog-body { padding: 20px 28px 26px; text-align: center; }
+.fx-dialog-body h2 { margin: 0; font: 700 25px/1.2 'Space Grotesk', Inter, sans-serif; color: #101036; }
+.fx-dialog-body p { margin: 9px 0 0; font: 400 15px/1.55 Inter, system-ui, sans-serif; color: #475467; }
+.fx-dialog-actions { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fx-btn { box-sizing: border-box; height: 48px; padding: 0; border-radius: 12px; font: 600 15px Inter, system-ui, sans-serif; cursor: pointer; }
+.fx-btn-stop { border: 1px solid #b6bfd0; background: #ffffff; color: #344054; }
+.fx-btn-continue { border: 0; background: #4f46e5; color: #ffffff; }
+.fx-btn:focus-visible, .fx-toggle:focus-visible, .fx-snow-link:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }
+
+/* ---------- sidebar switch ---------- */
+.fx-toggle-area { flex: none; margin-top: auto; padding: 10px 10px 12px; border-top: 1px solid #e4e7ec; background: #ffffff; }
+.fx-hint { margin: 0 2px 8px; padding: 9px 12px; border-radius: 9px; background: #1e1b4b; color: #ffffff; font: 400 13px/1.4 Inter, system-ui, sans-serif; }
+.fx-side-scene { position: relative; height: 78px; overflow: hidden; border-radius: 10px 10px 0 0; background: linear-gradient(180deg, #141130, #23336f); }
+.fx-side-scene-art { position: absolute; left: 0; right: 0; top: 15px; bottom: -15px; }
+.fx-toggle { box-sizing: border-box; width: 100%; min-height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 11px; border: 1px solid #e0e4ec; border-radius: 10px; background: #ffffff; color: #344054; font: 500 14px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+.fx-toggle svg { flex: none; width: 19px; height: 19px; color: #475467; }
+.fx-toggle-name { flex: 1; }
+.fx-toggle-state { font-size: 12.5px; color: #475467; }
+.fx-switch { flex: none; box-sizing: border-box; width: 38px; height: 22px; padding: 3px; display: flex; justify-content: flex-start; border-radius: 22px; background: #7b8496; }
+.fx-switch span { width: 16px; height: 16px; border-radius: 16px; background: #ffffff; }
+.fx-toggle[aria-checked='true'] { border-color: #d5dcfb; background: #eef1ff; }
+.fx-toggle[aria-checked='true'] svg { color: #4f46e5; }
+.fx-toggle[aria-checked='true'] .fx-switch { justify-content: flex-end; background: #4f46e5; }
+.fx-toggle.fx-toggle-hinting { border-color: #4f46e5; }
+.fx-toggle.fx-toggle-joined { border-radius: 0 0 10px 10px; }
+.fx-toggle-collapsed { justify-content: center; padding: 0; }
+.fx-toggle-collapsed .fx-toggle-name, .fx-toggle-collapsed .fx-toggle-state, .fx-toggle-collapsed .fx-switch { display: none; }
+
+/* ---------- very low windows: the client list needs the space ---------- */
+@media (max-height: 600px) {
+  .fx-side-scene { display: none; }
+  .fx-toggle.fx-toggle-joined { border-radius: 10px; }
+}
+
+/* ---------- phones and small tablets ---------- */
+@media (max-width: 900px) {
+  .fx-scene-login { height: 130px; margin: 8px calc(var(--fx-pad, 20px) * -1) 0; }
+  .fx-ornament { display: none; }
+  .fx-snow-login-left > .fx-track:nth-child(n + 26) { display: none; }
+  .fx-snow-login-right > .fx-track:nth-child(n + 7) { display: none; }
+}
+
+/* ---------- reduced motion: decorations stay, nothing moves ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fx-track, .fx-flake, .fx-twinkle-a, .fx-twinkle-b, .fx-bauble-a, .fx-bauble-b, .fx-ornament, .fx-dialog { animation: none !important; }
+}

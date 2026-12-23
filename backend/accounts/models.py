@@ -54,6 +54,8 @@ class Profile(models.Model):
     can_add_calendar_history = models.BooleanField(default=False)
     color = models.CharField(max_length=9, default="#3E4784")
     phone = models.CharField(max_length=20, blank=True)
+    snow_enabled = models.BooleanField(default=True)
+    winter_popup_seen = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.user} ({self.role})"

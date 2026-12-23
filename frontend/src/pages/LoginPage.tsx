@@ -6,6 +6,9 @@ import { homeFor } from "../lib/constants";
 import { ApiError } from "../lib/http";
 import type { Me, Role } from "../lib/types";
 import "../styles/login.css";
+import { useLoginSnow } from "../components/festive/Festive";
+import { Snow } from "../components/festive/Snow";
+import { ButtonSnow, CardSnow, ChristmasGreeting, ChristmasLights, Ornaments, SantaHat, Scene, SnowDrift } from "../components/festive/art";
 
 const BENEFITS = [
   { icon: "calendar" as const, cls: "zl-ico-orange", title: "A month planned in minutes", text: "Import a client's Excel calendar in one click. Every post, reel and video becomes a task with a due date." },
@@ -30,6 +33,9 @@ export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
+  const { theme, snowOn, toggle } = useLoginSnow();
+  const festive = theme !== "off";
+  const christmas = theme === "christmas";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -73,13 +79,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="zl">
+    <div className={`zl${festive ? " zl-festive" : ""}`} style={{ position: "relative", overflow: "hidden" }}>
       <title>Sign in · Zconnect</title>
 
-      <aside className="zl-story" aria-label="About Zconnect">
-        <div className="zl-brand-row">
-          <div className="zl-logo-tile">
+      <aside className="zl-story fx-stage" aria-label="About Zconnect">
+        {festive && snowOn && <Snow variant="login-left" />}
+        <div className="zl-brand-row fx-over">
+          <div className="zl-logo-tile" style={{ position: "relative", width: 60, height: 60, flex: "none" }}>
             <img src="/logo.png" alt="Zconnect icon" />
+            {christmas && <SantaHat place="login" />}
           </div>
           <div className="zl-wordmark-wrap">
             <div className="zl-wordmark">
@@ -105,9 +113,10 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="zl-benefits">
+        <div className="zl-benefits fx-over">
           {BENEFITS.map((b) => (
-            <div key={b.title} className="zl-card">
+            <div key={b.title} className="zl-card" style={{ position: "relative" }}>
+              {festive && <CardSnow on="card" />}
               <span className={`zl-card-ico ${b.cls}`} aria-hidden="true">
                 <Icon name={b.icon} size={18} />
               </span>
@@ -142,21 +151,28 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="zl-platforms">
-          <span>Plan content for</span>
-          {PLATFORMS.map((p) => (
-            <span key={p.code} className="zl-plat-pill">
-              <span className="zl-plat-badge" style={{ background: p.color }}>{p.code}</span>
-              <span>{p.name}</span>
-            </span>
-          ))}
+        <div className="fx-scene-login">
+          {festive && <Scene christmas={christmas} />}
+          <div className="zl-platforms fx-over" style={{ justifyContent: "center", padding: "0 16px 24px", gap: "4px 14px", fontSize: 13.5, color: "#1e1b4b" }}>
+            <span style={{ color: "#475467" }}>Plan content for</span>
+            {PLATFORMS.map((p) => (
+              <span key={p.code} className="zl-plat-pill" style={{ background: "transparent", border: 0, color: "#1e1b4b" }}>
+                <span className="zl-plat-badge" style={{ background: p.color }}>{p.code}</span>
+                <span>{p.name}</span>
+              </span>
+            ))}
+          </div>
         </div>
       </aside>
 
-      <main className="zl-main">
-        <form className="zl-box" onSubmit={handleSubmit} noValidate>
+      <main className="zl-main fx-stage">
+        {festive && snowOn && <Snow variant="login-right" />}
+        {festive && <SnowDrift />}
+        {christmas && <Ornaments />}
+        <form className="zl-box fx-over" onSubmit={handleSubmit} noValidate>
           <img src="/logo.png" alt="Zconnect" className="zl-logo-full" />
 
+          {christmas && <ChristmasGreeting />}
           <div className="zl-head">
             <h2>Welcome back</h2>
             <p>Sign in to plan, review and publish your clients&apos; content.</p>
@@ -229,21 +245,24 @@ export default function LoginPage() {
             <span>Keep me signed in on this device</span>
           </label>
 
-          <button type="submit" className="zl-submit" disabled={pending}>
-            {pending ? (
-              <>
-                <span className="cc-spin" aria-hidden="true" />
-                <span>Signing in…</span>
-              </>
-            ) : (
-              <>
-                <span>Sign in</span>
-                <span className="zl-arrow" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </span>
-              </>
-            )}
-          </button>
+          <div style={{ position: "relative" }}>
+            <button type="submit" className="zl-submit" style={{ width: "100%", height: 54, borderRadius: 13 }} disabled={pending}>
+              {pending ? (
+                <>
+                  <span className="cc-spin" aria-hidden="true" />
+                  <span>Signing in…</span>
+                </>
+              ) : (
+                <>
+                  <span>Sign in</span>
+                  <span className="zl-arrow" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </span>
+                </>
+              )}
+            </button>
+            {festive && <ButtonSnow />}
+          </div>
 
           <div className="zl-secure">
             <span style={{ color: "#12B76A", display: "inline-flex" }} aria-hidden="true"><Icon name="lock" size={14} /></span>
@@ -277,10 +296,16 @@ export default function LoginPage() {
               <Link to="/privacy">Privacy</Link>
               <Link to="/terms">Terms</Link>
               <Link to="/help">Help</Link>
+              {festive && (
+                <button type="button" className="fx-snow-link" onClick={toggle}>
+                  {snowOn ? "Stop snow" : "Let it snow"}
+                </button>
+              )}
             </div>
           </footer>
         </form>
       </main>
+      {christmas && <ChristmasLights place="login" />}
     </div>
   );
 }

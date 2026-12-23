@@ -7,6 +7,7 @@ import type {
 export const api = {
   // auth
   me: () => request<Me>("/auth/me/"),
+  patchMe: (body: { snowEnabled?: boolean; winterPopupSeen?: boolean }) => request<Me>("/auth/me/", { method: "PATCH", body }),
   login: (username: string, password: string, remember: boolean) => request<Me>("/auth/login/", { body: { username, password, remember } }),
   logout: () => request("/auth/logout/", { method: "POST" }),
   // people
