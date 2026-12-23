@@ -14,6 +14,10 @@ const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; l
   { key: "wb", name: "Website", items: [{ ct: "blog", label: "Blogs" }, { ct: "banner", label: "Banners" }] },
 ];
 
+/** "a, b, " → ["a", "b"] */
+const splitNames = (text: string) => text.split(",").map((s) => s.trim()).filter(Boolean);
+const sameNames = (a: string, b: string) => splitNames(a).join(",").toLowerCase() === splitNames(b).join(",").toLowerCase();
+
 const fmtSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 export default function OnboardingPage() {
@@ -58,6 +62,8 @@ export default function OnboardingPage() {
   const [membersText, setMembersText] = useState("");
   const [managerUsername, setManagerUsername] = useState("");
   const [portalEmail, setPortalEmail] = useState("");
+  // Team as loaded from the server (edit only). Unchanged fields are not sent, so a save can never clear them.
+  const [savedTeam, setSavedTeam] = useState({ lead: "", manager: "", members: "", hiddenMemberIds: [] as number[] });
 
   const nextMonth = (() => {
     const d = new Date();
@@ -66,9 +72,17 @@ export default function OnboardingPage() {
   })();
 
   useEffect(() => {
-    api.users().then(setUsers).catch(() => {});
+    const usersReq = api.users().catch(() => [] as TeamUser[]);
+    usersReq.then(setUsers);
     if (!editId) return;
-    api.client(editId).then((c) => {
+    Promise.all([api.client(editId), usersReq]).then(([c, people]) => {
+      // Deactivated users are not in the users list: they can't be shown, so remember them and keep them on save.
+      const username = (uid?: number) => people.find((u) => u.id === uid)?.username ?? "";
+      const lead = username(c.teamLead?.id);
+      const manager = username(c.approvingManager?.id);
+      const members = c.members.map((m) => username(m.id)).filter(Boolean).join(", ");
+      setTeamLeadUsername(lead); setManagerUsername(manager); setMembersText(members);
+      setSavedTeam({ lead, manager, members, hiddenMemberIds: c.members.filter((m) => !username(m.id)).map((m) => m.id) });
       setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || "Maharashtra"); setWebsite(c.website);
       setContactName(c.contactName); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
       setLogoUrl(c.logoUrl ?? null);
@@ -93,7 +107,10 @@ export default function OnboardingPage() {
     });
   };
 
-  const resolveUserId = (uname: string) => users.find((u) => u.username.toLowerCase() === uname.trim().toLowerCase())?.id ?? null;
+  const isEmployee = (u: TeamUser) => u.role === "employee";
+  const isApprover = (u: TeamUser) => u.role === "manager" || u.role === "admin";
+  const resolveUserId = (uname: string, allowed: (u: TeamUser) => boolean) =>
+    users.find((u) => allowed(u) && u.username.toLowerCase() === uname.trim().toLowerCase())?.id ?? null;
 
   async function submit(andGenerate: boolean) {
     setError(null);
@@ -102,12 +119,22 @@ export default function OnboardingPage() {
     if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) { setError("Enter a valid contact email."); return; }
     if (portalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(portalEmail)) { setError("Enter a valid portal email."); return; }
 
+    const leadChanged = !editId || !sameNames(teamLeadUsername, savedTeam.lead);
+    const managerChanged = !editId || !sameNames(managerUsername, savedTeam.manager);
+    const membersChanged = !editId || !sameNames(membersText, savedTeam.members);
+    const memberNames = splitNames(membersText);
+    // A mistyped name must stop the save; it used to be dropped silently, which removed that person.
+    if (leadChanged && teamLeadUsername.trim() && !resolveUserId(teamLeadUsername, isEmployee)) { setError(`Team Lead: no active employee with username "${teamLeadUsername.trim()}".`); return; }
+    const unknownMembers = membersChanged ? memberNames.filter((n) => !resolveUserId(n, isEmployee)) : [];
+    if (unknownMembers.length) { setError(`Team Members: no active employee with username "${unknownMembers.join('", "')}".`); return; }
+    if (managerChanged && managerUsername.trim() && !resolveUserId(managerUsername, isApprover)) { setError(`Approving Manager: no active manager or admin with username "${managerUsername.trim()}".`); return; }
+
     setSaving(true);
     try {
-      const memberIds = membersText
-        .split(",")
-        .map((s) => resolveUserId(s))
-        .filter((x): x is number => x !== null);
+      const memberIds = [
+        ...savedTeam.hiddenMemberIds,
+        ...memberNames.map((n) => resolveUserId(n, isEmployee)).filter((x): x is number => x !== null),
+      ];
 
       const activeDeliverables = deliverables.filter((d) => enabledPlatforms.includes(d.platform) && d.perMonth > 0);
       const saved = await api.saveClient(editId, {
@@ -122,9 +149,9 @@ export default function OnboardingPage() {
         guidelines,
         platforms: enabledPlatforms,
         deliverables: activeDeliverables,
-        teamLeadId: teamLeadUsername.trim() ? resolveUserId(teamLeadUsername) : null,
-        approvingManagerId: managerUsername.trim() ? resolveUserId(managerUsername) : null,
-        memberIds,
+        ...(leadChanged ? { teamLeadId: resolveUserId(teamLeadUsername, isEmployee) } : {}),
+        ...(managerChanged ? { approvingManagerId: resolveUserId(managerUsername, isApprover) } : {}),
+        ...(membersChanged ? { memberIds } : {}),
       });
 
       if (logoFile) await api.uploadLogo(saved.id, logoFile);
