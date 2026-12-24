@@ -114,7 +114,7 @@ def waiting_on(task: Task) -> str:
 
 
 # ---------------------------------------------------------------- helpers
-def _validate_due(task, due_at):
+def validate_due(task, due_at):
     if not due_at:
         return
     if due_at >= task.post_at:
@@ -172,7 +172,7 @@ def transition(task_id: int, user, action: str, *, note: str = "", assignees=Non
         if action in ("assign", "reassign"):
             people = _employees(assignees)
             due = due_at or task.due_at
-            _validate_due(task, due)
+            validate_due(task, due)
             task.due_at = due
             task.assignees.set(people)
             task.assigned_by = user

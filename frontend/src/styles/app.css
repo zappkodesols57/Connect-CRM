@@ -1161,3 +1161,26 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 .ch-msg.is-mine .ch-bubble { background: #EEF2FF; border-color: #C7D2FE; border-radius: 14px 4px 14px 14px; }
 .ch-bubble .tm-c-file { max-width: 100%; overflow-wrap: anywhere; }
 .ch-editing { display: flex; align-items: center; gap: 6px; padding: 6px 4px 2px; font-size: 12.5px; color: #3730A3; }
+
+.cc-people-list.is-down { bottom: auto; top: calc(100% + 4px); max-height: 264px; }
+
+/* --- New task: dropdowns, team and references --- */
+.ctm-wide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.ctm-team { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.ctm-team p { margin: 0; font-size: 13px; color: var(--cc-text-2); }
+.ctm-team-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
+.ctm-refs { border: 1px solid #E4E7EC; border-radius: 12px; background: #fff; }
+.ctm-refs summary { padding: 11px 14px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.ctm-refs summary span { margin-left: 6px; font-weight: 400; color: var(--cc-muted); }
+.ctm-refs .cc-form-grid { padding: 2px 14px 14px; }
+
+/* --- Approvals: workflow history --- */
+.wh-table { min-width: 0; }
+.wh-table th, .wh-table td { white-space: normal; }
+.wh-table td { vertical-align: top; }
+.wh-table small { display: block; margin-top: 2px; font-size: 12px; color: var(--cc-muted); }
+.wh-ok, .wh-bad, .wh-wait { font-weight: 600; }
+.wh-ok { color: #067647; }
+.wh-bad { color: #B42318; }
+.wh-wait { color: #B54708; }
+.wh-todo td { color: var(--cc-muted); }

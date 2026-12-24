@@ -819,14 +819,17 @@ function Timeline({ task, events }: { task: TaskDetail; events: TaskEvent[] }) {
         {rows.map((e, i) => {
           const last = i === rows.length - 1;
           const rejected = e.action === "reject" || e.action === "client_changes";
+          const round = rejected ? e.round - 1 : e.round; // sending back is saved with the next round's number
           const spent = i > 0 ? minutesBetween(rows[i - 1].at, e.at) : 0;
+          // An approval is named after the step that was approved, not the one that comes next
+          const approved = e.action === "approve" || e.action === "send_to_client" ? STAGE[e.fromStage as keyof typeof STAGE]?.label : "";
           const stageName = e.toStage ? STAGE[(e.toStage === "client_approval" && e.action === "client_approve" ? "ready" : e.toStage) as keyof typeof STAGE]?.label : "";
           return (
             <li key={e.id} className={`tm-tl ${rejected ? "reject" : last && task.stage !== "posted" ? "current" : "done"}`}>
               <span className="tm-dot">{rejected ? "✕" : last && task.stage !== "posted" ? "•" : "✓"}</span>
               <div className="tm-tl-text">
-                <b>{ACTION_TEXT[e.action] ?? e.action}{stageName && !rejected && e.action !== "auto" ? ` · ${stageName}` : ""}</b>
-                <p>{e.actor ? e.actor.name : e.action === "auto" ? [task.createdBy?.name, "Admin"].filter(Boolean).join(" / ") : "System"}{e.round > 1 ? ` · Round ${e.round}` : ""}{e.assignees.length && (e.action === "assign" || e.action === "reassign") ? ` → ${e.assignees.join(", ")}` : ""}</p>
+                <b>{approved ? `${approved} done${e.action === "send_to_client" ? " · Sent to client" : ""}` : ACTION_TEXT[e.action] ?? e.action}{!approved && stageName && !rejected && e.action !== "auto" ? ` · ${stageName}` : ""}</b>
+                <p>{e.actor ? e.actor.name : e.action === "auto" ? [task.createdBy?.name, "Admin"].filter(Boolean).join(" / ") : "System"}{round > 1 ? ` · Round ${round}` : ""}{e.assignees.length && (e.action === "assign" || e.action === "reassign") ? ` → ${e.assignees.join(", ")}` : ""}</p>
                 {e.note && <div className={rejected ? "tm-note-bad" : "tm-note"}>{e.note}</div>}
                 {last && task.stage !== "posted" && <p className="tm-since">since {fmtDateTime(e.at)} · {duration(minutesBetween(e.at))} waiting</p>}
               </div>

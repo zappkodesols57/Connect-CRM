@@ -195,6 +195,11 @@ def _apply(c, d):
         if not c.members.filter(pk=c.team_lead.pk).exists():
             c.members.add(c.team_lead)
             Notification.objects.create(user=c.team_lead, kind="client", text=f"You were assigned as Team Lead for {c.name}")
+    if "addMemberIds" in d:  # "Assign team" in the New task form: adds people, never removes anyone
+        on_team = c.members.values_list("pk", flat=True)
+        added = list(User.objects.filter(pk__in=d["addMemberIds"] or [], profile__role="employee", is_active=True).exclude(pk__in=on_team))
+        c.members.add(*added)
+        Notification.objects.bulk_create([Notification(user=u, kind="client", text=f"You were assigned to client {c.name}") for u in added])
     if "deliverables" in d:
         c.deliverables.all().delete()
         seen = set()

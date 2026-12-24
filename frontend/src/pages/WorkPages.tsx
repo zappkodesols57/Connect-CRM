@@ -11,6 +11,7 @@ import { duration, fmtDateTime, minutesBetween, monthLabel, plural } from "../li
 import { refreshAll } from "../lib/http";
 import { useData } from "../lib/useData";
 import type { SearchResults, TaskSummary } from "../lib/types";
+import { WorkflowHistory } from "../tasks/WorkflowHistory";
 
 /* ======================================================================= My tasks (by due date) */
 const GROUPS = ["Overdue", "Today", "Tomorrow", "This week", "Later", "No due date"] as const;
@@ -210,6 +211,11 @@ export function ApprovalsPage() {
                     {detail.allowedActions?.includes("approve") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "approve")}>Approve</button>}
                     {detail.allowedActions?.includes("send_to_client") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "send_to_client")}>Approve & send to client</button>}
                   </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 8 }}>Workflow history</div>
+                  <WorkflowHistory key={detail.id} task={detail} />
                 </div>
               </div>
             )}

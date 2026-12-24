@@ -111,11 +111,14 @@ class TasksView(APIView):
                  platforms=plats, content_types=ctypes,
                  priority=_choice(d.get("priority", "normal"), Priority.values, "priority"),
                  description=str(d.get("description", "")), caption=str(d.get("caption", "")))
+        due_at = parse_dt(d.get("dueAt"), "dueAt")
+        workflow.validate_due(t, due_at)
+        t.due_at = due_at  # kept even when nobody is assigned yet
         t.full_clean(exclude=["calendar_import", "created_by"])
         t.save()
         workflow.record_created(t, request.user)
         if d.get("assignees"):
-            t = workflow.transition(t.pk, request.user, "assign", assignees=d["assignees"], due_at=parse_dt(d.get("dueAt"), "dueAt"))
+            t = workflow.transition(t.pk, request.user, "assign", assignees=d["assignees"], due_at=due_at)
         return Response(task_detail(t, request.user), status=201)
 
 
