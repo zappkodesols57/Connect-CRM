@@ -168,6 +168,8 @@ class UsersView(APIView):
     def get(self, request):
         qs = User.objects.select_related("profile__designation", "profile__team", "profile__client").filter(is_active=True)
         role = request.query_params.get("role")
+        if role == Role.CLIENT and not is_staff_role(request.user):
+            return Response([])  # client logins are for Admin and Manager only
         if role:
             qs = qs.filter(profile__role=role)
         else:
@@ -187,6 +189,7 @@ class UsersView(APIView):
             if row["id"] not in team:
                 for key in PRIVATE_FIELDS:
                     row.pop(key)
+                row.update(clientId=None, clients=[])  # username stays: chat needs it for @mentions
         return Response(rows)
 
     @transaction.atomic
