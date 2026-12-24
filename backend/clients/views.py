@@ -12,7 +12,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.access import IsInternal, IsStaffRole, can_create_tasks, is_staff_role, visible_clients
+from accounts.access import IsInternal, IsStaffRole, can_create_tasks, is_staff_role, visible_clients, visible_tasks
 from accounts.serial import user_brief
 from tasks.files import check_upload, serve
 from tasks.models import Stage, Task, TaskEvent
@@ -65,7 +65,7 @@ def client_row(c, user, full=False):
     cals = list(c.calendar_imports.all().order_by("-year", "-month").values("id", "year", "month", "item_count", "source"))
     data["calendars"] = [{"id": x["id"], "month": f"{x['year']}-{x['month']:02d}", "itemCount": x["item_count"], "source": x["source"]} for x in cals]
     if full:
-        portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username}
+        portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username, "isActive": p.user.is_active}
                   for p in portal_logins(c)] if is_staff_role(user) else []  # client logins are for Admin and Manager only
         data.update({
             "state": c.state, "website": c.website, "locations": c.locations,
@@ -520,7 +520,7 @@ def export_calendar(request, pk):
         ym = f"{yr}-{mo:02d}"
 
     tasks = (
-        Task.objects.filter(client=c, post_at__year=yr, post_at__month=mo)
+        visible_tasks(request.user).filter(client=c, post_at__year=yr, post_at__month=mo)  # a client login gets only what its portal shows
         .prefetch_related("links")
         .order_by("post_at", "id")
     )
@@ -536,7 +536,7 @@ def export_calendar(request, pk):
             links = ", ".join(l.url for l in t.links.all())
             plats = ", ".join(t.platforms or [t.platform])
             ws.append([
-                timezone.localtime(t.post_at).strftime("%Y-%m-%d %H:%M"),
+                timezone.localtime(t.post_at).replace(tzinfo=None, second=0, microsecond=0),
                 t.title,
                 t.description,
                 t.caption,
@@ -545,6 +545,9 @@ def export_calendar(request, pk):
                 t.stage,
                 links,
             ])
+        for (cell,) in ws.iter_rows(min_row=2, max_col=1):
+            cell.number_format = "dd/mm/yyyy hh:mm"  # a real date, so Excel can sort and filter it
+        ws.column_dimensions["A"].width = 18
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)

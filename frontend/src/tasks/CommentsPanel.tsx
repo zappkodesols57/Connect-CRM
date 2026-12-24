@@ -24,6 +24,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
   const [people, setPeople] = useState<TeamUser[]>([]);
   const [picker, setPicker] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ c: Comment; draft: string; draftMentions: TeamUser[] } | null>(null); // draft = unsent comment to put back afterwards
   const sendLock = useRef(false); // blocks a 2nd click / Ctrl+Enter before the button is redrawn as disabled
   const [active, setActive] = useState(0);
   const thread = useRef<HTMLDivElement>(null);
@@ -57,25 +58,43 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
     try { for (const f of [...fl]) { const m = await api.upload(task.id, f, "comment"); setFiles((x) => [...x, m]); } } catch (e) { toast((e as Error).message, "error"); }
   }
   async function send() {
-    if (sendLock.current || (!text.trim() && !files.length)) return;
+    if (sendLock.current || (!text.trim() && !(editing ? editing.c.attachments.length : files.length))) return;
     sendLock.current = true;
     setBusy(true);
     try {
+      if (editing) {
+        const c = await api.editComment(editing.c.id, text.trim(), mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id));
+        setList((l) => l?.map((x) => (x.id === c.id ? c : x)) ?? l);
+        stopEditing();
+        return;
+      }
       const c = await api.addComment(task.id, { body: text.trim(), mediaIds: files.map((f) => f.id), mentions: mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id) });
       setList((l) => [...(l ?? []).filter((x) => x.id !== c.id), c]); // a live update may have brought it already
       setText(""); setFiles([]); setMentions([]);
     } catch (e) { toast((e as Error).message, "error"); }
-    sendLock.current = false;
-    setBusy(false);
+    finally { sendLock.current = false; setBusy(false); }
+  }
+  function startEditing(c: Comment) {
+    setEditing((e) => ({ c, draft: e ? e.draft : text, draftMentions: e ? e.draftMentions : mentions }));
+    setText(c.body);
+    setMentions(people.filter((p) => c.mentions.includes(p.id)));
+    setPicker(null);
+    box.current?.focus();
+  }
+  function stopEditing() {
+    if (!editing) return;
+    setText(editing.draft); setMentions(editing.draftMentions); setPicker(null);
+    setEditing(null);
   }
   async function remove(c: Comment) {
-    try { const n = await api.deleteComment(c.id); setList((l) => l?.map((x) => (x.id === c.id ? n : x)) ?? l); } catch (e) { toast((e as Error).message, "error"); }
+    try { const n = await api.deleteComment(c.id); setList((l) => l?.map((x) => (x.id === c.id ? n : x)) ?? l); if (editing?.c.id === c.id) stopEditing(); } catch (e) { toast((e as Error).message, "error"); }
   }
 
   // names where any word starts with the typed letters, A–Z
   const options = picker !== null ? people.filter((p) => p.id !== me.id && ` ${p.name.toLowerCase()}`.includes(` ${picker}`)).sort((a, b) => a.name.localeCompare(b.name)) : [];
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); return; }
+    if (e.key === "Escape" && editing && picker === null) { e.stopPropagation(); stopEditing(); return; }
     if (!options.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length); }
     else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); mention(options[Math.min(active, options.length - 1)]); }
@@ -84,7 +103,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
   // merge stage changes into the thread as system lines
   const sys = events.filter((e) => e.toStage && e.fromStage !== e.toStage && e.action !== "import").map((e) => ({ at: e.at, id: `e${e.id}`, text: `${e.actor?.name ?? "System"} → ${STAGE[e.toStage as keyof typeof STAGE]?.label ?? e.toStage}` }));
   const merged: { at: string; node: ReactNode; key: string }[] = [
-    ...(list ?? []).map((c) => ({ at: c.createdAt, key: `c${c.id}`, node: <CommentRow key={c.id} c={c} mine={c.author?.id === me.id} onDelete={() => remove(c)} /> })),
+    ...(list ?? []).map((c) => ({ at: c.createdAt, key: `c${c.id}`, node: <CommentRow key={c.id} c={c} mine={c.author?.id === me.id} onEdit={() => startEditing(c)} onDelete={() => remove(c)} /> })),
     ...sys.map((s) => ({ at: s.at, key: s.id, node: <div key={s.id} className="tm-sys">{s.text} · {fmtDateTime(s.at)}</div> }))
   ].sort((a, b) => a.at.localeCompare(b.at));
 
@@ -142,6 +161,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
             </ul>
           )}
           <div className="cmp">
+            {editing && <div className="ch-editing" role="status"><Icon name="edit" size={14} /><span>Editing your comment</span><button type="button" className="cc-link-btn" onClick={stopEditing}>Cancel</button></div>}
             <label htmlFor="cmp-input" className="cc-sr-only">Comment</label>
             <textarea
               id="cmp-input"
@@ -153,14 +173,14 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
               onKeyDown={onKey}
               data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"
             />
-            {files.length > 0 && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
+            {files.length > 0 && !editing && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
             <div className="cmp-bar">
-              <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>
+              {!editing && <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>}
               <button type="button" className="cmp-icon" aria-label="Mention someone" onClick={() => { onType(text + (text.endsWith(" ") || !text ? "@" : " @")); box.current?.focus(); }}>@</button>
               <button type="button" className="cmp-icon" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
               <span className="cmp-spacer" />
               <span className="cmp-hint">Ctrl + Enter</span>
-              <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !files.length)} onClick={send}>Comment</button>
+              <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !(editing ? editing.c.attachments.length : files.length))} onClick={send}>{editing ? "Save" : "Comment"}</button>
             </div>
             {showEmoji && (
               <div style={{ display: "flex", gap: 6, padding: "4px 10px 8px", flexWrap: "wrap" }}>
@@ -178,7 +198,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
 
 const canEdit15m = (iso: string) => Date.now() - new Date(iso).getTime() <= 15 * 60 * 1000;
 
-function CommentRow({ c, mine, onDelete }: { c: Comment; mine: boolean; onDelete: () => void }) {
+function CommentRow({ c, mine, onEdit, onDelete }: { c: Comment; mine: boolean; onEdit: () => void; onDelete: () => void }) {
   if (c.deleted) return <div className="tm-c tm-c-deleted">Comment deleted</div>;
   const editable = mine && canEdit15m(c.createdAt);
   // highlight @mentions safely (text only, no HTML)
@@ -201,7 +221,7 @@ function CommentRow({ c, mine, onDelete }: { c: Comment; mine: boolean; onDelete
         {c.attachments.map((a) => <a key={a.id} className="tm-c-file" href={a.url} target="_blank" rel="noopener noreferrer"><i>{a.kind === "image" ? "IMG" : a.kind === "video" ? "VID" : "FILE"}</i>{a.name}</a>)}
         <div className="tm-c-actions" style={{ display: "flex", gap: 10 }}>
           <button type="button" className="cc-link-btn" onClick={replyTo}>Reply</button>
-          {editable && <button type="button" className="cc-link-btn" onClick={replyTo}>Edit</button>}
+          {editable && <button type="button" className="cc-link-btn" onClick={onEdit}>Edit</button>}
           {mine && <button type="button" className="cc-link-btn" onClick={onDelete}>Delete</button>}
         </div>
       </div>

@@ -12,8 +12,8 @@ User = get_user_model()
 
 
 def portal_logins(client):
-    """Active logins of this client, oldest first. The client form edits the first one."""
-    return client.portal_users.select_related("user").filter(role=Role.CLIENT, user__is_active=True).order_by("pk")
+    """Logins of this client, switched-on ones first. The client form edits the first one."""
+    return client.portal_users.select_related("user").filter(role=Role.CLIENT).order_by("-user__is_active", "pk")
 
 
 def _username(client):
@@ -27,21 +27,27 @@ def _username(client):
 
 
 def save_portal_login(client, data, actor):
-    """data = {"email", "password"}. Creates the login, or updates the existing one. An empty email changes nothing."""
+    """data = {"email", "password", "active"}. Creates the login, or updates the existing one. An empty email keeps the saved one.
+    "active" switches an existing login off or on: switched off, the client is signed out and can't sign in."""
     if role_of(actor) != Role.ADMIN:
         raise PermissionDenied("Only Admin can add or change a client login.")
     if not isinstance(data, dict):
         raise ValidationError({"portalLogin": "Send an email and a password."})
     email, password = str(data.get("email") or "").strip(), str(data.get("password") or "")
-    if not email:
-        return
     profile = portal_logins(client).first()
     if profile:
         user = profile.user
-        user.email = clean_email(email, user)
-        if password:  # empty = keep the current password
-            user.set_password(clean_password(password, user))
-        user.save(update_fields=["email", "password"])
+        was_active = user.is_active
+        user.is_active = bool(data.get("active", was_active))
+        if email:
+            user.email = clean_email(email, user)
+            if password:  # empty = keep the current password
+                user.set_password(clean_password(password, user))
+        if user.is_active and not was_active and User.objects.filter(email__iexact=user.email, is_active=True).exclude(pk=user.pk).exists():
+            raise ValidationError({"email": "Another active user already has this email. Change it before switching the login on."})
+        user.save(update_fields=["email", "password", "is_active"])
+        return
+    if not email:
         return
     email = clean_email(email)
     username, name = _username(client), client.name[:150]

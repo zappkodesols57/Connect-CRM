@@ -1,7 +1,9 @@
+import hashlib
 import re
 
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
@@ -31,6 +33,16 @@ class LoginThrottle(AnonRateThrottle):
     scope = "login"
 
 
+# After this many wrong passwords, the same person or place has to wait. Counted per account AND address,
+# so nobody can lock a colleague out from somewhere else.
+MAX_WRONG_LOGINS, WRONG_LOGIN_WAIT = 5, 15 * 60
+
+
+def wrong_login_key(request, ident):
+    raw = f"{ident.lower()}|{LoginThrottle().get_ident(request)}"
+    return "wrong-login:" + hashlib.sha256(raw.encode()).hexdigest()
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 @ensure_csrf_cookie
@@ -49,6 +61,9 @@ def login_view(request):
     password = str(request.data.get("password", ""))
     if not ident or not password:
         raise ValidationError({"username": "Enter your username or email and password."})
+    key = wrong_login_key(request, ident)
+    if cache.get(key, 0) >= MAX_WRONG_LOGINS:
+        return Response({"detail": "Too many wrong tries. Wait 15 minutes, then try again."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     usernames = [ident]
     if "@" in ident:
         # Several accounts can share one email (e.g. an old deactivated one): try every active match, not just the first
@@ -56,9 +71,11 @@ def login_view(request):
         usernames = list(matches.values_list("username", flat=True)) or [ident]
     user = next(filter(None, (authenticate(request, username=name, password=password) for name in usernames)), None)
     if not user or not user.is_active:
+        cache.set(key, cache.get(key, 0) + 1, WRONG_LOGIN_WAIT)
         return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
     if user.profile.role == Role.CLIENT and user.profile.client and not user.profile.client.is_active:
         return Response({"detail": "This client workspace is discontinued."}, status=status.HTTP_400_BAD_REQUEST)
+    cache.delete(key)
     login(request, user)
     if request.data.get("remember") in (False, "false", "0"):
         request.session.set_expiry(0)

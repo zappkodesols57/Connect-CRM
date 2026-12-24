@@ -50,7 +50,7 @@ export interface ClientFull extends ClientRow {
   brandValues: string; guidelines: string; specialNotes: string;
   fonts: string; dos: string; donts: string; files: ClientFileRow[];
   teamLead: UserBrief | null; approvingManager: UserBrief | null; members: UserBrief[];
-  portalUsers: (UserBrief & { email: string; username: string })[];
+  portalUsers: (UserBrief & { email: string; username: string; isActive: boolean })[];
   isActive: boolean; createdAt: string; canCreateTasks: boolean; canImport: boolean; canEdit: boolean;
 }
 
@@ -135,4 +135,4 @@ export interface ImportPreview {
 }
 
 export interface Channel { id: number; name: string; kind: "general" | "client" | "dm"; clientId: number | null; color: string | null; unread: number; lastAt: string | null }
-export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; attachment: { name: string; url: string } | null }
+export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; attachment: { name: string; url: string } | null; reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }

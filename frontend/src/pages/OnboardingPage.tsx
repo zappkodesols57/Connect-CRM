@@ -81,6 +81,8 @@ export default function OnboardingPage() {
   const [portalEmail, setPortalEmail] = useState("");
   const [portalPassword, setPortalPassword] = useState("");
   const [savedPortalEmail, setSavedPortalEmail] = useState<string | null>(null); // null = this client has no login yet
+  const [portalOn, setPortalOn] = useState(true); // can the client sign in?
+  const [savedPortalOn, setSavedPortalOn] = useState(true);
   const [tried, setTried] = useState(false);
   // Team as loaded from the server (edit only). Unchanged fields are not sent, so a save can never clear them.
   const [savedTeam, setSavedTeam] = useState<{ lead: UserBrief | null; manager: UserBrief | null; members: UserBrief[] }>({ lead: null, manager: null, members: [] });
@@ -101,6 +103,7 @@ export default function OnboardingPage() {
       setContactNumber(c.contactNumber); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
       const login = c.portalUsers[0];
       setSavedPortalEmail(login ? login.email : null); setPortalEmail(login?.email ?? "");
+      setPortalOn(login?.isActive ?? true); setSavedPortalOn(login?.isActive ?? true);
       setSaved({ number: c.contactNumber, phone: c.contactPhone });
       setLogoUrl(c.logoUrl ?? null);
       setBrandColors(c.brandColors);
@@ -136,7 +139,7 @@ export default function OnboardingPage() {
   const contactEmailErr = emailError(contactEmail, []);
   const portalEmailErr = emailError(portalEmail, []) ?? (portalPassword && !portalEmail.trim() ? "Enter the login email." : null);
   const portalPasswordErr = portalPassword || (savedPortalEmail === null && portalEmail.trim()) ? passwordError(portalPassword) : null;
-  const portalChanged = isAdmin && !!portalEmail.trim() && (portalEmail.trim() !== savedPortalEmail || !!portalPassword);
+  const portalChanged = isAdmin && ((!!portalEmail.trim() && (portalEmail.trim() !== savedPortalEmail || !!portalPassword)) || portalOn !== savedPortalOn);
 
   function pickLogo(f: File | undefined) {
     setLogoError(null);
@@ -190,7 +193,7 @@ export default function OnboardingPage() {
         ...(leadChanged ? { teamLeadId } : {}),
         ...(managerChanged ? { approvingManagerId: managerId } : {}),
         ...(membersChanged ? { memberIds } : {}),
-        ...(portalChanged ? { portalLogin: { email: portalEmail.trim(), password: portalPassword } } : {}),
+        ...(portalChanged ? { portalLogin: { email: portalEmail.trim(), password: portalPassword, active: portalOn } } : {}),
       });
 
       if (logoFile) await api.uploadLogo(client.id, logoFile);
@@ -385,13 +388,19 @@ export default function OnboardingPage() {
             </label>
             {isAdmin ? <>
               <TextField label="Client portal login email" type="email" value={portalEmail} onChange={setPortalEmail} error={portalEmailErr} force={tried} placeholder="client@brand.com" autoComplete="off"
-                hint={savedPortalEmail === null ? "Optional. The client signs in with this email and sees only their own portal." : "The client signs in with this email. Clearing the box does not remove the login."} />
+                hint={savedPortalEmail === null ? "Optional. The client signs in with this email and sees only their own portal." : "The client signs in with this email. To stop them signing in, untick “Client can sign in”."} />
               <TextField label={savedPortalEmail === null ? "Client portal password" : "New client portal password"} password value={portalPassword} onChange={setPortalPassword} error={portalPasswordErr} force={tried} autoComplete="new-password"
                 hint={savedPortalEmail === null ? `Use ${PASSWORD_HINT}. Share it with the client yourself.` : "Leave empty to keep the current password."} />
+              {savedPortalEmail !== null && (
+                <label className="cc-check cc-field-check">
+                  <input type="checkbox" checked={portalOn} onChange={(e) => setPortalOn(e.target.checked)} />
+                  <span>Client can sign in<small className="cc-muted">{portalOn ? "Untick and save to switch this login off." : "Switched off: after you save, the client is signed out and can’t sign in."}</small></span>
+                </label>
+              )}
             </> : savedPortalEmail !== null && (
               <label className="cc-field">Client portal login email
                 <input className="cc-input" value={savedPortalEmail} disabled />
-                <small className="cc-muted">Only an admin can change this.</small>
+                <small className="cc-muted">{savedPortalOn ? "" : "This login is switched off. "}Only an admin can change this.</small>
               </label>
             )}
           </div>

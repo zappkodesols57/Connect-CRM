@@ -357,6 +357,15 @@ def comment_row(c):
             "mentions": [u.pk for u in c.mentions.all()]}
 
 
+COMMENT_EDIT_WINDOW = timedelta(minutes=15)  # the same limit is in frontend/src/tasks/CommentsPanel.tsx
+
+
+def mentionable(ids, t):
+    """The mentioned people who may be told about this task: internal users who can see it."""
+    ids = [int(i) for i in ids or []]
+    return [u for u in User.objects.filter(pk__in=ids).exclude(profile__role=Role.CLIENT) if visible_tasks(u).filter(pk=t.pk).exists()]
+
+
 class CommentsView(APIView):
     permission_classes = [IsInternal]
 
@@ -376,10 +385,7 @@ class CommentsView(APIView):
         parent = t.comments.filter(pk=request.data.get("parentId")).first() if request.data.get("parentId") else None
         c = TaskComment.objects.create(task=t, author=request.user, body=body, parent=parent)
         c.attachments.set(media)
-        # mentions: only internal users who can see this task
-        ids = [int(i) for i in request.data.get("mentions") or []]
-        people = [u for u in User.objects.filter(pk__in=ids).exclude(profile__role=Role.CLIENT)
-                  if visible_tasks(u).filter(pk=t.pk).exists()]
+        people = mentionable(request.data.get("mentions"), t)
         c.mentions.set(people)
         who = display_name(request.user)
         workflow.notify(people, t, "mention", f"{who} mentioned you on “{t.title}”", exclude=request.user)
@@ -400,11 +406,24 @@ def comment_item(request, pk):
         c.deleted_at = timezone.now()
         c.save(update_fields=["deleted_at"])
         return Response(comment_row(c))
+    if c.deleted_at:
+        raise ValidationError({"body": "This comment was deleted."})
+    if timezone.now() - c.created_at > COMMENT_EDIT_WINDOW:
+        raise ValidationError({"body": "A comment can be edited only in the first 15 minutes."})
     body = str(request.data.get("body", "")).strip()
-    if not body:
+    if not body and not c.attachments.exists():
         raise ValidationError({"body": "Comment can’t be empty."})
-    c.body, c.edited_at = body, timezone.now()
-    c.save(update_fields=["body", "edited_at"])
+    if len(body) > 5000:
+        raise ValidationError({"body": "Comment is too long (5000 characters max)."})
+    if body != c.body:
+        c.body, c.edited_at = body, timezone.now()
+        c.save(update_fields=["body", "edited_at"])
+        if "mentions" in request.data:
+            before = set(c.mentions.values_list("pk", flat=True))
+            people = mentionable(request.data["mentions"], c.task)
+            c.mentions.set(people)
+            workflow.notify([u for u in people if u.pk not in before], c.task, "mention",
+                            f"{display_name(request.user)} mentioned you on “{c.task.title}”", exclude=request.user)
     return Response(comment_row(c))
 
 
@@ -415,7 +434,7 @@ def queue(request, name):
     u = request.user
     qs = with_people(visible_tasks(u))
     if name == "my-tasks":
-        prio_order = Case(When(priority="high", then=0), When(priority="medium", then=1), default=2, output_field=IntegerField())
+        prio_order = Case(*[When(priority=p, then=i) for i, p in enumerate((Priority.URGENT, Priority.HIGH, Priority.NORMAL))], default=3, output_field=IntegerField())
         qs = qs.filter(assignees=u, stage__in=MY_TASK_STAGES).order_by(prio_order, "due_at", "post_at")
     elif name == "needs-assignment":
         qs = qs.filter(stage__in=[Stage.CREATED, Stage.CHANGES]).order_by("post_at")

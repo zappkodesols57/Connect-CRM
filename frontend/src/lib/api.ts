@@ -60,7 +60,7 @@ export const api = {
   deleteTime: (entryId: number) => request(`/time-entries/${entryId}/`, { method: "DELETE" }),
   comments: (id: number) => request<Comment[]>(`/tasks/${id}/comments/`),
   addComment: (id: number, body: Record<string, unknown>) => request<Comment>(`/tasks/${id}/comments/`, { body }),
-  editComment: (cid: number, body: string) => request<Comment>(`/comments/${cid}/`, { method: "PATCH", body: { body } }),
+  editComment: (cid: number, body: string, mentions: number[]) => request<Comment>(`/comments/${cid}/`, { method: "PATCH", body: { body, mentions } }),
   deleteComment: (cid: number) => request<Comment>(`/comments/${cid}/`, { method: "DELETE" }),
   queue: (name: string) => request<TaskSummary[]>(`/queues/${name}/`),
   dashboard: (month: string, range = "monthly") => request<Dashboard>("/dashboard/", { query: { month, range } }),
@@ -88,6 +88,7 @@ export const api = {
     return request<ChatMsg>(`/chat/channels/${id}/messages/`, { body: f });
   },
   editMessage: (id: number, body: string) => request<ChatMsg>(`/chat/messages/${id}/`, { method: "PATCH", body: { body } }),
+  react: (id: number, emoji: string, on: boolean) => request<ChatMsg>(`/chat/messages/${id}/react/`, { body: { emoji, on } }),
   deleteMessage: (id: number) => request(`/chat/messages/${id}/`, { method: "DELETE" }),
   markRead: (id: number) => request(`/chat/channels/${id}/read/`, { method: "POST" })
 };

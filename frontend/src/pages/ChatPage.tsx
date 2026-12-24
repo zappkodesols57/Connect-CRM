@@ -51,7 +51,6 @@ export default function ChatPage() {
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", onKey); };
   }, [menuId, showEmoji]);
-  const [reactions, setReactions] = useState<Record<number, Record<string, number>>>({});
   const [emojiTab, setEmojiTab] = useState<"all" | "emoji" | "stickers">("all");
   const [emojiSearch, setEmojiSearch] = useState("");
   const EMOJI_LIST = [
@@ -65,16 +64,16 @@ export default function ChatPage() {
     { em: "🥳", k: "party" }, { em: "📌", k: "pin" }, { em: "📈", k: "growth chart" },
   ];
   const STICKERS = ["🎉 Celebrate!", "🚀 Shipped!", "✅ Approved!", "🔥 On Fire!", "💡 Great Idea!", "👏 Well Done!"];
-  const REACT_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉"];
-  const toggleReact = (msgId: number, em: string) => {
-    setReactions((prev) => {
-      const cur = prev[msgId] ?? {};
-      const next = { ...cur, [em]: cur[em] ? 0 : 1 };
-      if (!next[em]) delete next[em];
-      return { ...prev, [msgId]: next };
-    });
+  const REACT_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉"]; // the server accepts the same list (backend/chat/views.py)
+  async function toggleReact(m: ChatMsg, em: string) {
     setMenuId(null);
-  };
+    changes.current++;
+    try {
+      const saved = await api.react(m.id, em, !m.reactions.some((r) => r.emoji === em && r.mine));
+      setMsgs((x) => x?.map((y) => (y.id === saved.id ? saved : y)) ?? null);
+    } catch (e) { toast((e as Error).message, "error"); }
+    finally { changes.current++; }
+  }
   useEffect(() => {
     api.users().then((list) => setUsers(list.filter((u) => u.isActive && u.role !== "client"))).catch(() => {});
   }, []);
@@ -233,10 +232,10 @@ export default function ChatPage() {
                         </div>
                         <div className="tm-c-text">{m.body}</div>
                         {m.attachment && <a className="tm-c-file" href={m.attachment.url} target="_blank" rel="noopener noreferrer"><i>FILE</i>{m.attachment.name}</a>}
-                        {reactions[m.id] && Object.keys(reactions[m.id]).length > 0 && (
+                        {m.reactions.length > 0 && (
                           <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
-                            {Object.entries(reactions[m.id]).map(([em, cnt]) => (
-                              <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: "1px solid #EAECF0", background: "#EEF2FF", borderRadius: 999, padding: "1px 7px", fontSize: 12, cursor: "pointer" }}>{em} {cnt}</button>
+                            {m.reactions.map((r) => (
+                              <button key={r.emoji} type="button" aria-pressed={r.mine} title={r.names.join(", ")} onClick={() => toggleReact(m, r.emoji)} style={{ border: `1px solid ${r.mine ? "#5B47D6" : "#EAECF0"}`, background: r.mine ? "#EEF2FF" : "#fff", borderRadius: 999, padding: "1px 7px", fontSize: 12, cursor: "pointer" }}>{r.emoji} {r.count}</button>
                             ))}
                           </div>
                         )}
@@ -244,7 +243,7 @@ export default function ChatPage() {
                           <div data-chat-menu className="cc-card" style={{ position: "fixed", left: menuPos.left, top: menuPos.top, zIndex: 100, padding: 6, minWidth: 170, boxShadow: "0 12px 24px -6px rgba(16,24,40,.18)" }}>
                             <div style={{ display: "flex", gap: 4, padding: "4px 6px 6px", borderBottom: "1px solid #EAECF0", marginBottom: 4 }}>
                               {REACT_EMOJIS.map((em) => (
-                                <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
+                                <button key={em} type="button" aria-label={`React ${em}`} onClick={() => toggleReact(m, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
                               ))}
                             </div>
                             <button type="button" className="cc-menu-item" onClick={() => { setText((t) => `${t ? t + " " : ""}@${m.author?.name ?? "User"} `); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Reply</button>

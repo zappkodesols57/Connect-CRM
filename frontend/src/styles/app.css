@@ -1184,3 +1184,6 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 .wh-bad { color: #B42318; }
 .wh-wait { color: #B54708; }
 .wh-todo td { color: var(--cc-muted); }
+
+.cc-field-check { align-self: center; margin-left: 0; }
+.cc-check small { display: block; font-weight: 400; }
