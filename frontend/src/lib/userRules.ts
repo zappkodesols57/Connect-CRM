@@ -1,5 +1,5 @@
 /** Live checks for the Add / Edit user and Reset password forms. The server repeats them (backend/accounts/views.py). */
-export const PASSWORD_HINT = "5 letters, then 1 special character, then 3 numbers (e.g. Abcde@123)";
+export const PASSWORD_HINT = "at least 10 characters with a letter, a number and a special character";
 
 export const nameError = (v: string) => (v.trim() ? null : "Enter the full name.");
 
@@ -19,5 +19,5 @@ export function emailError(v: string, takenEmails: string[]) {
 
 export function passwordError(v: string) {
   if (!v) return "Enter a password.";
-  return /^[A-Za-z]{5}[^A-Za-z0-9\s][0-9]{3}$/.test(v) ? null : `Use ${PASSWORD_HINT}.`;
+  return /^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}$/.test(v) ? null : `Use ${PASSWORD_HINT}.`;
 }

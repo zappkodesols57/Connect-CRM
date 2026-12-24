@@ -110,7 +110,7 @@ def teammate_ids(user):
 
 
 # ---- checks for the Add / Edit user forms (the same rules are shown live in frontend/src/lib/userRules.ts)
-PASSWORD_RE = re.compile(r"[A-Za-z]{5}[^A-Za-z0-9\s][0-9]{3}")
+PASSWORD_RE = re.compile(r"(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}")
 
 
 def clean_name(value):
@@ -153,7 +153,7 @@ def clean_email(value, user=None):
 def clean_password(value, user=None):
     password = str(value or "")
     if not PASSWORD_RE.fullmatch(password):
-        raise ValidationError({"password": "Use 5 letters, then 1 special character, then 3 numbers (e.g. Abcde@123)."})
+        raise ValidationError({"password": "Use at least 10 characters with a letter, a number and a special character."})
     try:
         validate_password(password, user)
     except DjangoValidationError as e:
