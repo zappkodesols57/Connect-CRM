@@ -6,6 +6,21 @@ export function PlatformBadge({ p, size = "sm" }: { p: Platform; size?: "sm" | "
   return <span className={`cc-pb cc-pb-${size}`} style={{ background: PLATFORM[p].color }} title={PLATFORM[p].name}>{PLATFORM[p].short}</span>;
 }
 
+/** Every platform of a task; older tasks have only one. */
+export const platformsOf = (t: Pick<TaskSummary, "platform" | "platforms">): Platform[] => (t.platforms?.length ? t.platforms : [t.platform]);
+export const platformNames = (t: Pick<TaskSummary, "platform" | "platforms">) => platformsOf(t).map((p) => PLATFORM[p].name).join(", ");
+
+/** Badges for all platforms of a task: two at most, then "+N", so the title keeps its space. */
+export function PlatformBadges({ task, size = "sm" }: { task: Pick<TaskSummary, "platform" | "platforms">; size?: "sm" | "md" }) {
+  const all = platformsOf(task);
+  return (
+    <span className="cc-pbs" title={platformNames(task)}>
+      {all.slice(0, 2).map((p) => <PlatformBadge key={p} p={p} size={size} />)}
+      {all.length > 2 && <span className={`cc-pb cc-pb-${size} cc-pb-more`}>+{all.length - 2}</span>}
+    </span>
+  );
+}
+
 export function StagePill({ task, v, role }: { task?: Pick<TaskSummary, "stage" | "clientApproved">; v?: Visual; role?: Role | null }) {
   const key = v ?? visual(task!);
   const s = STAGE[key];

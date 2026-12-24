@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { CalendarMonthControl } from "../components/CalendarMonthControl";
-import { Avatars, ErrorBox, PlatformBadge, StagePill } from "../components/ui";
+import { Avatars, ErrorBox, PlatformBadge, PlatformBadges, platformNames, platformsOf, StagePill } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { toast } from "../components/Toast";
@@ -74,7 +74,7 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
     [keys.join(","), clientFilter]
   );
 
-  const visible = useCallback((t: TaskSummary) => !off.has(t.platform) && (!mine || t.assignees.some((a) => a.id === me.id)), [off, mine, me.id]);
+  const visible = useCallback((t: TaskSummary) => platformsOf(t).some((p) => !off.has(p)) && (!mine || t.assignees.some((a) => a.id === me.id)), [off, mine, me.id]);
   const itemsOn = useCallback((d: Date) => (data?.[monthKey(d.getFullYear(), d.getMonth())]?.items ?? []).filter((t) => t.date === ymd(d) && visible(t)), [data, visible]);
   const { data: indEvents } = useData(() => api.industryEvents(m + 1, clientFilter), [m, clientFilter]);
   const indByDay = useMemo(() => {
@@ -192,8 +192,8 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
                   {list.slice(0, 3).map((t) => {
                     const s = STAGE[visual(t)];
                     return (
-                      <button key={t.id} className="cc-chip" onClick={() => shell.openTask(t.id)} style={{ background: s.bg, color: s.fg }} title={`${t.title} · ${stageLabel(visual(t), me.role)}`}>
-                        <PlatformBadge p={t.platform} /><span className="cc-chip-text">{t.title}</span>
+                      <button key={t.id} className="cc-chip" onClick={() => shell.openTask(t.id)} style={{ background: s.bg, color: s.fg }} title={`${t.title} · ${platformNames(t)} · ${stageLabel(visual(t), me.role)}`}>
+                        <PlatformBadges task={t} /><span className="cc-chip-text">{t.title}</span>
                         {t.isGenerated && canCreate && (
                           <span role="button" tabIndex={0} className="cc-chip-del" aria-label={`Remove ${t.title}`}
                             onClick={async (e) => { e.stopPropagation(); await api.deleteTask(t.id); toast("Task removed"); refreshAll(); }}>×</span>
@@ -213,7 +213,7 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
                 <span className="cc-agenda-items">
                   {itemsOn(d).map((t) => {
                     const s = STAGE[visual(t)];
-                    return <button key={t.id} className="cc-chip" style={{ background: s.bg, color: s.fg }} onClick={() => shell.openTask(t.id)}><PlatformBadge p={t.platform} /><span className="cc-chip-text">{t.title}</span></button>;
+                    return <button key={t.id} className="cc-chip" style={{ background: s.bg, color: s.fg }} onClick={() => shell.openTask(t.id)}><PlatformBadges task={t} /><span className="cc-chip-text">{t.title}</span></button>;
                   })}
                 </span>
               </div>
@@ -246,11 +246,11 @@ function DayView({ selected, items, monday, occasion, itemsOn, onPick, onPrev, o
   const row = (t: TaskSummary) => (
     <div key={t.id} className="cc-row">
       <div className="cc-row-time">{fmtTime(t.time)}</div>
-      <PlatformBadge p={t.platform} size="md" />
+      <PlatformBadges task={t} size="md" />
       <div className="cc-row-mainwrap">
         <button className="cc-row-main cc-row-open" onClick={() => shell.openTask(t.id)}>
           <span className="cc-row-title">{t.title}</span>
-          <span className="cc-row-sub">{t.client.name} · {PLATFORM[t.platform].name} {typeLabel(t.contentType)}{t.round > 1 ? ` · Round ${t.round}` : ""}</span>
+          <span className="cc-row-sub">{t.client.name} · {platformNames(t)} {typeLabel(t.contentType)}{t.round > 1 ? ` · Round ${t.round}` : ""}</span>
         </button>
         <div className="cc-row-status"><StagePill task={t} role={me.role} />{!isClient && t.dueAt && <span className="cc-due">Due {fmtDateTime(t.dueAt)}</span>}</div>
       </div>
