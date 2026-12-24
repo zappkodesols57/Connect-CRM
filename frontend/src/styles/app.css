@@ -1164,15 +1164,18 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 
 .cc-people-list.is-down { bottom: auto; top: calc(100% + 4px); max-height: 264px; }
 
-/* --- New task: dropdowns, team and references --- */
-.ctm-wide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+/* --- New task: visual, team and assign now --- */
 .ctm-team { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ctm-team p { margin: 0; font-size: 13px; color: var(--cc-text-2); }
 .ctm-team-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
-.ctm-refs { border: 1px solid #E4E7EC; border-radius: 12px; background: #fff; }
-.ctm-refs summary { padding: 11px 14px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
-.ctm-refs summary span { margin-left: 6px; font-weight: 400; color: var(--cc-muted); }
-.ctm-refs .cc-form-grid { padding: 2px 14px 14px; }
+.ctm-assign { border: 1px solid #E4E7EC; border-radius: 12px; background: #fff; }
+.ctm-assign summary { padding: 11px 14px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.ctm-assign summary span:not(.cc-err) { margin-left: 6px; font-weight: 400; color: var(--cc-muted); }
+.ctm-assign .tm-people { padding: 2px 14px 14px; }
+.ctm-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .ctm-row3 { grid-template-columns: 1fr; } }
+.ctm-visual { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ctm-visual legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 600; color: var(--cc-text-2); }
 
 /* --- Approvals: workflow history --- */
 .wh-table { min-width: 0; }

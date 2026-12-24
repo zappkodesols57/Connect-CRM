@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
-import { MultiSelect } from "../components/MultiSelect";
 import { toast } from "../components/Toast";
 import { Avatar } from "../components/ui";
 import { useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { CONTENT_TYPES, PLATFORM } from "../lib/constants";
-import { fromLocalInput, isLink, plural, toLocalInput } from "../lib/format";
+import { fromLocalInput, isLink, toLocalInput } from "../lib/format";
 import { ApiError, refreshAll } from "../lib/http";
 import type { ContentType, Platform, TeamUser } from "../lib/types";
 
@@ -66,7 +65,7 @@ function AssignTeam({ clientId, clientName, options, hasTeam, onAdded }: {
   );
 }
 
-/** New task: client and title first, then dates, platforms, people, description and references. Client pre-filled when opened from a client page. */
+/** New task: title, description, visual, client, platforms, content types, then priority and dates in one row, and "Assign now". Platforms, content types and "Assign now" open and close, closed at first. Client pre-filled when opened from a client page. */
 export function CreateTaskModal({ clientId, date, onClose, onCreated }: { clientId?: number; date?: string; onClose: () => void; onCreated: (id: number) => void }) {
   const me = useMe();
   const staff = me.role === "admin" || me.role === "manager";
@@ -82,7 +81,6 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
   const [dueTouched, setDueTouched] = useState(false); // once set by hand, the due date stops following the post date
   const [refUrl, setRefUrl] = useState("");
   const [refFiles, setRefFiles] = useState<File[]>([]);
-  const [refsOpen, setRefsOpen] = useState(false);
   const [people, setPeople] = useState<TeamUser[] | null>(null);
   const [platforms, setPlatforms] = useState<Platform[]>(["fb", "ig"]);
   const [contentTypes, setContentTypes] = useState<ContentType[]>(["post"]);
@@ -114,7 +112,6 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
     e.preventDefault();
     setTried(true);
     setError(null);
-    if (linkErr) setRefsOpen(true); // show the message
     if (titleErr || clientErr || postErr || dueErr || linkErr || platformErr || typeErr || lock.current) return;
     lock.current = true;
     setPending(true);
@@ -146,21 +143,80 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
   return (
     <Modal title="New task" onClose={onClose}>
       <form onSubmit={submit} className="cc-modal-body ctm-body" noValidate>
-          {lockedClient ? (
-            <div className="cc-field"><span>Client</span><input className="cc-input ctm-input" value={lockedClient.name} readOnly disabled /></div>
-          ) : (
-            <label className="cc-field"><span>Client{req}</span>
-              <select className="cc-select ctm-input" value={client} onChange={(e) => { setClient(e.target.value); setAssignees([]); }}>
-                <option value="">All clients — choose one</option>
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              {tried && clientErr && <small className="cc-err" role="alert">{clientErr}</small>}
-            </label>
-          )}
         <label className="cc-field"><span>Title{req}</span><input className="cc-input ctm-input" name="title" value={title} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} required maxLength={200} autoFocus placeholder="e.g. Winter menu launch reel" aria-invalid={!!titleErr && (tried || titleTouched)} />
           {titleErr && (tried || titleTouched) && <small className="cc-err" role="alert">{titleErr}</small>}
         </label>
-        <div className="cc-form-grid ctm-soft-card">
+        <label className="cc-field">Description<textarea className="cc-input ctm-input" name="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Brief, script, references…" /></label>
+        <fieldset className="ctm-visual"><legend>Visual</legend>
+          <div className="cc-form-grid">
+            <label className="cc-field">Link
+              <input className="cc-input ctm-input" type="url" value={refUrl} onChange={(e) => setRefUrl(e.target.value)} placeholder="https://instagram.com/p/…" aria-invalid={!!linkErr} />
+              {linkErr && <small className="cc-err">{linkErr}</small>}
+            </label>
+            <div className="cc-field">
+              <span>Images or files</span>
+              <label className="ctm-upload">
+                <input type="file" multiple accept="image/*,video/*,.pdf" hidden onChange={(e) => {
+                  const picked = Array.from(e.target.files ?? []);
+                  if (picked.length) setRefFiles((prev) => [...prev, ...picked]);
+                  e.target.value = "";
+                }} />
+                <span>+ Choose images or files (multiple)</span>
+              </label>
+              {refFiles.length > 0 && (
+                <div className="ctm-file-chips">
+                  {refFiles.map((f, idx) => (
+                    <span key={`${f.name}-${idx}`} className="ctm-file-chip">
+                      <span className="ctm-file-name">{f.name}</span>
+                      <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setRefFiles((prev) => prev.filter((_, i) => i !== idx))}>×</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </fieldset>
+        {lockedClient ? (
+          <div className="cc-field"><span>Client</span><input className="cc-input ctm-input" value={lockedClient.name} readOnly disabled /></div>
+        ) : (
+          <label className="cc-field"><span>Client{req}</span>
+            <select className="cc-select ctm-input" value={client} onChange={(e) => { setClient(e.target.value); setAssignees([]); }}>
+              <option value="">All clients — choose one</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            {tried && clientErr && <small className="cc-err" role="alert">{clientErr}</small>}
+          </label>
+        )}
+        <div>
+          <details className="ctm-assign">
+            <summary>Platforms{req} <span>{platforms.map((p) => PLATFORM[p].name).join(", ") || "None selected"}</span></summary>
+            <div className="tm-people" role="group" aria-label="Platforms">
+              {(Object.keys(PLATFORM) as Platform[]).map((p) => (
+                <label key={p} className="tm-person">
+                  <input type="checkbox" checked={platforms.includes(p)} onChange={() => setPlatforms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]))} />
+                  <span>{PLATFORM[p].name}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+          {platformErr && <small className="cc-err" role="alert">{platformErr}</small>}
+        </div>
+        <div>
+          <details className="ctm-assign">
+            <summary>Content types{req} <span>{CONTENT_TYPES.filter((c) => contentTypes.includes(c.key)).map((c) => c.label).join(", ") || "None selected"}</span></summary>
+            <div className="tm-people" role="group" aria-label="Content types">
+              {CONTENT_TYPES.map((c) => (
+                <label key={c.key} className="tm-person">
+                  <input type="checkbox" checked={contentTypes.includes(c.key)} onChange={() => setContentTypes((prev) => (prev.includes(c.key) ? prev.filter((x) => x !== c.key) : [...prev, c.key]))} />
+                  <span>{c.label}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+          {typeErr && <small className="cc-err" role="alert">{typeErr}</small>}
+        </div>
+        <div className="ctm-row3 ctm-soft-card">
+          <label className="cc-field">Priority<select className="cc-select ctm-input" name="priority" value={priority} onChange={(e) => setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
           <label className="cc-field"><span>Post date &amp; time{req}</span><input className="cc-input ctm-input" type="datetime-local" min={now} value={post} onChange={(e) => changePost(e.target.value)} required aria-invalid={!!postErr} />
             {postErr && <small className="cc-err" role="alert">{postErr}</small>}
           </label>
@@ -168,91 +224,51 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
             <input className="cc-input ctm-input" type="datetime-local" min={now} max={post || undefined} value={due} onChange={(e) => { setDue(e.target.value); setDueTouched(true); }} aria-invalid={!!dueErr} />
             {dueErr ? <small className="cc-err" role="alert">{dueErr}</small> : !due && <small className="cc-muted">Optional. Must be before the post time.</small>}
           </label>
-          <label className="cc-field">Priority<select className="cc-select ctm-input" name="priority" value={priority} onChange={(e) => setPriority(e.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
-          <div className="ctm-wide">
-            <div>
-              <MultiSelect down label={<>Platforms{req}</>} placeholder="Choose platforms…" options={(Object.keys(PLATFORM) as Platform[]).map((p) => ({ id: p, name: PLATFORM[p].name }))} value={platforms} onChange={setPlatforms} invalid={!!platformErr} />
-              {platformErr && <small className="cc-err" role="alert">{platformErr}</small>}
-            </div>
-            <div>
-              <MultiSelect down label={<>Content types{req}</>} placeholder="Choose content types…" options={CONTENT_TYPES.map((c) => ({ id: c.key, name: c.label }))} value={contentTypes} onChange={setContentTypes} invalid={!!typeErr} />
-              {typeErr && <small className="cc-err" role="alert">{typeErr}</small>}
-            </div>
-          </div>
         </div>
-
-        <fieldset className="tm-people"><legend>Assignees (by team)</legend>
-          {!members.length && <span className="cc-muted cc-small" style={{ gridColumn: "1 / -1" }}>{!people ? "Loading team…" : client ? "No employees are linked to this client yet." : "Choose a client to see its team."}</span>}
-          {(() => {
-            const grouped = new Map<string, TeamUser[]>();
-            for (const p of members) {
-              const tName = p.teamName || "Social Media";
-              const list = grouped.get(tName) ?? [];
-              list.push(p);
-              grouped.set(tName, list);
-            }
-            return Array.from(grouped.entries()).map(([tName, list]) => {
-              const isOpen = openTeam === tName;
-              const selectedCount = list.filter((p) => assignees.includes(p.id)).length;
-              return (
-                <div key={tName} style={{ gridColumn: "1 / -1", border: "1px solid #EAECF0", borderRadius: 12, background: "#fff", overflow: "hidden" }}>
-                  <button type="button" onClick={() => setOpenTeam(isOpen ? null : tName)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", border: 0, background: isOpen ? "#EEF2FF" : "#F8FAFC", cursor: "pointer", fontWeight: 600, fontSize: 13.5, color: "#11103A" }}>
-                    <span>{tName} ({list.length})</span>
-                    <span style={{ fontSize: 12, color: selectedCount ? "#5B47D6" : "#667085" }}>{selectedCount ? `${selectedCount} selected · ` : ""}{isOpen ? "▲" : "▼"}</span>
-                  </button>
-                  {isOpen && (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 6, padding: 10 }}>
-                      {list.map((p) => (
-                        <label key={p.id} className="tm-person">
-                          <input type="checkbox" checked={assignees.includes(p.id)} onChange={() => setAssignees((a) => (a.includes(p.id) ? a.filter((x) => x !== p.id) : [...a, p.id]))} />
-                          <Avatar u={p} size={24} /><span>{p.name}<small>{p.designation}</small></span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            });
-          })()}
-          {staff && client && people && (
-            <AssignTeam key={client} clientId={Number(client)} clientName={clients.find((c) => c.id === Number(client))?.name ?? "this client"}
-              options={people.filter((p) => !p.clients.includes(Number(client)))} hasTeam={members.length > 0}
-              onAdded={(ids) => {
-                setPeople((prev) => prev?.map((p) => (ids.includes(p.id) ? { ...p, clients: [...p.clients, Number(client)] } : p)) ?? null);
-                setAssignees((prev) => [...new Set([...prev, ...ids])]);
-              }} />
-          )}
-        </fieldset>
-        <label className="cc-field">Description<textarea className="cc-input ctm-input" name="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Brief, script, references…" /></label>
-        <details className="ctm-refs" open={refsOpen} onToggle={(e) => setRefsOpen(e.currentTarget.open)}>
-          <summary>References <span>{[refUrl.trim() && "1 link", refFiles.length > 0 && plural(refFiles.length, "file")].filter(Boolean).join(", ") || "Optional: link, images or files"}</span></summary>
-        <div className="cc-form-grid">
-          <label className="cc-field">Reference link
-            <input className="cc-input ctm-input" type="url" value={refUrl} onChange={(e) => setRefUrl(e.target.value)} placeholder="https://instagram.com/p/…" aria-invalid={!!linkErr} />
-            {linkErr && <small className="cc-err">{linkErr}</small>}
-          </label>
-          <div className="cc-field">
-            <span>Reference images</span>
-            <label className="ctm-upload">
-              <input type="file" multiple accept="image/*,video/*,.pdf" hidden onChange={(e) => {
-                const picked = Array.from(e.target.files ?? []);
-                if (picked.length) setRefFiles((prev) => [...prev, ...picked]);
-                e.target.value = "";
-              }} />
-              <span>+ Choose images or files (multiple)</span>
-            </label>
-            {refFiles.length > 0 && (
-              <div className="ctm-file-chips">
-                {refFiles.map((f, idx) => (
-                  <span key={`${f.name}-${idx}`} className="ctm-file-chip">
-                    <span className="ctm-file-name">{f.name}</span>
-                    <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setRefFiles((prev) => prev.filter((_, i) => i !== idx))}>×</button>
-                  </span>
-                ))}
-              </div>
+        <details className="ctm-assign">
+          <summary>Assign now <span>{assignees.length ? `${assignees.length} selected` : "Optional"}</span></summary>
+          <div className="tm-people">
+            {!members.length && <span className="cc-muted cc-small" style={{ gridColumn: "1 / -1" }}>{!people ? "Loading team…" : client ? "No employees are linked to this client yet." : "Choose a client to see its team."}</span>}
+            {(() => {
+              const grouped = new Map<string, TeamUser[]>();
+              for (const p of members) {
+                const tName = p.teamName || "Social Media";
+                const list = grouped.get(tName) ?? [];
+                list.push(p);
+                grouped.set(tName, list);
+              }
+              return Array.from(grouped.entries()).map(([tName, list]) => {
+                const isOpen = openTeam === tName;
+                const selectedCount = list.filter((p) => assignees.includes(p.id)).length;
+                return (
+                  <div key={tName} style={{ gridColumn: "1 / -1", border: "1px solid #EAECF0", borderRadius: 12, background: "#fff", overflow: "hidden" }}>
+                    <button type="button" onClick={() => setOpenTeam(isOpen ? null : tName)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", border: 0, background: isOpen ? "#EEF2FF" : "#F8FAFC", cursor: "pointer", fontWeight: 600, fontSize: 13.5, color: "#11103A" }}>
+                      <span>{tName} ({list.length})</span>
+                      <span style={{ fontSize: 12, color: selectedCount ? "#5B47D6" : "#667085" }}>{selectedCount ? `${selectedCount} selected · ` : ""}{isOpen ? "▲" : "▼"}</span>
+                    </button>
+                    {isOpen && (
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 6, padding: 10 }}>
+                        {list.map((p) => (
+                          <label key={p.id} className="tm-person">
+                            <input type="checkbox" checked={assignees.includes(p.id)} onChange={() => setAssignees((a) => (a.includes(p.id) ? a.filter((x) => x !== p.id) : [...a, p.id]))} />
+                            <Avatar u={p} size={24} /><span>{p.name}<small>{p.designation}</small></span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
+            {staff && client && people && (
+              <AssignTeam key={client} clientId={Number(client)} clientName={clients.find((c) => c.id === Number(client))?.name ?? "this client"}
+                options={people.filter((p) => !p.clients.includes(Number(client)))} hasTeam={members.length > 0}
+                onAdded={(ids) => {
+                  setPeople((prev) => prev?.map((p) => (ids.includes(p.id) ? { ...p, clients: [...p.clients, Number(client)] } : p)) ?? null);
+                  setAssignees((prev) => [...new Set([...prev, ...ids])]);
+                }} />
             )}
           </div>
-        </div>
         </details>
         {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
         <div className="cc-modal-foot cc-modal-foot-inline">
