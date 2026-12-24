@@ -59,6 +59,7 @@ export default function TeamPage() {
             <div className="cc-card ov-kpi"><span className="ov-kpi-n">{users.filter((u) => u.role === "admin" || u.role === "manager").length}</span><b>Approvers</b><small className="cc-muted">Admins &amp; Managers</small></div>
           </div>
         )}
+        <p className="cc-muted cc-small" style={{ margin: "0 0 14px" }}><b>First approver:</b> an employee who checks work first. They can assign tasks, approve work or send it back. Approved work then goes to a Manager and an Admin.</p>
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!users && !error && <Skeleton rows={6} />}
         {users && (

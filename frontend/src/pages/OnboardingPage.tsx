@@ -25,6 +25,13 @@ const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; l
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 
+const MAX_COLORS = 12; // same limit as the server
+const COLOR_IDEAS = ["#4F46E5", "#0E7490", "#F59E0B", "#DC2626", "#059669", "#DB2777", "#111827", "#7C3AED", "#2563EB", "#EA580C", "#65A30D", "#6B7280"];
+const isHex = (v: string) => /^#[0-9A-F]{6}$/i.test(v);
+// Same types and size as the server (backend/tasks/files.py)
+const FILE_TYPES = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".zip"];
+const MAX_FILE_MB = 20;
+
 const fmtSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 export default function OnboardingPage() {
@@ -55,11 +62,12 @@ export default function OnboardingPage() {
   const logoPreview = useMemo(() => (logoFile ? URL.createObjectURL(logoFile) : null), [logoFile]);
 
   // #s-brand
-  const [brandColors, setBrandColors] = useState<string[]>(["#4F46E5"]);
-  const [colorPicker, setColorPicker] = useState("#0E7490");
+  const [brandColors, setBrandColors] = useState<string[]>([]);
   const [guidelines, setGuidelines] = useState("");
   const [existingFiles, setExistingFiles] = useState<ClientFileRow[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
 
   // #s-deliverables
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(["ig", "fb"]);
@@ -95,7 +103,7 @@ export default function OnboardingPage() {
       setSavedPortalEmail(login ? login.email : null); setPortalEmail(login?.email ?? "");
       setSaved({ number: c.contactNumber, phone: c.contactPhone });
       setLogoUrl(c.logoUrl ?? null);
-      setBrandColors(c.brandColors.length ? c.brandColors : ["#4F46E5"]);
+      setBrandColors(c.brandColors);
       setGuidelines(c.guidelines ?? "");
       setExistingFiles(c.files ?? []);
       setEnabledPlatforms(c.platforms.length ? c.platforms : ["ig"]);
@@ -137,6 +145,14 @@ export default function OnboardingPage() {
     setCropFile(f);
   }
 
+  function addFiles(list: FileList) {
+    const files = Array.from(list);
+    const bad = files.filter((f) => !FILE_TYPES.some((t) => f.name.toLowerCase().endsWith(t)) || f.size > MAX_FILE_MB * 1024 * 1024);
+    setFileError(bad.length ? `Not added: ${bad.map((f) => f.name).join(", ")}. Use images, PDF, Word (.docx), Excel, PowerPoint, text or ZIP files up to ${MAX_FILE_MB} MB.` : null);
+    setAttachedFiles((prev) => [...prev, ...files.filter((f) => !bad.includes(f) && !prev.some((p) => p.name === f.name && p.size === f.size))]);
+  }
+  const editColor = (i: number, v: string) => setBrandColors((prev) => prev.map((c, x) => (x === i ? v.toUpperCase() : c)));
+
   async function submit(andGenerate: boolean) {
     setError(null);
     setSuccess(null);
@@ -145,6 +161,8 @@ export default function OnboardingPage() {
     if (contactEmailErr) { setError(`Contact Email: ${contactEmailErr}`); return; }
     if (isAdmin && portalEmailErr) { setError(`Client portal login email: ${portalEmailErr}`); return; }
     if (isAdmin && portalPasswordErr) { setError(`Client portal password: ${portalPasswordErr}`); return; }
+    const badColor = brandColors.find((c) => !isHex(c));
+    if (badColor !== undefined) { setError(`Brand colors: “${badColor}” is not a color code. Use one like #4F46E5.`); return; }
     const numberErr = phoneError(contactNumber);
     if (numberErr && contactNumber !== saved.number) { setError(`Contact number: ${numberErr}`); return; }
     const whatsappErr = phoneError(contactPhone);
@@ -165,7 +183,7 @@ export default function OnboardingPage() {
         contactNumber,
         contactEmail: contactEmail.trim(),
         contactPhone,
-        brandColors,
+        brandColors: [...new Set(brandColors)],
         guidelines,
         platforms: enabledPlatforms,
         deliverables: activeDeliverables,
@@ -267,30 +285,37 @@ export default function OnboardingPage() {
         {/* 2. Brand identity & guidelines */}
         <section id="s-brand" className="cc-card cc-ob-card">
           <h3>Brand identity &amp; guidelines</h3>
-          <div className="cc-field" style={{ marginBottom: 14 }}>Brand color palette
+          <div className="cc-field" style={{ marginBottom: 14 }}>Brand colors
             <div className="cc-row cc-gap-sm" style={{ flexWrap: "wrap" }}>
-              {brandColors.map((c) => (
-                <span key={c} className="cc-chip" style={{ gap: 6 }}>
-                  <span style={{ width: 14, height: 14, borderRadius: 4, background: c, display: "inline-block" }} />
-                  {c}
-                  <button type="button" aria-label={`Remove ${c}`} onClick={() => setBrandColors((prev) => prev.filter((x) => x !== c))}>×</button>
+              {brandColors.map((c, i) => (
+                <span key={i} className={`ob-color${isHex(c) ? "" : " is-bad"}`}>
+                  <input type="color" aria-label={`Pick color ${i + 1}`} title="Click to pick a color" value={isHex(c) ? c.toLowerCase() : "#ffffff"} onChange={(e) => editColor(i, e.target.value)} />
+                  <input type="text" aria-label={`Color code ${i + 1}`} value={c} maxLength={7} spellCheck={false}
+                    onChange={(e) => { const v = e.target.value.trim(); editColor(i, v && !v.startsWith("#") ? `#${v}`.slice(0, 7) : v); }} />
+                  <button type="button" aria-label={`Remove color ${c}`} onClick={() => setBrandColors((prev) => prev.filter((_, x) => x !== i))}>×</button>
                 </span>
               ))}
-              <input type="color" value={colorPicker} onChange={(e) => setColorPicker(e.target.value)} style={{ width: 36, height: 32, padding: 2, borderRadius: 8, border: "1px solid var(--cc-border)" }} />
-              <button type="button" className="cc-btn cc-btn-ghost cc-xs" onClick={() => setBrandColors((p) => [...new Set([...p, colorPicker])])}>+ Add</button>
+              {brandColors.length < MAX_COLORS && (
+                <button type="button" className="cc-btn cc-btn-sm" onClick={() => setBrandColors((prev) => [...prev, COLOR_IDEAS.find((x) => !prev.includes(x)) ?? "#000000"])}><Icon name="plus" size={15} />Add color</button>
+              )}
             </div>
+            <small className="cc-muted">Click a color box to pick a color, or type its code.</small>
           </div>
 
-          <div className="cc-field">Brand guidelines &amp; attachments
-            <div className="cc-ob-textarea-wrap">
-              <textarea className="cc-input" rows={4} value={guidelines} onChange={(e) => setGuidelines(e.target.value)}
-                placeholder="Write brand tone, visual style, do's & don'ts, or client-specific guidelines..." />
-              <label className="cc-ob-attach-btn" title="Attach images or documents">
-                +
-                <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.txt" hidden
-                  onChange={(e) => setAttachedFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])])} />
-              </label>
-            </div>
+          <label className="cc-field" style={{ marginBottom: 14 }}>Brand guidelines
+            <textarea className="cc-input" rows={4} value={guidelines} onChange={(e) => setGuidelines(e.target.value)}
+              placeholder="Write brand tone, visual style, do's & don'ts, or client-specific guidelines..." />
+          </label>
+
+          <div className="cc-field">Brand files
+            <label className={`cc-drop ob-drop${drag ? " is-drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+              onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
+              <Icon name="upload" size={22} />
+              <div><b>Drop files here, or click to choose</b><span className="cc-muted">Logo files, brand book, fonts in a ZIP, sample posts. Up to {MAX_FILE_MB} MB each. They are uploaded when you save.</span></div>
+              <input type="file" multiple accept={FILE_TYPES.join(",")} className="cc-sr-only" aria-label="Upload brand files"
+                onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+            {fileError && <span className="cc-err cc-small" role="alert">{fileError}</span>}
             {(existingFiles.length > 0 || attachedFiles.length > 0) && (
               <div className="cc-col cc-gap-sm" style={{ marginTop: 8 }}>
                 {existingFiles.map((f) => (

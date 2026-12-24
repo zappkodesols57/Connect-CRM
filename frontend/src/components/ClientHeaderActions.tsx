@@ -8,6 +8,8 @@ type Props = {
   onAddTask: () => void;
   onEditDetails: () => void;
   onImportCalendar: () => void;
+  /** Leave this out when the client has no chat (discontinued). */
+  onTeamChat?: () => void;
   /** Leave this out to hide the three-dots button. */
   onDiscontinue?: () => void;
 };
@@ -31,6 +33,12 @@ export function ClientHeaderActions(props: Props) {
         <Icon><path d="M12 5v14M5 12h14" /></Icon>
         Task
       </button>
+      {props.onTeamChat && (
+        <button type="button" className="cha-btn" onClick={props.onTeamChat}>
+          <Icon><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.9-4.6A7.5 7.5 0 1 1 20 11.5z" /></Icon>
+          Team chat
+        </button>
+      )}
       <button type="button" className="cha-btn" onClick={props.onEditDetails}>
         <Icon><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" /></Icon>
         Edit details

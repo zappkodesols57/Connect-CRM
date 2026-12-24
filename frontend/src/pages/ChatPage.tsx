@@ -19,6 +19,7 @@ export default function ChatPage() {
   const teamUsers = teamUsersData ?? [];
   const [params] = useSearchParams();
   const wanted = Number(params.get("channel")) || null; // opened from a search result
+  const wantedClient = Number(params.get("client")) || null; // opened from a client page
   const [active, setActive] = useState<number | null>(wanted);
   useEffect(() => { if (wanted) setActive(wanted); }, [wanted]);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
@@ -83,11 +84,13 @@ export default function ChatPage() {
   const pickMention = (insert: string) => {
     setText((prev) => prev.replace(/([@#][^\s@#]*)$/, insert));
   };
-  const [showList, setShowList] = useState(true);
+  const [showList, setShowList] = useState(!wanted && !wantedClient);
   const list = useRef<HTMLDivElement>(null);
   const current = channels?.find((c) => c.id === active) ?? null;
 
-  useEffect(() => { if (!active && channels?.length) setActive(channels[0].id); }, [channels, active]);
+  useEffect(() => {
+    if (!active && channels?.length) setActive((channels.find((c) => wantedClient && c.clientId === wantedClient) ?? channels[0]).id);
+  }, [channels, active, wantedClient]);
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -139,7 +142,7 @@ export default function ChatPage() {
             })}
             {teamUsers.filter((u) => u.id !== me.id).length > 0 && (
               <div>
-                <h3>Direct messages</h3>
+                <h3>People</h3>
                 {teamUsers.filter((u) => u.id !== me.id).map((u) => (
                   <button key={u.id} type="button" className="ch-channel" onClick={async () => {
                     try {
@@ -169,7 +172,7 @@ export default function ChatPage() {
                     {newDay && <div className="tm-sys">{fmtDate(m.createdAt)}</div>}
                     <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`} style={{ position: "relative" }}>
                       {m.author && <Avatar u={m.author} size={30} />}
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="ch-bubble">
                         <div className="tm-c-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <b>{m.author?.name ?? "System"}</b>
                           <span>{ago(m.createdAt)}</span>

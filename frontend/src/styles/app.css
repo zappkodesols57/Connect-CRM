@@ -839,9 +839,6 @@ button.cc-agenda-date:hover b { color: var(--cc-primary-hover); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .logo-drop { width: 108px; height: 108px; flex-shrink: 0; border: 1.5px dashed var(--cc-border); border-radius: 14px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--cc-muted); cursor: pointer; overflow: hidden; background: var(--cc-bg); }
 .logo-drop img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.cc-ob-textarea-wrap { position: relative; }
-.cc-ob-textarea-wrap textarea { padding-bottom: 38px; }
-.cc-ob-attach-btn { position: absolute; left: 10px; bottom: 10px; width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--cc-border); background: var(--cc-surface); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 600; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 @media (max-width: 768px) {
   .form-actions { flex-direction: column; }
@@ -1139,3 +1136,27 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 /* --- Import: rows to fix --- */
 .im-errors { display: block; }
 .im-errors ul { margin: 8px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; }
+
+/* --- Year typed in the month pickers --- */
+.yr-input { width: 64px; height: 32px; border: 1px solid #D0D5DD; border-radius: 8px; text-align: center; font: inherit; font-weight: 600; color: inherit; background: #fff; }
+.yr-input:focus { outline: none; border-color: var(--cc-primary); box-shadow: 0 0 0 3px var(--cc-primary-tint); }
+.yr-input[aria-invalid="true"] { border-color: #F04438; }
+
+/* --- Client form: brand colors and files --- */
+.ob-color { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 6px; border: 1px solid #D0D5DD; border-radius: 10px; background: #fff; }
+.ob-color.is-bad { border-color: #F04438; }
+.ob-color input[type="color"] { width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.ob-color input[type="text"] { width: 76px; border: 0; background: none; font: 500 13px Inter, sans-serif; color: #101828; }
+.ob-color:focus-within { border-color: var(--cc-primary); box-shadow: 0 0 0 3px var(--cc-primary-tint); }
+.ob-color input:focus { outline: none; }
+.ob-color button { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: #667085; font-size: 16px; cursor: pointer; }
+.ob-color button:hover { background: #FEF3F2; color: #B42318; }
+.ob-drop { cursor: pointer; font-weight: 400; }
+.ob-drop:focus-within { border-color: var(--cc-primary); }
+
+/* --- Team chat: logo watermark and message bubbles --- */
+.ch-messages { background: linear-gradient(rgba(255, 255, 255, .92), rgba(255, 255, 255, .92)), url("/logo.png") center / min(520px, 70%) no-repeat; }
+.ch-bubble { min-width: 0; max-width: min(640px, 85%); padding: 8px 12px 10px; border: 1px solid #EAECF0; border-radius: 4px 14px 14px 14px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.ch-msg.is-mine { flex-direction: row-reverse; }
+.ch-msg.is-mine .ch-bubble { background: #EEF2FF; border-color: #C7D2FE; border-radius: 14px 4px 14px 14px; }
+.ch-bubble .tm-c-file { max-width: 100%; overflow-wrap: anywhere; }

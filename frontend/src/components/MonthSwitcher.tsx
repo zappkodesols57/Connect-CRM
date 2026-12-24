@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { YearInput } from "./YearInput";
 
 const formatMonthLabel = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -59,7 +60,7 @@ export function MonthSwitcher({ month, onChange }: { month: string; onChange: (n
         <div className="ms-popover" role="dialog" aria-label="Choose month">
           <div className="ms-pop-head">
             <button type="button" className="ms-pop-yr" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>‹</button>
-            <span>{year}</span>
+            <YearInput value={year} onChange={setYear} />
             <button type="button" className="ms-pop-yr" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>›</button>
           </div>
           <div className="ms-pop-grid">

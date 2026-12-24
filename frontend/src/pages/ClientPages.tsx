@@ -95,6 +95,7 @@ function ClientHeaderCard({ c }: { c: ClientFull }) {
           onAddTask={() => shell.newTask({ clientId: c.id })}
           onEditDetails={() => nav(`/clients/${c.id}/edit`)}
           onImportCalendar={() => shell.openImport(c.id)}
+          onTeamChat={c.isActive ? () => nav(`/chat?client=${c.id}`) : undefined}
           onDiscontinue={c.canEdit ? () => setConfirmStatus(true) : undefined}
         />
       </div>
