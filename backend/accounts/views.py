@@ -39,7 +39,9 @@ MAX_WRONG_LOGINS, WRONG_LOGIN_WAIT = 5, 15 * 60
 
 
 def wrong_login_key(request, ident):
-    raw = f"{ident.lower()}|{LoginThrottle().get_ident(request)}"
+    # username and email of one person share one count
+    match = User.objects.filter(Q(username__iexact=ident) | Q(email__iexact=ident)).order_by("-is_active", "pk").first()
+    raw = f"{f'user:{match.pk}' if match else ident.lower()}|{LoginThrottle().get_ident(request)}"
     return "wrong-login:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -71,7 +73,8 @@ def login_view(request):
         usernames = list(matches.values_list("username", flat=True)) or [ident]
     user = next(filter(None, (authenticate(request, username=name, password=password) for name in usernames)), None)
     if not user or not user.is_active:
-        cache.set(key, cache.get(key, 0) + 1, WRONG_LOGIN_WAIT)
+        cache.add(key, 0, WRONG_LOGIN_WAIT)
+        cache.incr(key)
         return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
     if user.profile.role == Role.CLIENT and user.profile.client and not user.profile.client.is_active:
         return Response({"detail": "This client workspace is discontinued."}, status=status.HTTP_400_BAD_REQUEST)

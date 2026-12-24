@@ -46,6 +46,8 @@ def save_portal_login(client, data, actor):
         if user.is_active and not was_active and User.objects.filter(email__iexact=user.email, is_active=True).exclude(pk=user.pk).exists():
             raise ValidationError({"email": "Another active user already has this email. Change it before switching the login on."})
         user.save(update_fields=["email", "password", "is_active"])
+        if not user.is_active:  # "off" means nobody can sign in for this client, also when it has more than one login
+            User.objects.filter(profile__client=client, profile__role=Role.CLIENT).update(is_active=False)
         return
     if not email:
         return
