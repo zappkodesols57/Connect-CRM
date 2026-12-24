@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
-import { Avatars, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, StagePill } from "../components/ui";
+import { Avatar, Avatars, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, StagePill } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
-import { NEXT_LABEL, typeLabel } from "../lib/constants";
-import { duration, fmtDate, fmtDateTime, minutesBetween, plural } from "../lib/format";
+import { STAGE, typeLabel, visual, type Visual } from "../lib/constants";
+import { duration, fmtDateTime, minutesBetween, monthLabel, plural } from "../lib/format";
 import { refreshAll } from "../lib/http";
 import { useData } from "../lib/useData";
-import type { TaskSummary } from "../lib/types";
+import type { SearchResults, TaskSummary } from "../lib/types";
 
 /* ======================================================================= My tasks (by due date) */
 const GROUPS = ["Overdue", "Today", "Tomorrow", "This week", "Later", "No due date"] as const;
@@ -67,7 +67,7 @@ function TaskRow({ t, onOpen, due, waiting, actions }: { t: TaskSummary; onOpen:
       <ClientDot c={t.client} />
       <button className="wk-main" onClick={onOpen}>
         <span className="wk-title">{t.title}</span>
-        <span className="wk-sub"><PlatformBadge p={t.platform} />{t.client.name} · {typeLabel(t.contentType)} · Post {fmtDate(t.postAt, { day: "numeric", month: "short" })}</span>
+        <span className="wk-sub"><PlatformBadge p={t.platform} />{t.client.name} · {typeLabel(t.contentType)} · Post {fmtDateTime(t.postAt)}</span>
       </button>
       <div className="wk-meta">
         <StagePill task={t} />
@@ -141,7 +141,7 @@ export function ApprovalsPage() {
                       <StagePill task={t} />
                     </div>
                     <div className="cc-muted cc-small">{t.client.name} · {t.platform.toUpperCase()} · {t.contentType}</div>
-                    <div className="cc-muted cc-small" style={{ marginTop: 4 }}>Goes live {fmtDate(t.postAt, { day: "numeric", month: "short" })}</div>
+                    <div className="cc-muted cc-small" style={{ marginTop: 4 }}>Goes live {fmtDateTime(t.postAt)}</div>
                   </button>
                 );
               })}
@@ -163,7 +163,7 @@ export function ApprovalsPage() {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 12, padding: "12px 14px" }}>
                   <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Platform</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2 }}>{detail.platform.toUpperCase()}</div></div>
                   <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Type</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2, textTransform: "capitalize" }}>{detail.contentType}</div></div>
-                  <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Scheduled</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2 }}>{fmtDate(detail.postAt, { day: "numeric", month: "short" })}</div></div>
+                  <div><div style={{ fontSize: 11, fontWeight: 600, color: "#667085", textTransform: "uppercase" }}>Scheduled</div><div style={{ fontSize: 13.5, fontWeight: 600, color: "#11103A", marginTop: 2 }}>{fmtDateTime(detail.postAt)}</div></div>
                 </div>
 
                 {detail.description && (
@@ -207,7 +207,7 @@ export function ApprovalsPage() {
                         <button className="cc-btn cc-btn-danger" onClick={() => { setRejecting(detail.id); setReason(""); }}>Request changes</button>
                       )
                     )}
-                    {detail.allowedActions?.includes("approve") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "approve")}>{NEXT_LABEL[detail.stage] ?? "Approve"}</button>}
+                    {detail.allowedActions?.includes("approve") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "approve")}>Approve</button>}
                     {detail.allowedActions?.includes("send_to_client") && <button className="cc-btn cc-btn-primary" onClick={() => act(detail, "send_to_client")}>Approve & send to client</button>}
                   </div>
                 </div>
@@ -224,17 +224,94 @@ export function ApprovalsPage() {
 export function SearchPage() {
   const shell = useShell();
   const [params] = useSearchParams();
-  const q = params.get("q") ?? "";
-  const { data, error } = useData(() => (q ? api.tasks({ search: q }) : Promise.resolve([])), [q]);
+  const q = (params.get("q") ?? "").trim();
+  const { data, error, reload } = useData(() => (q ? api.search(q) : Promise.resolve({} as Partial<SearchResults>)), [q]);
+  const total = Object.values(data ?? {}).reduce((n, s) => n + s.total, 0);
   return (
     <>
-      <Header crumb="Search" title={`Results for “${q}”`} />
+      <Header crumb="Search" title={q ? `Results for “${q}”` : "Search"} />
+      <div className="cc-content" key={q}>
+        {error && <ErrorBox message={error} onRetry={reload} />}
+        {!data && !error && <Skeleton rows={4} />}
+        {data && q && <p className="cc-muted">{plural(total, "result")} found</p>}
+        <Found q={q} kind="clients" title="Clients" first={data?.clients} row={(c) => (
+          <Link className="wk-row wk-found" key={c.id} to={`/clients/${c.id}`}><ClientDot c={c} /><span className="wk-main"><span className="wk-title">{c.name}</span><span className="wk-sub">{c.industry || "Client"}</span></span></Link>
+        )} />
+        <Found q={q} kind="tasks" title="Tasks and posts" first={data?.tasks} row={(t) => <TaskRow key={t.id} t={t} due onOpen={() => shell.openTask(t.id)} />} />
+        <Found q={q} kind="calendars" title="Calendars" first={data?.calendars} row={(c) => (
+          <Link className="wk-row wk-found" key={c.id} to={`/clients/${c.client.id}/calendar/${c.month}`}><ClientDot c={c.client} /><span className="wk-main"><span className="wk-title">{monthLabel(c.month)}</span><span className="wk-sub">{c.client.name} · {plural(c.itemCount, "item")}</span></span></Link>
+        )} />
+        <Found q={q} kind="people" title="Team" first={data?.people} row={(u) => (
+          <Link className="wk-row wk-found" key={u.id} to="/team"><Avatar u={u} /><span className="wk-main"><span className="wk-title">{u.name}</span><span className="wk-sub">{u.designation || u.role} · {u.username}</span></span></Link>
+        )} />
+        <Found q={q} kind="chat" title="Chat messages" first={data?.chat} row={(m) => (
+          <Link className="wk-row wk-found" key={m.id} to={`/chat?channel=${m.channelId}`}>{m.author ? <Avatar u={m.author} /> : <Icon name="message" />}<span className="wk-main"><span className="wk-title">{m.text}</span><span className="wk-sub">{m.author?.name ?? "Former user"} · {m.isDirect ? "Direct message with " : "#"}{m.channel} · {fmtDateTime(m.createdAt)}</span></span></Link>
+        )} />
+        {data && !total && <Empty title={q ? "No matches" : "Type something to search"}>Search looks in clients, tasks, calendars, team and chat.</Empty>}
+      </div>
+    </>
+  );
+}
+
+/** One group of search results. The server sends 20 at a time; "Show more" fetches the next ones. */
+function Found<K extends keyof SearchResults>({ q, kind, title, first, row }: { q: string; kind: K; title: string; first?: SearchResults[K]; row: (item: SearchResults[K]["items"][number]) => React.ReactNode }) {
+  type Item = SearchResults[K]["items"][number];
+  const [more, setMore] = useState<Item[]>([]);
+  const [busy, setBusy] = useState(false);
+  if (!first?.total) return null;
+  const items = [...(first.items as Item[]), ...more];
+  async function next() {
+    setBusy(true);
+    try {
+      const part = (await api.search(q, kind, items.length))[kind];
+      setMore((m) => [...m, ...((part?.items ?? []) as Item[])]);
+    } catch (e) { toast((e as Error).message, "error"); }
+    setBusy(false);
+  }
+  return (
+    <section className="cc-card wk-group">
+      <h2>{title} <span className="cc-nav-count">{first.total}</span></h2>
+      {items.map(row)}
+      {items.length < first.total && <button type="button" className="cc-btn cc-btn-sm wk-more" disabled={busy} onClick={next}>{busy ? "Loading…" : "Show more"}</button>}
+    </section>
+  );
+}
+
+/* ======================================================================= Filtered task list (opened from progress numbers and footer counts) */
+const FINISHED: Visual[] = ["ready", "posted"];
+const IN_REVIEW: Visual[] = ["approval_1", "approval_2", "approval_3", "client_approval"];
+/** Same groups as month_progress() in backend/clients/views.py. */
+const TASK_GROUPS: Record<string, { label: string; match: (v: Visual) => boolean }> = {
+  planned: { label: "Planned", match: () => true },
+  finished: { label: "Scheduled / posted", match: (v) => FINISHED.includes(v) },
+  review: { label: "In approval", match: (v) => IN_REVIEW.includes(v) },
+  production: { label: "In production", match: (v) => !FINISHED.includes(v) && !IN_REVIEW.includes(v) }
+};
+
+/** /tasks?client=9&month=2026-12&show=assigned · /tasks?client=9&month=2026-12&type=banner · /tasks?due=overdue */
+export function TaskListPage() {
+  const shell = useShell();
+  const [params] = useSearchParams();
+  const clientId = Number(params.get("client")) || undefined;
+  const month = params.get("month") ?? undefined;
+  const due = params.get("due") ?? undefined;
+  const type = params.get("type");
+  const show = params.get("show") ?? "planned";
+  const { data, error, reload } = useData(() => api.tasks({ client: clientId, month, due }), [clientId, month, due]);
+  const group = TASK_GROUPS[show] ?? { label: STAGE[show as Visual]?.label ?? "Tasks", match: (v: Visual) => v === show };
+  const rows = (data ?? []).filter((t) => group.match(visual(t)) && (!type || t.contentType === type));
+  const client = shell.clients.find((c) => c.id === clientId);
+  const label = due === "overdue" ? "Overdue tasks" : due === "today" ? "Due today" : type ? typeLabel(type) : group.label;
+  return (
+    <>
+      <Header crumb={client ? <><Link to="/clients">Clients</Link> / <Link to={`/clients/${client.id}`}>{client.name}</Link></> : "Workspace"}
+        title={month && /^\d{4}-\d{2}$/.test(month) ? `${label} · ${monthLabel(month)}` : label} />
       <div className="cc-content">
-        {error && <ErrorBox message={error} />}
-        {!data && <Skeleton rows={4} />}
-        {data && <p className="cc-muted">{plural(data.length, "task")} found</p>}
-        {data && data.length > 0 && <div className="cc-card wk-group">{data.map((t) => <TaskRow key={t.id} t={t} due onOpen={() => shell.openTask(t.id)} />)}</div>}
-        {data && !data.length && <Empty title="No matches">Try a word from the title or caption.</Empty>}
+        {error && <ErrorBox message={error} onRetry={reload} />}
+        {!data && !error && <Skeleton rows={4} />}
+        {data && <p className="cc-muted">{plural(rows.length, "task")}</p>}
+        {rows.length > 0 && <div className="cc-card wk-group">{rows.map((t) => <TaskRow key={t.id} t={t} due onOpen={() => shell.openTask(t.id)} />)}</div>}
+        {data && !rows.length && <Empty title="No tasks here">Nothing matches this list right now.</Empty>}
       </div>
     </>
   );

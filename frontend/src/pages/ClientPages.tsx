@@ -162,8 +162,9 @@ function Overview({ c }: { c: ClientFull }) {
   const rows: [string, ReactNode][] = [
     ["Industry", c.industry],
     ["Contact person", c.contactName],
+    ["Contact number", c.contactNumber && <a href={`tel:${c.contactNumber.replace(/\s/g, "")}`}>{c.contactNumber}</a>],
     ["Email", c.contactEmail && <a href={`mailto:${c.contactEmail}`}>{c.contactEmail}</a>],
-    ["Phone", c.contactPhone && <a href={`tel:${c.contactPhone.replace(/\s/g, "")}`}>{c.contactPhone}</a>],
+    ["WhatsApp", c.contactPhone && <a href={`tel:${c.contactPhone.replace(/\s/g, "")}`}>{c.contactPhone}</a>],
     ["Website", /^https?:\/\//.test(c.website) && <a href={c.website} target="_blank" rel="noopener noreferrer">{c.website.replace(/^https?:\/\//, "")}</a>],
     ["Team lead", c.teamLead?.name],
     ["Team", c.members.length ? c.members.map((m) => m.name).join(", ") : null],
@@ -171,6 +172,7 @@ function Overview({ c }: { c: ClientFull }) {
     ["Client since", fmtDate(c.createdAt)]
   ];
   const p = data?.progress;
+  const listUrl = (q: string) => `/tasks?client=${c.id}&month=${month}&${q}`;
   const stages = data ? STAGE_ORDER.map((s) => [s, data.byStage[s] ?? 0] as const).filter(([, n]) => n > 0) : [];
   return (
     <div className="cc-progress-grid">
@@ -181,17 +183,17 @@ function Overview({ c }: { c: ClientFull }) {
             <div className="cc-stackbar" role="img" aria-label={stages.map(([s, n]) => `${STAGE[s].label} ${n}`).join(", ")}>
               {stages.map(([s, n]) => <span key={s} style={{ flex: n, background: STAGE[s].solid }} title={`${STAGE[s].label}: ${n}`} />)}
             </div>
-            <div className="cc-bar-legend">{stages.map(([s, n]) => <span key={s}><i style={{ background: STAGE[s].solid }} />{STAGE[s].label} {n}</span>)}</div>
+            <div className="cc-bar-legend">{stages.map(([s, n]) => <Link key={s} to={listUrl(`show=${s}`)}><i style={{ background: STAGE[s].solid }} />{STAGE[s].label} {n}</Link>)}</div>
             <div className="cc-kpis">
-              <div><strong>{p.total}</strong><span>planned</span></div>
-              <div><strong>{p.done}</strong><span>scheduled / posted</span></div>
-              <div><strong>{p.review}</strong><span>in approval</span></div>
-              <div><strong>{p.production}</strong><span>in production</span></div>
+              <Link to={listUrl("show=planned")}><strong>{p.total}</strong><span>planned</span></Link>
+              <Link to={listUrl("show=finished")}><strong>{p.done}</strong><span>scheduled / posted</span></Link>
+              <Link to={listUrl("show=review")}><strong>{p.review}</strong><span>in approval</span></Link>
+              <Link to={listUrl("show=production")}><strong>{p.production}</strong><span>in production</span></Link>
             </div>
             <div className="cc-type-list">
               {data.byType.map((t) => (
                 <div key={t.type} className="cc-type-row">
-                  <div className="cc-type-label"><span>{typeLabel(t.type)}</span><span className="cc-muted">{t.done}/{t.total}</span></div>
+                  <Link className="cc-type-label" to={listUrl(`type=${t.type}`)}><span>{typeLabel(t.type)}</span><span className="cc-muted">{t.done}/{t.total}</span></Link>
                   <Bar pct={(t.done / t.total) * 100} label={`${typeLabel(t.type)} done`} />
                 </div>
               ))}
@@ -350,12 +352,13 @@ export function ClientCalendarPage() {
   const [shown, setShown] = useState(month);
   const cal = cals?.find((x) => x.month === shown);
 
-  // Arriving from a link: show the 1st of that month (unless the URL already has a date in it)
+  // Arriving from a link: show the 1st of that month (unless the URL already has a date in it).
+  // Also runs when a link to the month already on screen drops the date, otherwise the page stays blank.
   const ready = Boolean(params.get("date"));
   useEffect(() => {
     if (!/^\d{4}-\d{2}$/.test(month)) return;
     if (!params.get("date")) setParams((p) => { p.set("date", `${month}-01`); if (!p.get("view")) p.set("view", "month"); return p; }, { replace: true });
-  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [month, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the path in step with the month being viewed (no extra history entries)
   const onMonthChange = useCallback((key: string) => {

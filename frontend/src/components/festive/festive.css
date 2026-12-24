@@ -24,8 +24,9 @@
 .fx-lights { position: absolute; left: 0; right: 0; height: 60px; display: flex; overflow: hidden; pointer-events: none; }
 .fx-lights svg { flex: none; width: 200px; height: 60px; overflow: visible; }
 .fx-lights-login { top: 0; z-index: 2; }
-.fx-lights-anchor { position: relative; height: 0; pointer-events: none; }
-.fx-lights-app { top: -4px; }
+.fx-lights-anchor { position: relative; flex: none; height: 28px; background: #ffffff; pointer-events: none; } /* own strip, so the bulbs never cover the header */
+.fx-lights-app { top: 0; height: 28px; }
+.fx-lights-app svg { width: 120px; height: 36px; }
 
 /* ---------- Santa hat ---------- */
 .fx-hat { position: absolute; transform: rotate(-16deg); pointer-events: none; }

@@ -19,6 +19,7 @@ from tasks.models import Stage, Task, TaskEvent
 from tasks.serial import iso
 
 from .excel_import import ImportError_, read_workbook
+from .phones import clean_phone
 from .services import commit_import
 from .models import CONTENT_TYPES, PLATFORMS, WEEKDAYS, CalendarImport, Client, ClientDeliverable, ClientFile, IndustryEvent
 
@@ -66,8 +67,9 @@ def client_row(c, user, full=False):
         portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username}
                   for p in c.portal_users.select_related("user").filter(user__is_active=True)]
         data.update({
-            "website": c.website, "locations": c.locations,
+            "state": c.state, "website": c.website, "locations": c.locations,
             "contactName": c.contact_name, "contactEmail": c.contact_email, "contactPhone": c.contact_phone,
+            "contactNumber": c.contact_number,
             "contractStart": c.contract_start.isoformat() if c.contract_start else None,
             "contractEnd": c.contract_end.isoformat() if c.contract_end else None,
             "handles": c.handles or {}, "about": c.about, "audience": c.audience, "goals": c.goals,
@@ -112,8 +114,8 @@ class ClientsView(APIView):
 def _apply(c, d):
     from django.contrib.auth import get_user_model
     User = get_user_model()
-    for key, attr in (("name", "name"), ("industry", "industry"), ("website", "website"), ("locations", "locations"),
-                      ("contactName", "contact_name"), ("contactEmail", "contact_email"), ("contactPhone", "contact_phone"),
+    for key, attr in (("name", "name"), ("industry", "industry"), ("state", "state"), ("website", "website"), ("locations", "locations"),
+                      ("contactName", "contact_name"), ("contactEmail", "contact_email"),
                       ("about", "about"), ("audience", "audience"), ("goals", "goals"),
                       ("secondaryColor", "secondary_color"), ("moto", "moto"), ("cta", "cta"),
                       ("brandValues", "brand_values"), ("guidelines", "guidelines"), ("specialNotes", "special_notes"),
@@ -121,6 +123,9 @@ def _apply(c, d):
                       ("approvalRule", "approval_rule"), ("color", "color")):
         if key in d:
             setattr(c, attr, str(d[key] or "").strip())
+    for key, attr in (("contactNumber", "contact_number"), ("contactPhone", "contact_phone")):
+        if key in d and str(d[key] or "").strip() != getattr(c, attr):  # an unchanged older number is left as it is
+            setattr(c, attr, clean_phone(d[key], key))
     if c.website and "://" not in c.website:
         c.website = f"https://{c.website}"
     for key, attr in (("contractStart", "contract_start"), ("contractEnd", "contract_end")):

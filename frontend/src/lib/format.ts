@@ -7,14 +7,16 @@ export const parseYmd = (s: string) => { const [y, m, d] = s.split("-").map(Numb
 export const monthLabel = (key: string) => { const [y, m] = key.split("-").map(Number); return `${MONTHS[m - 1]} ${y}`; };
 export const thisMonth = () => monthKey(new Date().getFullYear(), new Date().getMonth());
 
-export function fmtDate(iso: string | null | undefined, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) {
-  return iso ? new Date(iso).toLocaleDateString("en-IN", opts) : "—";
-}
-export function fmtDateTime(iso: string | null | undefined) {
+/** 23/12/2026 */
+export function fmtDate(iso: string | null | undefined) {
   if (!iso) return "—";
   const d = new Date(iso);
-  return `${d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
+/** 5:47 pm */
+export const fmtClock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+/** 23/12/2026, 5:47 pm */
+export const fmtDateTime = (iso: string | null | undefined) => (iso ? `${fmtDate(iso)}, ${fmtClock(iso)}` : "—");
 export const fmtTime = (hhmm: string) => {
   if (!hhmm) return "Any time";
   const [h, m] = hhmm.split(":").map(Number);
@@ -28,7 +30,7 @@ export function duration(minutes: number) {
 export const minutesBetween = (a: string, b: string | Date = new Date()) => Math.max(0, (new Date(b).getTime() - new Date(a).getTime()) / 60000);
 export function ago(iso: string) {
   const m = minutesBetween(iso);
-  return m < 1 ? "just now" : m < 60 ? `${Math.round(m)}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : fmtDate(iso, { day: "numeric", month: "short" });
+  return m < 1 ? "just now" : m < 60 ? `${Math.round(m)}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : fmtDate(iso);
 }
 /** <input type="datetime-local"> value ↔ ISO */
 export function toLocalInput(iso: string | null | undefined) {
@@ -39,4 +41,6 @@ export function toLocalInput(iso: string | null | undefined) {
 export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export const safeUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : null);
+/** A complete web link such as https://drive.google.com/… */
+export const isLink = (u: string) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && /\.[a-z0-9-]{2,}$/i.test(x.hostname); } catch { return false; } };
 export const domain = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };

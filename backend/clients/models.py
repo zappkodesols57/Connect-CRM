@@ -28,7 +28,8 @@ class Client(models.Model):
     locations = models.CharField(max_length=255, blank=True)
     contact_name = models.CharField(max_length=120, blank=True)
     contact_email = models.EmailField(blank=True)
-    contact_phone = models.CharField(max_length=20, blank=True)
+    contact_number = models.CharField(max_length=20, blank=True, default="")
+    contact_phone = models.CharField(max_length=20, blank=True)  # WhatsApp
     contract_start = models.DateField(null=True, blank=True)
     contract_end = models.DateField(null=True, blank=True)
     handles = models.JSONField(default=dict, blank=True)

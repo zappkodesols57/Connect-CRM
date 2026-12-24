@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Header } from "../layout/AppShell";
+import { Icon } from "../components/Icon";
+import { LogoCropper } from "../components/LogoCropper";
+import { PeopleSelect } from "../components/PeopleSelect";
+import { PhoneField } from "../components/PhoneField";
 import { PlatformBadge } from "../components/ui";
 import { api } from "../lib/api";
 import { ApiError, refreshAll } from "../lib/http";
-import type { ClientFileRow, ContentType, DeliverableQuota, Platform, TeamUser } from "../lib/types";
+import { phoneError } from "../lib/phone";
+import type { ClientFileRow, ContentType, DeliverableQuota, Platform, TeamUser, UserBrief } from "../lib/types";
+import { emailError } from "../lib/userRules";
 
 const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; label: string }[] }[] = [
   { key: "ig", name: "Instagram", items: [{ ct: "post", label: "Posts" }, { ct: "carousel", label: "Carousels" }, { ct: "reel", label: "Reels" }, { ct: "story", label: "Stories" }] },
@@ -14,9 +20,8 @@ const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; l
   { key: "wb", name: "Website", items: [{ ct: "blog", label: "Blogs" }, { ct: "banner", label: "Banners" }] },
 ];
 
-/** "a, b, " → ["a", "b"] */
-const splitNames = (text: string) => text.split(",").map((s) => s.trim()).filter(Boolean);
-const sameNames = (a: string, b: string) => splitNames(a).join(",").toLowerCase() === splitNames(b).join(",").toLowerCase();
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 const fmtSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
@@ -36,11 +41,16 @@ export default function OnboardingPage() {
   const [industry, setIndustry] = useState("");
   const [clientState, setClientState] = useState("Maharashtra");
   const [website, setWebsite] = useState("");
-  const [contactName, setContactName] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [saved, setSaved] = useState({ number: "", phone: "" }); // an older number that breaks the new rules doesn't block other edits
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoRemoved, setLogoRemoved] = useState(false); // the saved logo is deleted when the form is saved
+  const logoPreview = useMemo(() => (logoFile ? URL.createObjectURL(logoFile) : null), [logoFile]);
 
   // #s-brand
   const [brandColors, setBrandColors] = useState<string[]>(["#4F46E5"]);
@@ -51,19 +61,15 @@ export default function OnboardingPage() {
 
   // #s-deliverables
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(["ig", "fb"]);
-  const [deliverables, setDeliverables] = useState<DeliverableQuota[]>([
-    { platform: "ig", contentType: "post", perMonth: 8 },
-    { platform: "ig", contentType: "reel", perMonth: 4 },
-    { platform: "fb", contentType: "post", perMonth: 4 },
-  ]);
+  const [deliverables, setDeliverables] = useState<DeliverableQuota[]>([]);
 
   // #s-team
-  const [teamLeadUsername, setTeamLeadUsername] = useState("");
-  const [membersText, setMembersText] = useState("");
-  const [managerUsername, setManagerUsername] = useState("");
+  const [teamLeadId, setTeamLeadId] = useState<number | null>(null);
+  const [memberIds, setMemberIds] = useState<number[]>([]);
+  const [managerId, setManagerId] = useState<number | null>(null);
   const [portalEmail, setPortalEmail] = useState("");
   // Team as loaded from the server (edit only). Unchanged fields are not sent, so a save can never clear them.
-  const [savedTeam, setSavedTeam] = useState({ lead: "", manager: "", members: "", hiddenMemberIds: [] as number[] });
+  const [savedTeam, setSavedTeam] = useState<{ lead: UserBrief | null; manager: UserBrief | null; members: UserBrief[] }>({ lead: null, manager: null, members: [] });
 
   const nextMonth = (() => {
     const d = new Date();
@@ -72,19 +78,14 @@ export default function OnboardingPage() {
   })();
 
   useEffect(() => {
-    const usersReq = api.users().catch(() => [] as TeamUser[]);
-    usersReq.then(setUsers);
+    api.users().then(setUsers, () => setError("Could not load the team list. Reload the page to choose the team."));
     if (!editId) return;
-    Promise.all([api.client(editId), usersReq]).then(([c, people]) => {
-      // Deactivated users are not in the users list: they can't be shown, so remember them and keep them on save.
-      const username = (uid?: number) => people.find((u) => u.id === uid)?.username ?? "";
-      const lead = username(c.teamLead?.id);
-      const manager = username(c.approvingManager?.id);
-      const members = c.members.map((m) => username(m.id)).filter(Boolean).join(", ");
-      setTeamLeadUsername(lead); setManagerUsername(manager); setMembersText(members);
-      setSavedTeam({ lead, manager, members, hiddenMemberIds: c.members.filter((m) => !username(m.id)).map((m) => m.id) });
+    api.client(editId).then((c) => {
+      setTeamLeadId(c.teamLead?.id ?? null); setManagerId(c.approvingManager?.id ?? null); setMemberIds(c.members.map((m) => m.id));
+      setSavedTeam({ lead: c.teamLead, manager: c.approvingManager, members: c.members });
       setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || "Maharashtra"); setWebsite(c.website);
-      setContactName(c.contactName); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
+      setContactNumber(c.contactNumber); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
+      setSaved({ number: c.contactNumber, phone: c.contactPhone });
       setLogoUrl(c.logoUrl ?? null);
       setBrandColors(c.brandColors.length ? c.brandColors : ["#4F46E5"]);
       setGuidelines(c.guidelines ?? "");
@@ -98,7 +99,7 @@ export default function OnboardingPage() {
     setEnabledPlatforms((prev) => prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]);
   };
 
-  const getQuota = (p: Platform, ct: ContentType) => deliverables.find((d) => d.platform === p && d.contentType === ct)?.perMonth ?? 0;
+  const getQuota = (p: Platform, ct: ContentType) => deliverables.find((d) => d.platform === p && d.contentType === ct)?.perMonth ?? "";
   const setQuota = (p: Platform, ct: ContentType, val: number) => {
     const n = Math.max(0, Math.min(200, val || 0));
     setDeliverables((prev) => {
@@ -107,65 +108,73 @@ export default function OnboardingPage() {
     });
   };
 
-  const isEmployee = (u: TeamUser) => u.role === "employee";
-  const isApprover = (u: TeamUser) => u.role === "manager" || u.role === "admin";
-  const resolveUserId = (uname: string, allowed: (u: TeamUser) => boolean) =>
-    users.find((u) => allowed(u) && u.username.toLowerCase() === uname.trim().toLowerCase())?.id ?? null;
+  // Active people, plus whoever is already saved on this client but has since been deactivated.
+  const withSaved = (list: TeamUser[], saved: (UserBrief | null)[]) => [
+    ...list.map((u) => ({ id: u.id, name: u.name, note: u.designation })),
+    ...saved.filter((u): u is UserBrief => !!u && !list.some((x) => x.id === u.id)).map((u) => ({ id: u.id, name: u.name, note: users.length ? "not active" : null }))
+  ];
+  const employees = users.filter((u) => u.role === "employee");
+  const leadOptions = withSaved(employees, [savedTeam.lead]);
+  const memberOptions = withSaved(employees, savedTeam.members);
+  const managerOptions = withSaved(users.filter((u) => u.role === "manager" || u.role === "admin"), [savedTeam.manager]);
+  const contactEmailErr = emailError(contactEmail, []);
+  const portalEmailErr = emailError(portalEmail, []);
+
+  function pickLogo(f: File | undefined) {
+    setLogoError(null);
+    if (!f) return;
+    if (!LOGO_TYPES.includes(f.type)) { setLogoError("Use a PNG, JPG or WebP image."); return; }
+    setCropFile(f);
+  }
 
   async function submit(andGenerate: boolean) {
     setError(null);
     setSuccess(null);
     if (name.trim().length < 2) { setError("Client / Brand Name is required."); return; }
-    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) { setError("Enter a valid contact email."); return; }
-    if (portalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(portalEmail)) { setError("Enter a valid portal email."); return; }
+    if (contactEmailErr) { setError(`Contact Email: ${contactEmailErr}`); return; }
+    if (portalEmailErr) { setError(`Client Portal Login Email: ${portalEmailErr}`); return; }
+    const numberErr = phoneError(contactNumber);
+    if (numberErr && contactNumber !== saved.number) { setError(`Contact number: ${numberErr}`); return; }
+    const whatsappErr = phoneError(contactPhone);
+    if (whatsappErr && contactPhone !== saved.phone) { setError(`WhatsApp contact number: ${whatsappErr}`); return; }
 
-    const leadChanged = !editId || !sameNames(teamLeadUsername, savedTeam.lead);
-    const managerChanged = !editId || !sameNames(managerUsername, savedTeam.manager);
-    const membersChanged = !editId || !sameNames(membersText, savedTeam.members);
-    const memberNames = splitNames(membersText);
-    // A mistyped name must stop the save; it used to be dropped silently, which removed that person.
-    if (leadChanged && teamLeadUsername.trim() && !resolveUserId(teamLeadUsername, isEmployee)) { setError(`Team Lead: no active employee with username "${teamLeadUsername.trim()}".`); return; }
-    const unknownMembers = membersChanged ? memberNames.filter((n) => !resolveUserId(n, isEmployee)) : [];
-    if (unknownMembers.length) { setError(`Team Members: no active employee with username "${unknownMembers.join('", "')}".`); return; }
-    if (managerChanged && managerUsername.trim() && !resolveUserId(managerUsername, isApprover)) { setError(`Approving Manager: no active manager or admin with username "${managerUsername.trim()}".`); return; }
+    const leadChanged = !editId || teamLeadId !== (savedTeam.lead?.id ?? null);
+    const managerChanged = !editId || managerId !== (savedTeam.manager?.id ?? null);
+    const membersChanged = !editId || !sameIds(memberIds, savedTeam.members.map((m) => m.id));
 
     setSaving(true);
     try {
-      const memberIds = [
-        ...savedTeam.hiddenMemberIds,
-        ...memberNames.map((n) => resolveUserId(n, isEmployee)).filter((x): x is number => x !== null),
-      ];
-
       const activeDeliverables = deliverables.filter((d) => enabledPlatforms.includes(d.platform) && d.perMonth > 0);
-      const saved = await api.saveClient(editId, {
+      const client = await api.saveClient(editId, {
         name: name.trim(),
         industry: industry.trim(),
         state: clientState,
         website: website.trim(),
-        contactName: contactName.trim(),
+        contactNumber,
         contactEmail: contactEmail.trim(),
-        contactPhone: contactPhone.trim(),
+        contactPhone,
         brandColors,
         guidelines,
         platforms: enabledPlatforms,
         deliverables: activeDeliverables,
-        ...(leadChanged ? { teamLeadId: resolveUserId(teamLeadUsername, isEmployee) } : {}),
-        ...(managerChanged ? { approvingManagerId: resolveUserId(managerUsername, isApprover) } : {}),
+        ...(leadChanged ? { teamLeadId } : {}),
+        ...(managerChanged ? { approvingManagerId: managerId } : {}),
         ...(membersChanged ? { memberIds } : {}),
       });
 
-      if (logoFile) await api.uploadLogo(saved.id, logoFile);
-      for (const f of attachedFiles) await api.uploadClientFile(saved.id, f);
+      if (logoFile) await api.uploadLogo(client.id, logoFile);
+      else if (logoRemoved && editId) await api.removeLogo(client.id);
+      for (const f of attachedFiles) await api.uploadClientFile(client.id, f);
       if (andGenerate && activeDeliverables.length > 0) {
-        await api.generateCalendar(saved.id, nextMonth, false);
+        await api.generateCalendar(client.id, nextMonth, false);
       }
       refreshAll();
       setSuccess(andGenerate ? "Client saved & calendar generated successfully!" : "Client saved successfully!");
       setTimeout(() => {
         if (andGenerate && activeDeliverables.length > 0) {
-          nav(`/clients/${saved.id}/calendar/${nextMonth}`);
+          nav(`/clients/${client.id}/calendar/${nextMonth}`);
         } else {
-          nav(`/clients/${saved.id}`);
+          nav(`/clients/${client.id}`);
         }
       }, 1000);
     } catch (e) {
@@ -191,26 +200,16 @@ export default function OnboardingPage() {
           <div className="cc-ob-biz">
             <div className="cc-col cc-gap-sm" style={{ alignItems: "center" }}>
               <label className="logo-drop">
-                {logoFile ? (
-                  <img src={URL.createObjectURL(logoFile)} alt="Logo preview" />
-                ) : logoUrl ? (
-                  <img src={logoUrl} alt="Client logo" />
-                ) : (
-                  <span>Upload<br />logo</span>
-                )}
-                <input type="file" accept=".png,.jpg,.jpeg,.webp,image/*" hidden onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} />
+                {logoPreview || logoUrl ? <img src={logoPreview ?? logoUrl!} alt="Client logo" /> : <span>Upload<br />logo</span>}
+                <input type="file" accept=".png,.jpg,.jpeg,.webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
-              {logoFile && (
-                <div className="cc-row cc-gap-sm cc-small" style={{ maxWidth: 140 }}>
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={logoFile.name}>
-                    {logoFile.name} ({fmtSize(logoFile.size)})
-                  </span>
-                  <button type="button" className="cc-link-btn" aria-label="Remove logo" onClick={() => setLogoFile(null)}>×</button>
-                </div>
+              {(logoPreview || logoUrl) && (
+                <button type="button" className="cc-btn cc-btn-sm logo-remove" onClick={() => {
+                  if (logoFile) { setLogoFile(null); return; } // back to the saved logo, if there is one
+                  setLogoUrl(null); setLogoRemoved(true);
+                }}><Icon name="trash" size={15} />Remove</button>
               )}
-              {!logoFile && logoUrl && editId && (
-                <button type="button" className="cc-link-btn cc-small" onClick={async () => { await api.removeLogo(editId); setLogoUrl(null); }}>Remove logo</button>
-              )}
+              {logoError && <span className="cc-err cc-small" role="alert">{logoError}</span>}
             </div>
             <div className="form-grid" style={{ flex: 1 }}>
               <label className="cc-field">Client / Brand Name *
@@ -242,15 +241,12 @@ export default function OnboardingPage() {
               <label className="cc-field">Website URL
                 <input className="cc-input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" />
               </label>
-              <label className="cc-field">Primary Contact Name
-                <input className="cc-input" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contact person" />
-              </label>
+              <PhoneField label="Contact number" value={contactNumber} onChange={setContactNumber} />
               <label className="cc-field">Contact Email
-                <input className="cc-input" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@brand.com" />
+                <input className="cc-input" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="name@brand.com" aria-invalid={!!contactEmailErr} />
+                {contactEmailErr && <span className="cc-err cc-small" role="alert">{contactEmailErr}</span>}
               </label>
-              <label className="cc-field">Contact Phone / WhatsApp
-                <input className="cc-input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+91 98765 43210" />
-              </label>
+              <PhoneField label="WhatsApp contact number" value={contactPhone} onChange={setContactPhone} />
             </div>
           </div>
         </section>
@@ -322,7 +318,7 @@ export default function OnboardingPage() {
                   {p.items.map((item) => (
                     <div key={item.ct} className="cc-row cc-between">
                       <span className="cc-small">{item.label}</span>
-                      <input className="cc-input cc-ob-num" type="number" min={0} max={200}
+                      <input className="cc-input cc-ob-num" type="number" min={0} max={200} placeholder="0" aria-label={`${p.name} ${item.label} per month`}
                         value={getQuota(p.key, item.ct)} onChange={(e) => setQuota(p.key, item.ct, Number(e.target.value))} />
                     </div>
                   ))}
@@ -336,52 +332,22 @@ export default function OnboardingPage() {
         <section id="s-team" className="cc-card cc-ob-card">
           <h3>Team &amp; client access</h3>
           <div className="form-grid">
-            <label className="cc-field" style={{ position: "relative" }}>Team Lead (username)
-              <input className="cc-input" value={teamLeadUsername} onChange={(e) => setTeamLeadUsername(e.target.value)} placeholder="Type 2+ chars (e.g. ri)" />
-              {teamLeadUsername.trim().length >= 2 && !users.some((u) => u.username.toLowerCase() === teamLeadUsername.trim().toLowerCase()) && (
-                <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
-                  {users.filter((u) => u.isActive && u.role === "employee" && (u.username.toLowerCase().includes(teamLeadUsername.trim().toLowerCase()) || u.name.toLowerCase().includes(teamLeadUsername.trim().toLowerCase()))).slice(0, 6).map((u) => (
-                    <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => setTeamLeadUsername(u.username)}>
-                      <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <label className="cc-field">Team Lead
+              <select className="cc-select" value={teamLeadId ?? ""} onChange={(e) => setTeamLeadId(Number(e.target.value) || null)}>
+                <option value="">Select team lead…</option>
+                {leadOptions.map((u) => <option key={u.id} value={u.id}>{u.name}{u.note ? ` (${u.note})` : ""}</option>)}
+              </select>
             </label>
-            <label className="cc-field" style={{ position: "relative" }}>Team Members (comma-separated usernames)
-              <input className="cc-input" value={membersText} onChange={(e) => setMembersText(e.target.value)} placeholder="Type 2+ chars (e.g. am, ne)" />
-              {(() => {
-                const lastTok = (membersText.split(",").pop() ?? "").trim().toLowerCase();
-                if (lastTok.length < 2 || users.some((u) => u.username.toLowerCase() === lastTok)) return null;
-                const matches = users.filter((u) => u.isActive && u.role === "employee" && (u.username.toLowerCase().includes(lastTok) || u.name.toLowerCase().includes(lastTok))).slice(0, 6);
-                if (!matches.length) return null;
-                return (
-                  <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
-                    {matches.map((u) => (
-                      <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => {
-                        const parts = membersText.split(","); parts[parts.length - 1] = ` ${u.username}`; setMembersText(parts.join(",").replace(/^\s+/, "") + ", ");
-                      }}>
-                        <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
-                      </button>
-                    ))}
-                  </div>
-                );
-              })()}
-            </label>
-            <label className="cc-field" style={{ position: "relative" }}>Approving Manager (username)
-              <input className="cc-input" value={managerUsername} onChange={(e) => setManagerUsername(e.target.value)} placeholder="Type 2+ chars (e.g. pr)" />
-              {managerUsername.trim().length >= 2 && !users.some((u) => u.username.toLowerCase() === managerUsername.trim().toLowerCase()) && (
-                <div className="cc-card" style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, padding: 4, maxHeight: 160, overflowY: "auto" }}>
-                  {users.filter((u) => u.isActive && (u.role === "manager" || u.role === "admin") && (u.username.toLowerCase().includes(managerUsername.trim().toLowerCase()) || u.name.toLowerCase().includes(managerUsername.trim().toLowerCase()))).slice(0, 6).map((u) => (
-                    <button key={u.id} type="button" className="cc-menu-item" style={{ width: "100%", justifyContent: "space-between" }} onClick={() => setManagerUsername(u.username)}>
-                      <span>{u.name}</span><span className="cc-muted cc-small">@{u.username}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <PeopleSelect label="Team Members" options={memberOptions} value={memberIds} onChange={setMemberIds} />
+            <label className="cc-field">Approving Manager
+              <select className="cc-select" value={managerId ?? ""} onChange={(e) => setManagerId(Number(e.target.value) || null)}>
+                <option value="">Select manager…</option>
+                {managerOptions.map((u) => <option key={u.id} value={u.id}>{u.name}{u.note ? ` (${u.note})` : ""}</option>)}
+              </select>
             </label>
             <label className="cc-field">Client Portal Login Email
-              <input className="cc-input" type="email" value={portalEmail} onChange={(e) => setPortalEmail(e.target.value)} placeholder="client@brand.com" />
+              <input className="cc-input" type="email" value={portalEmail} onChange={(e) => setPortalEmail(e.target.value)} placeholder="client@brand.com" aria-invalid={!!portalEmailErr} />
+              {portalEmailErr && <span className="cc-err cc-small" role="alert">{portalEmailErr}</span>}
             </label>
           </div>
         </section>
@@ -395,6 +361,7 @@ export default function OnboardingPage() {
           </button>
         </div>
       </form>
+      {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setLogoFile(f); setCropFile(null); }} />}
     </div>
   );
 }

@@ -12,7 +12,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.access import is_first_approver, role_of
+from accounts.access import is_designer, is_first_approver, role_of
 from accounts.models import Role, display_name
 
 from .models import ClientFeedback, Deliverable, Notification, Stage, Task, TaskEvent, TaskMedia
@@ -36,6 +36,11 @@ def is_assignee(user, task) -> bool:
 def can_assign(user, task) -> bool:
     role = role_of(user)
     return role in (Role.ADMIN, Role.MANAGER) or (is_first_approver(user) and on_client(user, task.client))
+
+
+def can_edit_text(user, task) -> bool:
+    """Description and caption: whoever manages the task, or an assignee who isn't a designer."""
+    return can_assign(user, task) or (is_assignee(user, task) and not is_designer(user))
 
 
 def last_submitter_id(task):

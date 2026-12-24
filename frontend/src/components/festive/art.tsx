@@ -35,7 +35,7 @@ export function ButtonSnow() {
   );
 }
 
-const LIGHT_SETS = Array.from({ length: 20 }, (_, i) => i);
+const LIGHT_SETS = Array.from({ length: 34 }, (_, i) => i);
 
 export function ChristmasLights({ place }: { place: 'login' | 'app' }) {
   return (

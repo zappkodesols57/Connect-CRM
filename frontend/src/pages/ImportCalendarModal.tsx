@@ -151,7 +151,7 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
                 <tbody>
                   {preview.rows.slice(0, 8).map((r) => (
                     <tr key={r.row}>
-                      <td>{fmtDate(r.date, { day: "numeric", month: "short" })}{r.occasion && <span className="cc-tag">{r.occasion}</span>}</td>
+                      <td>{fmtDate(r.date)}{r.occasion && <span className="cc-tag">{r.occasion}</span>}</td>
                       <td><PlatformBadge p={r.platform} /></td>
                       <td>{typeLabel(r.contentType)}</td>
                       <td className="cc-ellipsis">{r.title}</td>

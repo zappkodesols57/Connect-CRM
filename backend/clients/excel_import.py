@@ -152,6 +152,7 @@ def normalise_type(v) -> str:
 def normalise_platform(v, fallback: str) -> str:
     s = norm(v)
     for pat, out in ((r"insta|^ig\b", "ig"), (r"face|^fb\b|meta", "fb"), (r"you ?tube|^yt\b", "yt"),
+                     (r"linked ?in|^li\b", "li"), (r"pinterest|^pi\b", "pi"),
                      (r"google|gmb|gbp|business", "gb"), (r"web|blog|site", "wb")):
         if re.search(pat, s):
             return out

@@ -9,7 +9,9 @@ import { Avatar, ClientDot } from "../components/ui";
 import { api } from "../lib/api";
 import { MONTHS, navFor } from "../lib/constants";
 import { ago, monthLabel, thisMonth, ymd } from "../lib/format";
+import { refreshAll } from "../lib/http";
 import { useData } from "../lib/useData";
+import { useLive } from "../lib/useLive";
 import type { ClientRow, Counts } from "../lib/types";
 import { ImportCalendarModal } from "../pages/ImportCalendarModal";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
@@ -80,6 +82,7 @@ export function AppShell() {
   const [moreOpen, setMoreOpen] = useState(secondary.some((l) => loc.pathname.startsWith(l.to)));
 
   const m = /^\/clients\/(\d+)(?:\/calendar\/(\d{4}-\d{2}))?/.exec(loc.pathname);
+  const onClientForm = /^\/(clients\/(new|\d+\/edit)|v2\/onboarding)\/?$/.test(loc.pathname); // no footer under the client form
   const activeClient = m ? Number(m[1]) : null;
   const activeMonth = m?.[2] ?? null;
   const list = (clients ?? []).filter((c) => !filter || c.name.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -109,6 +112,7 @@ export function AppShell() {
   }), [counts, clients, setParams]);
 
   const taskId = Number(params.get("task")) || null;
+  useLive(taskId);
   const closeTask = () => setParams((p) => { p.delete("task"); return p; }, { replace: true });
   const creating = params.get("new") === "task";
   const closeNew = () => setParams((p) => { p.delete("new"); p.delete("nc"); p.delete("nd"); return p; }, { replace: true });
@@ -150,7 +154,7 @@ export function AppShell() {
               id: String(c.id), name: c.name, initials: c.initials, color: c.color,
               active: loc.pathname.startsWith(`/clients/${c.id}`),
               links: c.calendars.map((cal) => ({
-                id: String(cal.id), label: cal.month,
+                id: String(cal.id), label: monthLabel(cal.month),
                 active: loc.pathname === `/clients/${c.id}/calendar/${cal.month}`,
                 onClick: () => nav(`/clients/${c.id}/calendar/${cal.month}`),
               })),
@@ -276,15 +280,15 @@ export function AppShell() {
         <div className="cc-main">
           <AppLights />
           <main id="cc-content" className="cc-main-inner"><Outlet /></main>
-          <footer className="cc-footer">
+          {!onClientForm && <footer className="cc-footer">
             <span className="cc-footer-meta"><span className="cc-sync" aria-hidden="true" />connectCRM · Digital marketing workspace</span>
             <div className="cc-footer-quick" role="group" aria-label="Quick filters">
-              {internal && <Link className="cc-chip-btn" to="/my-tasks"><Icon name="clock" size={15} />Due today <b>{counts?.dueToday ?? "–"}</b></Link>}
-              {internal && <Link className={`cc-chip-btn${counts?.overdue ? " is-warn" : ""}`} to="/my-tasks"><Icon name="alert" size={15} />Overdue <b>{counts?.overdue ?? "–"}</b></Link>}
+              {internal && <Link className="cc-chip-btn" to={staff ? "/tasks?due=today" : "/my-tasks"}><Icon name="clock" size={15} />Due today <b>{counts?.dueToday ?? "–"}</b></Link>}
+              {internal && <Link className={`cc-chip-btn${counts?.overdue ? " is-warn" : ""}`} to={staff ? "/tasks?due=overdue" : "/my-tasks"}><Icon name="alert" size={15} />Overdue <b>{counts?.overdue ?? "–"}</b></Link>}
               <Link className="cc-chip-btn" to={internal ? "/approvals" : "/portal"}><Icon name="check" size={15} />{internal ? "Awaiting approval" : "To review"} <b>{counts?.approvals ?? "–"}</b></Link>
               {staff && <Link className="cc-chip-btn" to="/approvals?tab=needs-assignment"><Icon name="users" size={15} />Needs assignment <b>{counts?.needsAssignment ?? "–"}</b></Link>}
             </div>
-          </footer>
+          </footer>}
         </div>
 
         {/* ============================== mobile tab bar */}
@@ -397,8 +401,8 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
             if (!q.trim()) { search.current?.focus(); return; }
             nav(`/search?q=${encodeURIComponent(q.trim())}`);
           }}>
-            <label className="cc-sr-only" htmlFor="cc-q">Search posts and tasks</label>
-            <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts and tasks…" />
+            <label className="cc-sr-only" htmlFor="cc-q">Search the workspace</label>
+            <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything…" />
             <kbd aria-hidden="true">Ctrl K</kbd>
             <button type="submit" className="cc-search-submit" aria-label="Search"><Icon name="search" size={17} /></button>
           </form>
@@ -433,12 +437,14 @@ function Notifications({ unread }: { unread: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    api.notifications().then(setRows, () => setRows([]));
+    const load = () => api.notifications().then(setRows, () => setRows((r) => r ?? []));
+    load();
+    window.addEventListener("cc:data", load); // new ones appear while the list is open
     const down = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+    return () => { window.removeEventListener("cc:data", load); document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
   }, [open]);
   return (
     <div className="cc-menu-wrap" ref={ref}>
@@ -454,7 +460,7 @@ function Notifications({ unread }: { unread: number }) {
             <ul>
               {rows.map((n) => (
                 <li key={n.id}>
-                  <button className={n.read ? "" : "is-unread"} onClick={() => { setOpen(false); api.readNotifications([n.id]); if (n.taskId) shell.openTask(n.taskId); }}>
+                  <button className={n.read ? "" : "is-unread"} onClick={() => { setOpen(false); api.readNotifications([n.id]).then(refreshAll, () => undefined); if (n.taskId) shell.openTask(n.taskId); }}>
                     <span>{n.text}</span><small>{ago(n.createdAt)}</small>
                   </button>
                 </li>

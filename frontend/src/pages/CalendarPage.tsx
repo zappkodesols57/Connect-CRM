@@ -9,7 +9,7 @@ import { api } from "../lib/api";
 import { toast } from "../components/Toast";
 import { refreshAll } from "../lib/http";
 import { DOW, LEGEND, MONTHS, PIPELINE, PLATFORM, STAGE, stageLabel, typeLabel, visual } from "../lib/constants";
-import { fmtDate, fmtTime, monthKey, parseYmd, plural, ymd } from "../lib/format";
+import { fmtDate, fmtDateTime, fmtTime, monthKey, parseYmd, plural, ymd } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { CalendarMonth, Platform, TaskSummary } from "../lib/types";
 
@@ -46,6 +46,16 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
   const clientFilter = lockedClientId ?? (Number(params.get("client")) || null);
   const [off, setOff] = useState<Set<Platform>>(new Set());
   const [mine, setMine] = useState(false);
+
+  const [menuDay, setMenuDay] = useState<string | null>(null); // date whose "Add task" popup is open
+  useEffect(() => {
+    if (!menuDay) return;
+    const down = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".cc-day-menu")) setMenuDay(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuDay(null); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", esc); };
+  }, [menuDay]);
 
   const go = useCallback((d: Date, v: View = view) => {
     setParams((p) => { p.set("date", ymd(d)); p.set("view", v); return p; }, { replace: v === view });
@@ -162,12 +172,22 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
               const list = inMonth ? itemsOn(d) : [];
               const ev = inMonth ? (month?.events[ymd(d)] ?? list.find((t) => t.occasion)?.occasion ?? indByDay.get(d.getDate())) : undefined;
               const open = () => go(d, "day");
+              const pick = () => (canCreate ? setMenuDay(ymd(d)) : open()); // people who can't add tasks go straight to the day
+              const past = ymd(d) < ymd(today);
               return (
-                <div key={ymd(d)} className={`cc-day${inMonth ? "" : " is-out"}${inMonth && sameDay(d, selected) ? " is-selected" : ""}`}>
-                  <button className="cc-day-head" onClick={open} aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}, ${plural(list.length, "item")}. Open day view`}>
+                <div key={ymd(d)} className={`cc-day${inMonth ? "" : " is-out"}${inMonth && sameDay(d, selected) ? " is-selected" : ""}`}
+                  onClick={(e) => { if (e.target === e.currentTarget) pick(); }}>
+                  <button className="cc-day-head" onClick={pick} aria-expanded={canCreate ? menuDay === ymd(d) : undefined} aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}, ${plural(list.length, "item")}. ${canCreate ? "Add a task or open the day" : "Open day view"}`}>
                     <span className={`cc-day-num${sameDay(d, today) ? " is-today" : ""}`}>{d.getDate()}</span>
                     {ev ? <span className="cc-event">{ev}</span> : <span className="cc-day-count">{list.length ? plural(list.length, "item") : ""}</span>}
                   </button>
+                  {menuDay === ymd(d) && (
+                    <div className="cc-day-menu" role="group" aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}`}>
+                      <button autoFocus={!past} className="cc-menu-item" disabled={past} onClick={() => { setMenuDay(null); shell.newTask({ clientId: clientFilter ?? undefined, date: ymd(d) }); }}><Icon name="plus" size={16} />Add task</button>
+                      {past && <small>Tasks can’t be added to past dates.</small>}
+                      <button autoFocus={past} className="cc-menu-item" onClick={() => { setMenuDay(null); open(); }}><Icon name="calendar" size={16} />Open day</button>
+                    </div>
+                  )}
                   {loading && inMonth && !data ? <span className="cc-skeleton" /> : null}
                   {list.slice(0, 3).map((t) => {
                     const s = STAGE[visual(t)];
@@ -202,7 +222,7 @@ export function Calendar({ lockedClientId, onMonthChange }: { lockedClientId?: n
           </div>
         </div>
       ) : (
-        <DayView selected={selected} items={dayItems} monday={monday} occasion={month?.events[ymd(selected)]} itemsOn={itemsOn}
+        <DayView selected={selected} items={dayItems} monday={monday} occasion={month?.events[ymd(selected)] ?? indByDay.get(selected.getDate())} itemsOn={itemsOn}
           onPick={(d) => go(d)} onPrev={() => shiftDay(-1)} onNext={() => shiftDay(1)} onBack={() => go(selected, "month")} />
       )}
 
@@ -232,7 +252,7 @@ function DayView({ selected, items, monday, occasion, itemsOn, onPick, onPrev, o
           <span className="cc-row-title">{t.title}</span>
           <span className="cc-row-sub">{t.client.name} · {PLATFORM[t.platform].name} {typeLabel(t.contentType)}{t.round > 1 ? ` · Round ${t.round}` : ""}</span>
         </button>
-        <div className="cc-row-status"><StagePill task={t} role={me.role} />{!isClient && t.dueAt && <span className="cc-due">Due {fmtDate(t.dueAt, { day: "numeric", month: "short" })}</span>}</div>
+        <div className="cc-row-status"><StagePill task={t} role={me.role} />{!isClient && t.dueAt && <span className="cc-due">Due {fmtDateTime(t.dueAt)}</span>}</div>
       </div>
       {!isClient && (
         <>

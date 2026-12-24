@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
 import { Avatar, Empty, Skeleton } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
+import { UPLOAD_LIMIT_TEXT } from "../lib/constants";
 import { ago, fmtDate } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { ChatMsg, TeamUser } from "../lib/types";
@@ -15,12 +17,17 @@ export default function ChatPage() {
   const { data: channels, reload } = useData(() => api.channels(), []);
   const { data: teamUsersData } = useData(() => api.users(), []);
   const teamUsers = teamUsersData ?? [];
-  const [active, setActive] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  const wanted = Number(params.get("channel")) || null; // opened from a search result
+  const [active, setActive] = useState<number | null>(wanted);
+  useEffect(() => { if (wanted) setActive(wanted); }, [wanted]);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
   const { clients } = useShell();
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const sendLock = useRef(false); // blocks a 2nd click / Enter before React re-renders the disabled button
   const [showEmoji, setShowEmoji] = useState(false);
   const [menuId, setMenuId] = useState<number | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -98,12 +105,15 @@ export default function ChatPage() {
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs?.length]);
 
   async function send() {
-    if (!active || (!text.trim() && !file)) return;
+    if (!active || (!text.trim() && !file) || sendLock.current) return;
+    sendLock.current = true;
+    setSending(true);
     try {
       const m = await api.send(active, text.trim(), file);
-      setMsgs((x) => [...(x ?? []), m]);
+      setMsgs((x) => (x?.some((y) => y.id === m.id) ? x : [...(x ?? []), m])); // the poll may have added it already
       setText(""); setFile(null);
     } catch (e) { toast((e as Error).message, "error"); }
+    finally { sendLock.current = false; setSending(false); }
   }
 
   return (
@@ -156,7 +166,7 @@ export default function ChatPage() {
                 const newDay = i === 0 || msgs[i - 1].createdAt.slice(0, 10) !== m.createdAt.slice(0, 10);
                 return (
                   <div key={m.id}>
-                    {newDay && <div className="tm-sys">{fmtDate(m.createdAt, { weekday: "short", day: "numeric", month: "short" })}</div>}
+                    {newDay && <div className="tm-sys">{fmtDate(m.createdAt)}</div>}
                     <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`} style={{ position: "relative" }}>
                       {m.author && <Avatar u={m.author} size={30} />}
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -226,11 +236,12 @@ export default function ChatPage() {
                   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (mentionItems.length > 0) pickMention(mentionItems[0].insert); else send(); }
                 }} />
               <div className="tm-composer-bar">
-                <label className="cc-icon-btn cc-ghost" aria-label="Attach file"><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+                <label className="cc-icon-btn cc-ghost" aria-label={`Attach file. ${UPLOAD_LIMIT_TEXT}`} title={UPLOAD_LIMIT_TEXT}><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
                 <button type="button" data-emoji-menu className="cc-icon-btn cc-ghost" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
                 {file && <span className="cc-tag">{file.name}<button aria-label="Remove file" onClick={() => setFile(null)}>×</button></span>}
+                {!file && <small className="cc-muted">{UPLOAD_LIMIT_TEXT}</small>}
                 <span className="cc-spacer" />
-                <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={!text.trim() && !file} onClick={send}><Icon name="send" size={14} />Send</button>
+                <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={sending || (!text.trim() && !file)} onClick={send}><Icon name="send" size={14} />{sending ? "Sending…" : "Send"}</button>
               </div>
               {showEmoji && (
                 <div data-emoji-menu className="cc-card" style={{ position: "absolute", bottom: "100%", left: 8, marginBottom: 8, width: 320, zIndex: 40, padding: 12, boxShadow: "0 16px 32px -8px rgba(16,24,40,.22)" }}>

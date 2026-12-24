@@ -2,7 +2,8 @@ from datetime import date, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.db.models import Case, Count, IntegerField, Q, When
+from django.db.models import Case, Count, IntegerField, Max, Min, Q, When
+from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -16,7 +17,7 @@ from accounts.access import (IsClientRole, IsInternal, can_create_tasks, is_firs
                              visible_clients, visible_tasks)
 from accounts.models import Role, display_name
 from accounts.serial import user_brief
-from clients.models import CalendarImport, Client
+from clients.models import PLATFORMS, CalendarImport, Client
 
 from . import workflow
 from .files import check_upload, serve
@@ -25,7 +26,7 @@ from .models import (ContentType, Notification, Priority, Stage, Task, TaskComme
 from .serial import event_row, iso, media_row, task_detail, task_summary
 
 User = get_user_model()
-PLATFORM_KEYS = {"ig", "fb", "yt", "gb", "wb"}
+PLATFORM_KEYS = {k for k, _ in PLATFORMS}
 
 
 # ---------------------------------------------------------------- helpers
@@ -59,11 +60,24 @@ def with_people(qs):
     return qs.select_related("client").prefetch_related("assignees__profile")
 
 
+MY_TASK_STAGES = [Stage.ASSIGNED, Stage.WORKING, Stage.CHANGES]  # the assignee still has work to do
+
+
+def due_tasks(user, due):
+    """"overdue" / "today" tasks. Used by the footer counts AND the lists they open, so both always match."""
+    qs = visible_tasks(user)
+    if role_of(user) == Role.EMPLOYEE:
+        qs = qs.filter(assignees=user, stage__in=MY_TASK_STAGES)
+    else:
+        qs = qs.exclude(stage=Stage.POSTED).exclude(stage=Stage.CLIENT_APPROVAL, client_approved=True)
+    return qs.filter(due_at__lt=timezone.now()) if due == "overdue" else qs.filter(due_at__date=timezone.localdate())
+
+
 # ---------------------------------------------------------------- tasks
 class TasksView(APIView):
     def get(self, request):
-        qs = with_people(visible_tasks(request.user))
         p = request.query_params
+        qs = with_people(due_tasks(request.user, p["due"]) if p.get("due") in ("overdue", "today") else visible_tasks(request.user))
         if p.get("client"):
             qs = qs.filter(client_id=p["client"])
         if p.get("stage"):
@@ -84,8 +98,8 @@ class TasksView(APIView):
         if not can_create_tasks(request.user, client):
             raise PermissionError("Only Admin, Manager or a First approver of this client can create tasks.")
         title = str(d.get("title", "")).strip()
-        if not 3 <= len(title) <= 200:
-            raise ValidationError({"title": "Title must be 3–200 characters."})
+        if not 1 <= len(title) <= 200:
+            raise ValidationError({"title": "Enter a title (up to 200 characters)."})
         post_at = parse_dt(d.get("postAt"), "postAt")
         if not post_at:
             raise ValidationError({"postAt": "Post date is required."})
@@ -127,6 +141,8 @@ class TaskDetailView(APIView):
         d = request.data
         full = workflow.can_assign(request.user, t)
         allowed = EDIT_ALL if full else EDIT_ASSIGNEE if workflow.is_assignee(request.user, t) else set()
+        if not workflow.can_edit_text(request.user, t):
+            allowed = allowed - {"description", "caption"}
         bad = set(d) - allowed
         if bad:
             raise PermissionError(f"You can’t change: {', '.join(sorted(bad))}.")
@@ -362,7 +378,12 @@ class CommentsView(APIView):
         people = [u for u in User.objects.filter(pk__in=ids).exclude(profile__role=Role.CLIENT)
                   if visible_tasks(u).filter(pk=t.pk).exists()]
         c.mentions.set(people)
-        workflow.notify(people, t, "mention", f"{display_name(request.user)} mentioned you on “{t.title}”", exclude=request.user)
+        who = display_name(request.user)
+        workflow.notify(people, t, "mention", f"{who} mentioned you on “{t.title}”", exclude=request.user)
+        # everyone else involved in the task: assignees, its creator and whoever assigned it
+        involved = {u.pk: u for u in [*t.assignees.all(), t.created_by, t.assigned_by] if u and u.is_active and u not in people}
+        workflow.notify([u for u in involved.values() if role_of(u) != Role.CLIENT and visible_tasks(u).filter(pk=t.pk).exists()],
+                        t, "comment", f"{who} commented on “{t.title}”: {body[:80] or 'sent a file'}", exclude=request.user)
         return Response(comment_row(c), status=201)
 
 
@@ -392,7 +413,7 @@ def queue(request, name):
     qs = with_people(visible_tasks(u))
     if name == "my-tasks":
         prio_order = Case(When(priority="high", then=0), When(priority="medium", then=1), default=2, output_field=IntegerField())
-        qs = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING, Stage.CHANGES]).order_by(prio_order, "due_at", "post_at")
+        qs = qs.filter(assignees=u, stage__in=MY_TASK_STAGES).order_by(prio_order, "due_at", "post_at")
     elif name == "needs-assignment":
         qs = qs.filter(stage__in=[Stage.CREATED, Stage.CHANGES]).order_by("post_at")
     elif name in ("approval-1", "approval-2", "approval-3"):
@@ -431,23 +452,35 @@ def quick_counts(request):
     """Numbers for the header badges, footer chips and sidebar."""
     u, today = request.user, timezone.localdate()
     qs = visible_tasks(u)
-    now = timezone.now()
-    open_qs = qs.exclude(stage=Stage.POSTED).exclude(stage=Stage.CLIENT_APPROVAL, client_approved=True)
-    mine = open_qs.filter(assignees=u) if role_of(u) == Role.EMPLOYEE else open_qs
     if role_of(u) == Role.CLIENT:
         review = qs.filter(stage=Stage.CLIENT_APPROVAL, client_approved=False).count()
     else:
         review = sum(1 for t in qs.filter(stage__in=[Stage.APPROVAL_1, Stage.APPROVAL_2, Stage.APPROVAL_3])
                      if {"approve", "send_to_client"} & set(workflow.allowed_actions(t, u)))
     return Response({
-        "dueToday": mine.filter(due_at__date=today).count(),
-        "overdue": mine.filter(due_at__lt=now).count(),
+        "dueToday": due_tasks(u, "today").count(),
+        "overdue": due_tasks(u, "overdue").count(),
         "approvals": review,
         "postsToday": qs.filter(post_at__date=today).count(),
-        "myTasks": open_qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING]).count(),
+        "myTasks": qs.filter(assignees=u, stage__in=MY_TASK_STAGES).count(),
         "needsAssignment": qs.filter(stage__in=[Stage.CREATED, Stage.CHANGES]).count() if (is_staff_role(u) or is_first_approver(u)) else 0,
         "unread": Notification.objects.filter(user=u, read_at__isnull=True).count(),
     })
+
+
+@api_view(["GET"])
+def live(request):
+    """GET /api/live/?task=ID → short markers that change when something new happens.
+    Open pages ask every few seconds and reload their data only when a marker changed."""
+    u, task_id = request.user, request.query_params.get("task", "")
+    tasks = visible_tasks(u)
+    ev = TaskEvent.objects.filter(task__in=tasks.order_by().values("pk")).aggregate(last=Max("pk"), n=Count("pk"))
+    note = Notification.objects.filter(user=u).aggregate(last=Max("pk"), unread=Count("pk", filter=Q(read_at__isnull=True)))
+    comments = None
+    if task_id.isdigit() and role_of(u) != Role.CLIENT and tasks.filter(pk=task_id).exists():
+        c = TaskComment.objects.filter(task_id=task_id).aggregate(last=Max("pk"), edited=Max("edited_at"), deleted=Max("deleted_at"))
+        comments = f"{c['last']}|{c['edited']}|{c['deleted']}"
+    return Response({"tasks": f"{ev['last']}|{ev['n']}", "notes": f"{note['last']}|{note['unread']}", "comments": comments})
 
 
 @api_view(["GET"])
@@ -474,8 +507,12 @@ def dashboard(request):
         e = timezone.make_aware(datetime(yr + 1, 1, 1), tz)
     else:
         s, e = month_range(key)
-    qs = visible_tasks(request.user).filter(post_at__gte=s, post_at__lt=e)
-    by_stage = dict(qs.values_list("stage").annotate(n=Count("id")))
+    period = Q(post_at__gte=s, post_at__lt=e)
+    if rng in ("today", "yesterday", "weekly"):  # short views also show work created in that time, whenever it will be posted
+        period |= Q(created_at__gte=s, created_at__lt=e)
+    # by id: the joins inside visible_tasks() make grouped counts wrong for employees
+    qs = Task.objects.filter(period, pk__in=visible_tasks(request.user).order_by().values("pk"))
+    by_stage = dict(qs.order_by().values_list("stage").annotate(n=Count("id")))
     clients = []
     for c in visible_clients(request.user).filter(is_active=True):
         cq = qs.filter(client=c)
@@ -488,10 +525,14 @@ def dashboard(request):
     for u in User.objects.filter(profile__role=Role.EMPLOYEE, is_active=True).select_related("profile__designation"):
         open_n = qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING]).count()
         team.append(dict(user_brief(u), open=open_n, overdue=qs.filter(assignees=u, stage__in=[Stage.ASSIGNED, Stage.WORKING], due_at__lt=timezone.now()).count()))
+    per_day = {r["day"]: r for r in qs.order_by().annotate(day=TruncDate("post_at")).values("day").annotate(
+        planned=Count("id"), posted=Count("id", filter=Q(stage=Stage.POSTED)), first=Min("post_at"), last=Max("post_at"))}
     days = []
     for i in range((e - s).days):
         d = (s + timedelta(days=i)).date()
-        days.append({"date": d.isoformat(), "planned": qs.filter(post_at__date=d).count(), "posted": qs.filter(post_at__date=d, stage=Stage.POSTED).count()})
+        r = per_day.get(d)
+        days.append({"date": d.isoformat(), "planned": r["planned"] if r else 0, "posted": r["posted"] if r else 0,
+                     "firstAt": iso(r["first"]) if r else None, "lastAt": iso(r["last"]) if r else None})
     total_rejections = TaskEvent.objects.filter(task__in=qs, action="reject").count()
     rejection_count = qs.filter(events__action="reject").distinct().count()
     return Response({"month": key, "total": qs.count(), "rejectionCount": rejection_count, "totalRejections": total_rejections, "byStage": by_stage, "clients": clients, "team": team, "days": days,

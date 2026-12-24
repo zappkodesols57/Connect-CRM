@@ -1,8 +1,13 @@
+import re
+
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
 from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
@@ -15,7 +20,7 @@ from rest_framework.views import APIView
 
 from clients.models import Client
 
-from .access import IsAdminRole, IsInternal, is_staff_role
+from .access import IsAdminRole, IsInternal, is_staff_role, visible_clients
 from .models import Designation, Profile, Role, Team
 from .serial import me_payload, user_brief
 
@@ -44,11 +49,12 @@ def login_view(request):
     password = str(request.data.get("password", ""))
     if not ident or not password:
         raise ValidationError({"username": "Enter your username or email and password."})
-    username = ident
+    usernames = [ident]
     if "@" in ident:
-        u = User.objects.filter(email__iexact=ident).first()
-        username = u.username if u else ident
-    user = authenticate(request, username=username, password=password)
+        # Several accounts can share one email (e.g. an old deactivated one): try every active match, not just the first
+        matches = User.objects.filter(email__iexact=ident, is_active=True).order_by("pk")
+        usernames = list(matches.values_list("username", flat=True)) or [ident]
+    user = next(filter(None, (authenticate(request, username=name, password=password) for name in usernames)), None)
     if not user or not user.is_active:
         return Response({"detail": "Wrong username or password."}, status=status.HTTP_400_BAD_REQUEST)
     if user.profile.role == Role.CLIENT and user.profile.client and not user.profile.client.is_active:
@@ -92,8 +98,71 @@ def user_row(u):
     return data
 
 
+# Left out of an employee's user list for people who are not on their clients (enforced here, not by the page)
+PRIVATE_FIELDS = ("email", "isFirstApprover", "isSecondApprover", "isThirdApprover", "canOnboardClient", "canAddCalendarHistory")
+
+
+def teammate_ids(user):
+    """People on the same clients as this employee: members, team lead, approving manager. No Admins."""
+    mine = list(visible_clients(user).values_list("pk", flat=True))
+    people = User.objects.filter(Q(pk=user.pk) | Q(member_clients__in=mine) | Q(led_clients__in=mine) | Q(approving_clients__in=mine))
+    return set(people.exclude(profile__role=Role.ADMIN).values_list("pk", flat=True))
+
+
+# ---- checks for the Add / Edit user forms (the same rules are shown live in frontend/src/lib/userRules.ts)
+PASSWORD_RE = re.compile(r"[A-Za-z]{5}[^A-Za-z0-9\s][0-9]{3}")
+
+
+def clean_name(value):
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise ValidationError({"name": "Enter the full name."})
+    if len(name) > 150:
+        raise ValidationError({"name": "Full name is too long."})
+    return name
+
+
+def clean_username(value, user=None):
+    name = str(value or "").strip().lower()
+    if user and name == user.username.lower():
+        return user.username  # unchanged: older usernames may not follow today's rules
+    if not name:
+        raise ValidationError({"username": "Enter a username."})
+    if len(name) > 150 or not re.fullmatch(r"[a-z0-9._-]+", name):
+        raise ValidationError({"username": "Use only lowercase letters, numbers, dot, dash or underscore."})
+    if not (re.search(r"[a-z]", name) and re.search(r"[0-9]", name)):
+        raise ValidationError({"username": "Username must include both letters and numbers."})
+    if User.objects.filter(username__iexact=name).exclude(pk=user.pk if user else None).exists():
+        raise ValidationError({"username": "This username is already taken."})
+    return name
+
+
+def clean_email(value, user=None):
+    email = str(value or "").strip()
+    if not email or (user and email.lower() == user.email.lower()):
+        return email
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        raise ValidationError({"email": "Enter a valid email, e.g. name@company.com."})
+    if User.objects.filter(email__iexact=email, is_active=True).exclude(pk=user.pk if user else None).exists():
+        raise ValidationError({"email": "Another active user already has this email."})
+    return email
+
+
+def clean_password(value, user=None):
+    password = str(value or "")
+    if not PASSWORD_RE.fullmatch(password):
+        raise ValidationError({"password": "Use 5 letters, then 1 special character, then 3 numbers (e.g. Abcde@123)."})
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as e:
+        raise ValidationError({"password": " ".join(e.messages)})
+    return password
+
+
 class UsersView(APIView):
-    """GET: internal users (filter ?role=employee&client=ID). POST (Admin): create a user."""
+    """GET: internal users (filter ?role=employee&client=ID, ?scope=team for the Team page). POST (Admin): create a user."""
     permission_classes = [IsInternal]
 
     def get(self, request):
@@ -107,27 +176,32 @@ class UsersView(APIView):
             # people who work on this client: its members + team lead + Admins/Managers (for @mentions)
             cid = request.query_params["client"]
             qs = qs.filter(Q(member_clients=cid) | Q(led_clients=cid) | Q(profile__role__in=[Role.ADMIN, Role.MANAGER])).distinct()
-        return Response([user_row(u) for u in qs.order_by("first_name", "username")])
+        qs = qs.order_by("first_name", "username")
+        if is_staff_role(request.user):
+            return Response([user_row(u) for u in qs])
+        team = teammate_ids(request.user)
+        if request.query_params.get("scope") == "team":  # Team page: employees see only their own clients' people
+            qs = qs.filter(pk__in=team)
+        rows = [user_row(u) for u in qs]
+        for row in rows:
+            if row["id"] not in team:
+                for key in PRIVATE_FIELDS:
+                    row.pop(key)
+        return Response(rows)
 
     @transaction.atomic
     def post(self, request):
         if not IsAdminRole().has_permission(request, self):
             return Response({"detail": "Only Admin can add users."}, status=403)
         d = request.data
-        username = str(d.get("username", "")).strip()
-        if not username or User.objects.filter(username__iexact=username).exists():
-            raise ValidationError({"username": "Choose a unique username."})
-        import re
-        if not (re.search(r"[A-Za-z]", username) and re.search(r"[0-9]", username)):
-            raise ValidationError({"username": "Username must include both letters and numbers."})
+        first, _, last = clean_name(d.get("name")).partition(" ")
+        username = clean_username(d.get("username"))
+        email = clean_email(d.get("email"))
         role = d.get("role", Role.EMPLOYEE)
         if role not in Role.values:
             raise ValidationError({"role": "Unknown role."})
-        password = str(d.get("password", ""))
-        validate_password(password)
-        first, _, last = str(d.get("name", "")).strip().partition(" ")
-        u = User.objects.create_user(username=username, email=str(d.get("email", "")).strip(), password=password,
-                                     first_name=first, last_name=last)
+        password = clean_password(d.get("password"), User(username=username, email=email, first_name=first, last_name=last))
+        u = User.objects.create_user(username=username, email=email, password=password, first_name=first, last_name=last)
         _apply_profile(u.profile, d)
         return Response(user_row(u), status=201)
 
@@ -137,6 +211,8 @@ def _apply_profile(p: Profile, d):
         p.role = d["role"]
     if "designationId" in d:
         p.designation = Designation.objects.filter(pk=d["designationId"]).first() if d["designationId"] else None
+    if "teamId" in d:
+        p.team = Team.objects.filter(pk=d["teamId"]).first() if d["teamId"] else None
     if "clientId" in d:
         p.client = Client.objects.filter(pk=d["clientId"]).first() if d["clientId"] else None
     if p.role != Role.EMPLOYEE:
@@ -166,20 +242,35 @@ def _apply_profile(p: Profile, d):
         p.user.member_clients.set(Client.objects.filter(pk__in=d["clients"]))
 
 
-@api_view(["PATCH"])
+@api_view(["PATCH", "DELETE"])
 @permission_classes([IsAdminRole])
 @transaction.atomic
 def user_update(request, pk):
-    u = User.objects.select_related("profile").get(pk=pk)
+    u = get_object_or_404(User.objects.select_related("profile"), pk=pk)
+    if request.method == "DELETE":
+        if u.pk == request.user.pk:
+            raise ValidationError({"detail": "You can’t delete yourself."})
+        u.delete()  # their tasks, comments and messages stay, without a name; their time entries go with them
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    fields = []
+    if "name" in request.data:
+        u.first_name, _, u.last_name = clean_name(request.data["name"]).partition(" ")
+        fields += ["first_name", "last_name"]
+    if "username" in request.data:
+        u.username = clean_username(request.data["username"], u)
+        fields.append("username")
+    if "email" in request.data:
+        u.email = clean_email(request.data["email"], u)
+        fields.append("email")
+    if fields:
+        u.save(update_fields=fields)
     if "isActive" in request.data:
         if u.pk == request.user.pk and not request.data["isActive"]:
             raise ValidationError({"isActive": "You can’t deactivate yourself."})
         u.is_active = bool(request.data["isActive"])
         u.save(update_fields=["is_active"])
     if request.data.get("password"):
-        pw = str(request.data["password"])
-        validate_password(pw, u)
-        u.set_password(pw)
+        u.set_password(clean_password(request.data["password"], u))
         u.save(update_fields=["password"])
     _apply_profile(u.profile, request.data)
     return Response(user_row(u))
@@ -189,7 +280,7 @@ class DesignationsView(APIView):
     permission_classes = [IsInternal]
 
     def get(self, request):
-        return Response([{"id": d.pk, "name": d.name} for d in Designation.objects.all()])
+        return Response([{"id": d.pk, "name": d.name, "teamId": d.team_id} for d in Designation.objects.all()])
 
     def post(self, request):
         if not is_staff_role(request.user) or request.user.profile.role != Role.ADMIN:
@@ -197,8 +288,9 @@ class DesignationsView(APIView):
         name = str(request.data.get("name", "")).strip()
         if not name or Designation.objects.filter(name__iexact=name).exists():
             raise ValidationError({"name": "Enter a new designation name."})
-        d = Designation.objects.create(name=name)
-        return Response({"id": d.pk, "name": d.name}, status=201)
+        team = Team.objects.filter(pk=request.data["teamId"]).first() if request.data.get("teamId") else None
+        d = Designation.objects.create(name=name, team=team)
+        return Response({"id": d.pk, "name": d.name, "teamId": d.team_id}, status=201)
 
 
 class TeamsView(APIView):
