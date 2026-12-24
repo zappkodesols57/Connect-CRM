@@ -128,7 +128,7 @@ export interface Dashboard {
 export interface NotificationRow { id: number; kind: string; text: string; taskId: number | null; read: boolean; createdAt: string }
 
 export interface ImportPreview {
-  title: string | null; suggestedClientName: string | null; count: number; fixedDates: number; dates: number;
+  title: string | null; suggestedClientName: string | null; count: number; fixedDates: number; monthInFile: string | null; dates: number;
   warnings: { row: number; message: string }[]; skipped: { row: number; message: string }[]; columns: Record<string, string>;
   events: Record<string, string>; replaces: { id: number; itemCount: number; fileName: string } | null;
   rows: { row: number; date: string; platform: Platform; contentType: ContentType; title: string; stage: Stage; clientApproved: boolean; occasion: string }[];

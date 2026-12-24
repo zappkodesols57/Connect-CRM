@@ -300,7 +300,7 @@ def import_calendar(request):
 
     preview = {
         "title": parsed.title, "suggestedClientName": parsed.suggested_client_name, "count": len(parsed.rows),
-        "fixedDates": parsed.fixed_dates, "warnings": parsed.warnings, "skipped": parsed.skipped, "columns": parsed.columns,
+        "fixedDates": parsed.fixed_dates, "warnings": parsed.warnings, "skipped": parsed.skipped, "monthInFile": parsed.month_in_file, "columns": parsed.columns,
         "events": parsed.events, "dates": len({r.date for r in parsed.rows}),
         "replaces": {"id": existing.pk, "itemCount": existing.item_count, "fileName": existing.file_name} if existing else None,
         "rows": [{"row": r.row, "date": r.date.isoformat(), "platform": r.platform, "contentType": r.content_type,
@@ -309,6 +309,9 @@ def import_calendar(request):
     }
     if str(request.data.get("dryRun", "")).lower() in ("1", "true"):
         return Response(preview)
+    if parsed.skipped:
+        first = parsed.skipped[0]
+        raise ValidationError({"file": f"Nothing was imported: {len(parsed.skipped)} row(s) need fixing. Row {first['row']}: {first['message']}"})
     if not parsed.rows:
         raise ValidationError({"file": "Nothing to import — no rows with a date and content."})
 
@@ -480,33 +483,11 @@ def industry_events(request):
 
 @api_view(["GET"])
 def import_template(request):
-    """Download a sample .xlsx calendar import template."""
-    import io
-    import openpyxl
+    """Download the empty .xlsx calendar."""
     from django.http import HttpResponse
 
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Calendar"
-    headers = [
-        "Post Date", "Title", "Description", "Reference URL",
-        "Image URL (Drive)", "Assignee", "Task Type (Team)",
-        "Platforms", "Content Type", "Status", "Notes",
-    ]
-    ws.append(headers)
-    ws.append([
-        "2026-12-25", "Christmas Special Reel", "Warm holiday greeting with product showcase",
-        "https://instagram.com/p/example", "https://drive.google.com/file/d/example",
-        "Aman Verma", "Creative", "Instagram", "Reel", "Created", "Use brand red & gold",
-    ])
-    ws.append([
-        "2026-12-28", "Year-End SEO Blog & Carousel", "Top 5 highlights from 2026",
-        "", "", "Riya Sharma", "SEO", "Instagram, Facebook", "Carousel", "Created", "",
-    ])
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    from .import_template import build_template
+    resp = HttpResponse(build_template(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     resp["Content-Disposition"] = 'attachment; filename="zconnect_calendar_template.xlsx"'
     return resp
 

@@ -102,7 +102,7 @@ export default function TeamPage() {
                     <td>{u.role === "employee" ? (u.designation ?? "—") : <span className="cc-faint">—</span>}</td>
                     <td>{u.role === "employee" ? (u.isFirstApprover ? "Yes" : "No") : <span className="cc-faint">{u.role === "client" ? "—" : "Always (approves 2nd / 3rd)"}</span>}</td>
                     <td><div className="tm-client-chips">
-                      {u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)).map((c) => (
+                      {u.role === "employee" && !shell.clients.some((c) => u.clients.includes(c.id)) ? <span className="cc-faint">—</span> : u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)).map((c) => (
                         <span key={c.id} title={c.name} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: 8, background: c.color || "#5B47D6", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "default" }}>{c.initials}</span>
                       )) : <span className="cc-faint">All clients</span>}
                     </div></td>

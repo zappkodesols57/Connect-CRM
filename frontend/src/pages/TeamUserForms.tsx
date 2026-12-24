@@ -175,6 +175,7 @@ export function ResetPasswordModal({ user, onClose }: { user: TeamUser; onClose:
   const [serverError, setServerError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
   const invalid = passwordError(password);
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -183,13 +184,19 @@ export function ResetPasswordModal({ user, onClose }: { user: TeamUser; onClose:
     setPending(true);
     try {
       await api.updateUser(user.id, { password });
-      toast("Password updated");
-      onClose();
+      setDone(true);
     } catch (err) {
       setServerError((err as Error).message);
       setPending(false);
     }
   }
+  if (done) return (
+    <Modal title="Password updated" onClose={onClose} footer={<><span className="cc-spacer" /><button type="button" className="cc-btn cc-btn-primary" autoFocus onClick={onClose}>OK</button></>}>
+      <div className="cc-modal-body" role="status">
+        <p style={{ margin: 0 }}>The password for <b>{user.name}</b> (@{user.username}) was changed. The old password no longer works, so share the new one with them.</p>
+      </div>
+    </Modal>
+  );
   return (
     <Modal title={`Reset password · ${user.name}`} onClose={onClose}>
       <form onSubmit={save} className="cc-modal-body" noValidate>

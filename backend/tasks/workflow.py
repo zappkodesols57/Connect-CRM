@@ -202,7 +202,8 @@ def transition(task_id: int, user, action: str, *, note: str = "", assignees=Non
             _move(task, Stage.APPROVAL_1)
             task.save()
             _event(task, None, "auto", Stage.DONE, Stage.APPROVAL_1, "Sent for first approval")
-            notify(_first_approvers(task), task, "review", f"{who} submitted “{task.title}” for first approval", exclude=user)
+            approvers = [u for u in _first_approvers(task) if u.pk != user.pk] or _role_users(Role.MANAGER, Role.ADMIN)  # never nobody
+            notify(approvers, task, "review", f"{who} submitted “{task.title}” for first approval", exclude=user)
 
         elif action == "approve":
             to = Stage.APPROVAL_2 if frm == Stage.APPROVAL_1 else Stage.APPROVAL_3

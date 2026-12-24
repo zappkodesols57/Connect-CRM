@@ -6,7 +6,7 @@ import { toast } from "../components/Toast";
 import { Avatar, Avatars, ClientDot, ErrorBox, PlatformBadge, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
 import { ACTION_LABEL, CONTENT_TYPES, PIPELINE, PLATFORM, STAGE, STAGE_OWNER, UPLOAD_LIMIT_TEXT, stageLabel, typeLabel, visual, type Visual } from "../lib/constants";
-import { domain, duration, fmtDate, fmtDateTime, fromLocalInput, isLink, minutesBetween, monthLabel, safeUrl, toLocalInput } from "../lib/format";
+import { domain, duration, fmtDate, fmtDateTime, fromLocalInput, isLink, minutesBetween, monthLabel, plural, safeUrl, toLocalInput } from "../lib/format";
 import { ApiError, refreshAll } from "../lib/http";
 import type { Action, Media, Priority, TaskDetail, TaskEvent, TeamUser, TimePayload } from "../lib/types";
 import { CommentsPanel } from "./CommentsPanel";
@@ -23,6 +23,13 @@ const spanDaysHours = (ms: number) => {
   return d > 0 ? `${d}d${h > 0 ? ` ${h}h` : ""}` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 };
 
+/** "Overdue by 2 days", counted in calendar days */
+const overdueText = (iso: string) => {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(new Date()) - day(new Date(iso))) / 86400000);
+  return days < 1 ? "Overdue today" : `Overdue by ${plural(days, "day")}`;
+};
+
 const dueBadge = (task: TaskDetail) => {
   if (!task.dueAt) return null;
   const dueMs = new Date(task.dueAt).getTime();
@@ -36,7 +43,7 @@ const dueBadge = (task: TaskDetail) => {
   }
   const diff = dueMs - Date.now();
   return diff <= 0
-    ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` }
+    ? { cls: "tm-badge-red", text: overdueText(task.dueAt) }
     : { cls: "tm-badge-grey", text: `Due in ${spanDaysHours(diff)}` };
 };
 
@@ -46,7 +53,7 @@ const postBadge = (task: TaskDetail) => {
     return { cls: "tm-badge-green", text: `Posted ${fmtDateTime(task.postAt)}` };
   }
   const diff = new Date(task.postAt).getTime() - Date.now();
-  return diff <= 0 ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` } : null;
+  return diff <= 0 ? { cls: "tm-badge-red", text: overdueText(task.postAt) } : null;
 };
 
 export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) {

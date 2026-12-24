@@ -1135,3 +1135,7 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 .wk-found { color: inherit; text-decoration: none; }
 .wk-found:hover { background: var(--cc-surface-2); }
 .wk-more { margin: 4px 0 12px; }
+
+/* --- Import: rows to fix --- */
+.im-errors { display: block; }
+.im-errors ul { margin: 8px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; }
