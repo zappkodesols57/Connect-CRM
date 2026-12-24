@@ -105,6 +105,8 @@
 .cc-pb { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: #fff; font: 700 9px var(--cc-font); }
 .cc-pb-sm { width: 18px; height: 16px; font-size: 8.5px; }
 .cc-pb-md { width: 26px; height: 22px; font-size: 9.5px; border-radius: 5px; }
+.cc-pbs { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.cc-pb-more { background: #E4E7EC; color: #344054; }
 .cc-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .cc-avatar { flex: none; width: 28px; height: 28px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .cc-avatar-lg { width: 36px; height: 36px; font-size: 13px; }

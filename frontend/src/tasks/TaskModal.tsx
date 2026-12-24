@@ -437,6 +437,11 @@ function _EditableText({ id, value, editable, placeholder, maxLength, showSavedM
   );
 }
 
+/** What the next person has to do. The other stages already say it in `waitingOn` ("Manager to re-assign"). */
+const NEXT_STEP: Partial<Record<Visual, string>> = {
+  assigned: "to start work", working: "to finish and submit", client_approval: "to review",
+};
+
 function StageRow({ task }: { task: TaskDetail }) {
   const me = useMe();
   const v = visual(task);
@@ -447,7 +452,13 @@ function StageRow({ task }: { task: TaskDetail }) {
     <div className="tm-stage-row">
       <span className={`status-pill${task.stage === "posted" ? " is-posted" : ""}`} style={task.stage === "posted" ? undefined : { background: s.bg, color: s.fg, borderColor: s.bg }}>{stageLabel(v, me.role)}</span>
       {task.round > 1 && <span className="tm-round">Round {task.round} · rejected {task.round - 1}×</span>}
-      {task.stage !== "posted" && <span className="tm-waiting">{acts.length ? "Your turn" : `Waiting on ${task.waitingOn || "—"}`} · {duration(waitedMin)}</span>}
+      {task.stage !== "posted" && (
+        <span className={`tm-waiting${acts.length ? " is-you" : ""}`}>
+          <Icon name="clock" size={14} />
+          <span>{acts.length ? <b>Action required</b> : v.startsWith("approval_") ? <span title={task.waitingOn}>Awaiting approval from the designated approver</span> : <>Waiting for <b>{task.waitingOn || "the next person"}</b> {NEXT_STEP[v]}</>}</span>
+          <span className="tm-waiting-time" title={`In this stage since ${fmtDateTime(task.stageChangedAt)}`}>{waitedMin < 1 ? "just now" : `for ${duration(waitedMin)}`}</span>
+        </span>
+      )}
       {task.stage === "posted" && task.postedUrl && safeUrl(task.postedUrl) && <a className="tm-live-link" href={task.postedUrl} target="_blank" rel="noopener noreferrer">View live post <Icon name="external" size={13} /></a>}
     </div>
   );
