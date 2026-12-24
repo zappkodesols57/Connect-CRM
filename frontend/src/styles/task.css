@@ -23,7 +23,12 @@
 .tm-stage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tm-stage { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 8px; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .tm-round { font-size: 12px; font-weight: 600; color: #B42318; background: #FEF3F2; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
-.tm-waiting { font-size: 12.5px; color: var(--cc-muted); display: inline-flex; align-items: center; gap: 4px; }
+.tm-waiting { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 4px 12px; border: 1px solid #FEDF89; border-radius: 15px; background: #FFFAEB; font-size: 12.5px; color: #7A2E0E; }
+.tm-waiting .cc-ico { flex: none; }
+.tm-waiting b { font-weight: 600; }
+.tm-waiting-time { flex: none; padding-left: 8px; border-left: 1px solid #FEDF89; white-space: nowrap; }
+.tm-waiting.is-you { border-color: #C7D2FE; background: #EEF2FF; color: #3730A3; }
+.tm-waiting.is-you .tm-waiting-time { border-color: #C7D2FE; }
 
 .tm-action { border: 1px solid #C7D2FE; background: #F8F9FF; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .tm-action.is-danger { border-color: #FDA29B; background: #FFFBFA; }
