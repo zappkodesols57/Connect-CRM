@@ -80,12 +80,14 @@ export const api = {
   // team chat
   channels: () => request<Channel[]>("/chat/channels/"),
   openDm: (userId: number) => request<{ id: number }>("/chat/channels/", { body: { userId } }),
-  messages: (id: number, after?: string) => request<ChatMsg[]>(`/chat/channels/${id}/messages/`, { query: { after } }),
+  messages: (id: number) => request<ChatMsg[]>(`/chat/channels/${id}/messages/`),
   send: (id: number, body: string, file?: File | null) => {
     const f = new FormData();
     f.append("body", body);
     if (file) f.append("file", file);
     return request<ChatMsg>(`/chat/channels/${id}/messages/`, { body: f });
   },
+  editMessage: (id: number, body: string) => request<ChatMsg>(`/chat/messages/${id}/`, { method: "PATCH", body: { body } }),
+  deleteMessage: (id: number) => request(`/chat/messages/${id}/`, { method: "DELETE" }),
   markRead: (id: number) => request(`/chat/channels/${id}/read/`, { method: "POST" })
 };

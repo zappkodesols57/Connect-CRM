@@ -65,7 +65,7 @@ api = [
     path("chat/channels/<int:pk>/messages/", chat.messages),
     path("chat/channels/<int:pk>/read/", chat.mark_read),
     path("chat/attachments/<int:pk>/", chat.attachment),
-    path("chat/messages/<int:pk>/", chat.delete_message),
+    path("chat/messages/<int:pk>/", chat.message_item),
 ]
 
 urlpatterns = [path("admin/", admin.site.urls)] + [path(f"api/{p.pattern}", p.callback, name=p.name) for p in api]

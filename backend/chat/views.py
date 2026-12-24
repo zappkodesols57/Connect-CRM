@@ -1,4 +1,7 @@
 """Team chat (polling). Client users get 404 on every endpoint — they are completely excluded."""
+import re
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -18,6 +21,7 @@ from tasks.serial import iso
 from .models import ChatChannel, ChatMessage, ChatRead
 
 User = get_user_model()
+EDIT_WINDOW = timedelta(minutes=15)  # the same limit is in frontend/src/pages/ChatPage.tsx
 
 
 def visible_channels(user):
@@ -69,6 +73,25 @@ def channels(request):
     return Response(rows)
 
 
+def clean_body(value, has_file):
+    body = str(value or "").strip()
+    if not body and not has_file:
+        raise ValidationError({"body": "Write a message."})
+    if len(body) > 5000:
+        raise ValidationError({"body": "Message is too long."})
+    return body
+
+
+def set_mentions(m, actor, ids=()):
+    """Links the people mentioned in the text and notifies those who were not mentioned before."""
+    before = set(m.mentions.values_list("pk", flat=True))
+    unames = re.findall(r"@([A-Za-z0-9_.-]+)", m.body)
+    people = list(User.objects.filter(Q(pk__in=ids) | Q(username__in=unames)).exclude(profile__role=Role.CLIENT).exclude(pk=actor.pk).distinct())
+    m.mentions.set(people)
+    Notification.objects.bulk_create([Notification(user=u, kind="mention", text=f"{display_name(actor)} mentioned you in #{m.channel.name}")
+                                      for u in people if u.pk not in before])
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsInternal])
 def messages(request, pk):
@@ -82,23 +105,15 @@ def messages(request, pk):
             qs = qs.order_by("-created_at")[:100]
             qs = sorted(qs, key=lambda m: (m.created_at, m.pk))
         return Response([message_row(m) for m in qs])
-    body = str(request.data.get("body", "")).strip()
     f = request.FILES.get("file")
-    if not body and not f:
-        raise ValidationError({"body": "Write a message."})
-    if len(body) > 5000:
-        raise ValidationError({"body": "Message is too long."})
+    body = clean_body(request.data.get("body"), bool(f))
     m = ChatMessage(channel=ch, author=request.user, body=body)
     if f:
         _, name = check_upload(f)
         m.attachment, m.attachment_name = f, name
     m.save()
-    import re
     ids = [int(i) for i in (request.data.getlist("mentions") if hasattr(request.data, "getlist") else request.data.get("mentions") or [])]
-    unames = re.findall(r"@([A-Za-z0-9_.-]+)", body)
-    people = list(User.objects.filter(Q(pk__in=ids) | Q(username__in=unames)).exclude(profile__role=Role.CLIENT).exclude(pk=request.user.pk).distinct())
-    m.mentions.set(people)
-    Notification.objects.bulk_create([Notification(user=u, kind="mention", text=f"{display_name(request.user)} mentioned you in #{ch.name}") for u in people])
+    set_mentions(m, request.user, ids)
     ChatRead.objects.update_or_create(channel=ch, user=request.user, defaults={"last_read_at": timezone.now()})
     return Response(message_row(m), status=201)
 
@@ -120,11 +135,26 @@ def attachment(request, pk):
     return serve(m.attachment, m.attachment_name)
 
 
-@api_view(["DELETE"])
+@api_view(["PATCH", "DELETE"])
 @permission_classes([IsInternal])
-def delete_message(request, pk):
+def message_item(request, pk):
+    """PATCH: change the text of your own message (first 15 minutes). DELETE: remove it, with its file, for everyone."""
     m = get_object_or_404(ChatMessage.objects.filter(channel__in=visible_channels(request.user)), pk=pk)
+    if request.method == "PATCH":
+        if m.author_id != request.user.pk:
+            raise PermissionError("You can edit only your own messages.")
+        if timezone.now() - m.created_at > EDIT_WINDOW:
+            raise ValidationError({"body": "A message can be edited only in the first 15 minutes."})
+        body = clean_body(request.data.get("body"), bool(m.attachment))
+        if body != m.body:
+            m.body, m.edited_at = body, timezone.now()
+            m.save(update_fields=["body", "edited_at"])
+            set_mentions(m, request.user)
+        return Response(message_row(m))
     if m.author_id != request.user.pk and not is_staff_role(request.user):
         raise PermissionError("You can delete only your own messages.")
+    file = m.attachment
     m.delete()
+    if file:
+        file.delete(save=False)
     return Response(status=204)
