@@ -1,4 +1,4 @@
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -6,12 +6,13 @@ import { toast } from "../components/Toast";
 import { Avatar, ErrorBox, Skeleton } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
-import { ApiError, refreshAll } from "../lib/http";
+import { refreshAll } from "../lib/http";
 import { useData } from "../lib/useData";
-import type { Role, TeamUser } from "../lib/types";
+import type { TeamUser } from "../lib/types";
+import { DeleteUserModal, ResetPasswordModal, UserForm } from "./TeamUserForms";
 
 /**
- * Team: everyone sees the same page; only Admin can change it.
+ * Team: Admin and Manager see everyone; employees see only people on their own clients (no Admins). Only Admin can change it.
  * Roles: Admin, Manager, Employee, Client. An employee becomes a "First approver" with one checkbox —
  * they can then assign tasks and approve / reject (with reason or suggested changes) submitted work,
  * sending approved work on to the Manager and Admin, who send it to the client.
@@ -20,8 +21,9 @@ export default function TeamPage() {
   const me = useMe();
   const shell = useShell();
   const isAdmin = me.role === "admin";
-  const { data: users, error, reload } = useData(() => api.users(), []);
+  const { data: users, error, reload } = useData(() => api.users({ scope: "team" }), []);
   const { data: teams } = useData(() => api.teams(), []);
+  const { data: designations } = useData(() => api.designations(), []); // loaded with the page so Edit opens with values already filled in
   const [adding, setAdding] = useState(false);
   const [addingTeam, setAddingTeam] = useState(false);
   const [addingDes, setAddingDes] = useState(false);
@@ -32,13 +34,11 @@ export default function TeamPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [editing, setEditing] = useState<TeamUser | null>(null);
   const [pwUser, setPwUser] = useState<TeamUser | null>(null);
+  const [deleting, setDeleting] = useState<TeamUser | null>(null);
   const [newDes, setNewDes] = useState("");
+  const [newDesTeam, setNewDesTeam] = useState("");
   const [newTeam, setNewTeam] = useState("");
   const reloadTeams = () => refreshAll();
-
-  async function patch(u: TeamUser, body: Record<string, unknown>, done = "Saved") {
-    try { await api.updateUser(u.id, body); toast(done); refreshAll(); } catch (e) { toast((e as Error).message, "error"); }
-  }
 
   return (
     <>
@@ -59,6 +59,7 @@ export default function TeamPage() {
             <div className="cc-card ov-kpi"><span className="ov-kpi-n">{users.filter((u) => u.role === "admin" || u.role === "manager").length}</span><b>Approvers</b><small className="cc-muted">Admins &amp; Managers</small></div>
           </div>
         )}
+        <p className="cc-muted cc-small" style={{ margin: "0 0 14px" }}><b>First approver:</b> an employee who checks work first. They can assign tasks, approve work or send it back. Approved work then goes to a Manager and an Admin.</p>
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!users && !error && <Skeleton rows={6} />}
         {users && (
@@ -94,19 +95,19 @@ export default function TeamPage() {
                   (!roleFilter || u.role === roleFilter) &&
                   (!teamFilter || String(u.teamId ?? "") === teamFilter) &&
                   (!statusFilter || (statusFilter === "active" ? u.isActive : !u.isActive)) &&
-                  (!appliedSearch.trim() || u.name.toLowerCase().includes(appliedSearch.toLowerCase()) || (u.email || u.username).toLowerCase().includes(appliedSearch.toLowerCase()))
+                  (!appliedSearch.trim() || u.name.toLowerCase().includes(appliedSearch.toLowerCase()) || `${u.username} ${u.email}`.toLowerCase().includes(appliedSearch.toLowerCase()))
                 ).map((u) => (
                   <tr key={u.id}>
-                    <td><span className="tm-person-cell"><Avatar u={u} size={30} /><span><b>{u.name}</b><small className="cc-muted"> {u.email || u.username}</small></span></span></td>
+                    <td><span className="tm-person-cell"><Avatar u={u} size={30} /><span><b>{u.name}</b><small className="cc-muted"> @{u.username}</small></span></span></td>
                     <td><span className="cc-tag" style={u.role === "admin" ? { background: "#EEF2FF", color: "#5B47D6", fontWeight: 600 } : u.role === "manager" ? { background: "#ECFDF3", color: "#12A38A", fontWeight: 600 } : { background: "#F2F4F7", color: "#344054", fontWeight: 600 }}>{u.role}</span></td>
                     <td>{u.role === "employee" ? (u.designation ?? "—") : <span className="cc-faint">—</span>}</td>
                     <td>{u.role === "employee" ? (u.isFirstApprover ? "Yes" : "No") : <span className="cc-faint">{u.role === "client" ? "—" : "Always (approves 2nd / 3rd)"}</span>}</td>
                     <td><div className="tm-client-chips">
-                      {u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)).map((c) => (
+                      {u.role === "employee" && !shell.clients.some((c) => u.clients.includes(c.id)) ? <span className="cc-faint">—</span> : u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)).map((c) => (
                         <span key={c.id} title={c.name} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: 8, background: c.color || "#5B47D6", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "default" }}>{c.initials}</span>
                       )) : <span className="cc-faint">All clients</span>}
                     </div></td>
-                    {isAdmin && <td><div className="cc-row cc-gap-sm"><button type="button" className="cc-btn cc-btn-sm" onClick={() => setEditing(u)}>Edit</button><button type="button" className="cc-btn cc-btn-sm" onClick={() => setPwUser(u)}>Password</button>{u.id !== me.id && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => patch(u, { isActive: false }, "User deactivated")}>Deactivate</button>}</div></td>}
+                    {isAdmin && <td><div className="cc-row cc-gap-sm"><button type="button" className="cc-btn cc-btn-sm" onClick={() => setEditing(u)}>Edit</button><button type="button" className="cc-btn cc-btn-sm" onClick={() => setPwUser(u)}>Password</button>{u.id !== me.id && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => setDeleting(u)}>Delete</button>}</div></td>}
                   </tr>
                 ))}
               </tbody>
@@ -120,8 +121,9 @@ export default function TeamPage() {
             e.preventDefault();
             if (!newDes.trim()) return;
             try {
-              await api.addDesignation(newDes.trim());
+              await api.addDesignation(newDes.trim(), Number(newDesTeam) || null);
               setNewDes("");
+              setNewDesTeam("");
               setAddingDes(false);
               refreshAll();
               toast("Designation created");
@@ -129,6 +131,12 @@ export default function TeamPage() {
           }}>
             <label className="cc-field">Designation name
               <input className="cc-input" autoFocus required value={newDes} onChange={(e) => setNewDes(e.target.value)} placeholder="e.g. Motion Designer" />
+            </label>
+            <label className="cc-field">Team
+              <select className="cc-select" value={newDesTeam} onChange={(e) => setNewDesTeam(e.target.value)}>
+                <option value="">Any team</option>
+                {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
             </label>
             <div className="cc-modal-foot cc-modal-foot-inline">
               <button type="button" className="cc-btn" onClick={() => setAddingDes(false)}>Cancel</button>
@@ -160,193 +168,10 @@ export default function TeamPage() {
           </form>
         </Modal>
       )}
-      {adding && <AddUser onClose={() => setAdding(false)} />}
-      {editing && <EditUser user={editing} onClose={() => setEditing(null)} />}
-      {pwUser && <ResetPasswordModal user={pwUser} onSave={async (pw) => { await patch(pwUser, { password: pw }, "Password updated"); setPwUser(null); }} onClose={() => setPwUser(null)} />}
+      {adding && <UserForm users={users ?? []} designations={designations} teams={teams} onClose={() => setAdding(false)} />}
+      {editing && <UserForm user={editing} users={users ?? []} designations={designations} teams={teams} onClose={() => setEditing(null)} />}
+      {pwUser && <ResetPasswordModal user={pwUser} onClose={() => setPwUser(null)} />}
+      {deleting && <DeleteUserModal user={deleting} onClose={() => setDeleting(null)} />}
     </>
-  );
-}
-
-function AddUser({ onClose }: { onClose: () => void }) {
-  const { clients } = useShell();
-  const { data: designations } = useData(() => api.designations(), []);
-  const { data: teams } = useData(() => api.teams(), []);
-  const [role, setRole] = useState<Role>("employee");
-  const [firstApprover, setFirstApprover] = useState(false);
-  const [secondApprover, setSecondApprover] = useState(false);
-  const [thirdApprover, setThirdApprover] = useState(false);
-  const [canOnboardClient, setCanOnboardClient] = useState(false);
-  const [canAddCalendarHistory, setCanAddCalendarHistory] = useState(false);
-  const [error, submit, pending] = useActionState(async (_: string | null, f: FormData) => {
-    try {
-      await api.createUser({
-        name: f.get("name"), username: f.get("username"), email: f.get("email"), password: f.get("password"), role,
-        designationId: role === "employee" ? Number(f.get("designation")) || null : null,
-        teamId: role === "employee" ? Number(f.get("team")) || null : null,
-        isFirstApprover: role === "employee" && firstApprover,
-        isSecondApprover: role !== "client" && secondApprover,
-        isThirdApprover: role !== "client" && thirdApprover,
-        canOnboardClient: role !== "client" && canOnboardClient,
-        canAddCalendarHistory: role !== "client" && canAddCalendarHistory,
-        clientId: role === "client" ? Number(f.get("client")) : null,
-        clients: role === "employee" ? f.getAll("clients").map(Number) : undefined
-      });
-      toast("User added"); refreshAll(); onClose(); return null;
-    } catch (e) { return e instanceof ApiError && e.fields ? Object.values(e.fields).join(" ") : (e as Error).message; }
-  }, null);
-  return (
-    <Modal title="Add user" onClose={onClose}>
-      <form action={submit} className="cc-modal-body">
-        <div className="cc-form-grid">
-          <label className="cc-field">Full name<input className="cc-input" name="name" required /></label>
-          <label className="cc-field">Username<input className="cc-input" name="username" required autoComplete="off" /></label>
-          <label className="cc-field">Email<input className="cc-input" name="email" type="email" /></label>
-          <label className="cc-field">Temporary password<input className="cc-input" name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
-          <label className="cc-field">Role
-            <select className="cc-select" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              <option value="employee">Employee</option><option value="manager">Manager</option><option value="admin">Admin</option><option value="client">Client</option>
-            </select>
-          </label>
-          {role === "employee" && <label className="cc-field">Designation<select className="cc-select" name="designation"><option value="">—</option>{designations?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
-          {role === "employee" && <label className="cc-field">Team<select className="cc-select" name="team"><option value="">—</option>{teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-          {role === "client" && <label className="cc-field">Client<select className="cc-select" name="client">{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-        </div>
-        {role !== "client" && (
-          <fieldset className="tm-people"><legend>Permissions</legend>
-            {role === "employee" && <label className="tm-person"><input type="checkbox" checked={firstApprover} onChange={(e) => setFirstApprover(e.target.checked)} /><span>First approval</span></label>}
-            <label className="tm-person"><input type="checkbox" checked={secondApprover} onChange={(e) => setSecondApprover(e.target.checked)} /><span>Second approval</span></label>
-            <label className="tm-person"><input type="checkbox" checked={thirdApprover} onChange={(e) => setThirdApprover(e.target.checked)} /><span>Third approval</span></label>
-            <label className="tm-person"><input type="checkbox" checked={canOnboardClient} onChange={(e) => setCanOnboardClient(e.target.checked)} /><span>Can onboard client</span></label>
-            <label className="tm-person"><input type="checkbox" checked={canAddCalendarHistory} onChange={(e) => setCanAddCalendarHistory(e.target.checked)} /><span>Can add client calendar history</span></label>
-          </fieldset>
-        )}
-        {role === "employee" && (
-          <fieldset className="tm-people"><legend>Works on these clients</legend>
-            {clients.map((c) => <label key={c.id} className="tm-person"><input type="checkbox" name="clients" value={c.id} /><span>{c.name}</span></label>)}
-          </fieldset>
-        )}
-        {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
-        <div className="cc-modal-foot cc-modal-foot-inline"><button type="button" className="cc-btn" onClick={onClose}>Cancel</button><button className="cc-btn cc-btn-primary" disabled={pending}>{pending ? "Adding…" : "Add user"}</button></div>
-      </form>
-    </Modal>
-  );
-}
-
-function EditUser({ user, onClose }: { user: TeamUser; onClose: () => void }) {
-  const { clients } = useShell();
-  const { data: designations } = useData(() => api.designations(), []);
-  const { data: teams } = useData(() => api.teams(), []);
-  const [role, setRole] = useState<Role>(user.role ?? "employee");
-  const [designationId, setDesignationId] = useState<number | "">(user.designationId ?? "");
-  const [teamId, setTeamId] = useState<number | "">(user.teamId ?? "");
-  const [firstApprover, setFirstApprover] = useState(user.isFirstApprover);
-  const [secondApprover, setSecondApprover] = useState(user.isSecondApprover);
-  const [thirdApprover, setThirdApprover] = useState(user.isThirdApprover);
-  const [canOnboardClient, setCanOnboardClient] = useState(user.canOnboardClient);
-  const [canAddCalendarHistory, setCanAddCalendarHistory] = useState(user.canAddCalendarHistory);
-  const [userClients, setUserClients] = useState<number[]>(user.clients);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  const toggleClient = (cid: number) => setUserClients((p) => p.includes(cid) ? p.filter((x) => x !== cid) : [...p, cid]);
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    try {
-      await api.updateUser(user.id, {
-        role,
-        designationId: role === "employee" ? (designationId || null) : null,
-        teamId: role === "employee" ? (teamId || null) : null,
-        isFirstApprover: role === "employee" && firstApprover,
-        isSecondApprover: role !== "client" && secondApprover,
-        isThirdApprover: role !== "client" && thirdApprover,
-        canOnboardClient: role !== "client" && canOnboardClient,
-        canAddCalendarHistory: role !== "client" && canAddCalendarHistory,
-        clients: role === "employee" ? userClients : undefined,
-      });
-      toast("User updated");
-      refreshAll();
-      onClose();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <Modal title={`Edit ${user.name}`} onClose={onClose}>
-      <form onSubmit={save} className="cc-modal-body">
-        <div className="cc-form-grid">
-          <label className="cc-field">Role
-            <select className="cc-select" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              <option value="employee">Employee</option><option value="manager">Manager</option><option value="admin">Admin</option><option value="client">Client</option>
-            </select>
-          </label>
-          {role === "employee" && (
-            <label className="cc-field">Designation
-              <select className="cc-select" value={designationId} onChange={(e) => setDesignationId(e.target.value ? Number(e.target.value) : "")}>
-                <option value="">—</option>
-                {designations?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </label>
-          )}
-          {role === "employee" && (
-            <label className="cc-field">Team
-              <select className="cc-select" value={teamId} onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : "")}>
-                <option value="">—</option>
-                {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-        {role !== "client" && (
-          <fieldset className="tm-people"><legend>Permissions</legend>
-            {role === "employee" && <label className="tm-person"><input type="checkbox" checked={firstApprover} onChange={(e) => setFirstApprover(e.target.checked)} /><span>First approval</span></label>}
-            <label className="tm-person"><input type="checkbox" checked={secondApprover} onChange={(e) => setSecondApprover(e.target.checked)} /><span>Second approval</span></label>
-            <label className="tm-person"><input type="checkbox" checked={thirdApprover} onChange={(e) => setThirdApprover(e.target.checked)} /><span>Third approval</span></label>
-            <label className="tm-person"><input type="checkbox" checked={canOnboardClient} onChange={(e) => setCanOnboardClient(e.target.checked)} /><span>Can onboard client</span></label>
-            <label className="tm-person"><input type="checkbox" checked={canAddCalendarHistory} onChange={(e) => setCanAddCalendarHistory(e.target.checked)} /><span>Can add client calendar history</span></label>
-          </fieldset>
-        )}
-        {role === "employee" && (
-          <fieldset className="tm-people"><legend>Works on these clients</legend>
-            {clients.map((c) => <label key={c.id} className="tm-person"><input type="checkbox" checked={userClients.includes(c.id)} onChange={() => toggleClient(c.id)} /><span>{c.name}</span></label>)}
-          </fieldset>
-        )}
-        {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
-        <div className="cc-modal-foot cc-modal-foot-inline">
-          <button type="button" className="cc-btn" onClick={onClose}>Cancel</button>
-          <button className="cc-btn cc-btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function ResetPasswordModal({ user, onSave, onClose }: { user: TeamUser; onSave: (pw: string) => Promise<void>; onClose: () => void }) {
-  const [pw, setPw] = useState("");
-  const [show, setShow] = useState(false);
-  const [pending, setPending] = useState(false);
-  return (
-    <Modal title={`Reset password · ${user.name}`} onClose={onClose} footer={
-      <>
-        <button type="button" className="cc-btn cc-btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="button" className="cc-btn cc-btn-primary" disabled={pw.length < 8 || pending} onClick={async () => { setPending(true); try { await onSave(pw); } finally { setPending(false); } }}>
-          {pending ? "Updating…" : "Update password"}
-        </button>
-      </>
-    }>
-      <div className="cc-modal-body">
-        <label className="cc-field">New password (min 8 characters)
-          <div className="lg-pw">
-            <input className="cc-input" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Enter new password" autoFocus />
-            <button type="button" onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
-          </div>
-        </label>
-      </div>
-    </Modal>
   );
 }

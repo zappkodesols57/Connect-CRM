@@ -7,6 +7,7 @@ from accounts import views as acc
 from chat import views as chat
 from clients import views as cl
 from tasks import views as tk
+from tasks.search import search
 
 api = [
     # auth & users
@@ -52,6 +53,8 @@ api = [
     path("queues/<str:name>/", tk.queue),
     path("dashboard/", tk.dashboard),
     path("counts/", tk.quick_counts),
+    path("live/", tk.live),
+    path("search/", search),
     path("notifications/", tk.notifications),
     path("notifications/read/", tk.notifications_read),
     # client portal
@@ -62,7 +65,8 @@ api = [
     path("chat/channels/<int:pk>/messages/", chat.messages),
     path("chat/channels/<int:pk>/read/", chat.mark_read),
     path("chat/attachments/<int:pk>/", chat.attachment),
-    path("chat/messages/<int:pk>/", chat.delete_message),
+    path("chat/messages/<int:pk>/", chat.message_item),
+    path("chat/messages/<int:pk>/react/", chat.react),
 ]
 
 urlpatterns = [path("admin/", admin.site.urls)] + [path(f"api/{p.pattern}", p.callback, name=p.name) for p in api]

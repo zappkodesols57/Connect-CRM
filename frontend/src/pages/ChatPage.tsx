@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { toast } from "../components/Toast";
 import { Avatar, Empty, Skeleton } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
+import { UPLOAD_LIMIT_TEXT } from "../lib/constants";
 import { ago, fmtDate } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { ChatMsg, TeamUser } from "../lib/types";
+
+const EDIT_MS = 15 * 60 * 1000; // the server has the same limit (backend/chat/views.py)
 
 /** Team chat — Admin, Manager and Employees only. Clients are completely excluded (API answers 404). */
 export default function ChatPage() {
@@ -15,12 +20,22 @@ export default function ChatPage() {
   const { data: channels, reload } = useData(() => api.channels(), []);
   const { data: teamUsersData } = useData(() => api.users(), []);
   const teamUsers = teamUsersData ?? [];
-  const [active, setActive] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  const wanted = Number(params.get("channel")) || null; // opened from a search result
+  const wantedClient = Number(params.get("client")) || null; // opened from a client page
+  const [active, setActive] = useState<number | null>(wanted);
+  useEffect(() => { if (wanted) setActive(wanted); }, [wanted]);
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
   const { clients } = useShell();
   const [users, setUsers] = useState<TeamUser[]>([]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const sendLock = useRef(false); // blocks a 2nd click / Enter before React re-renders the disabled button
+  const [editing, setEditing] = useState<{ msg: ChatMsg; draft: string } | null>(null); // draft = unsent text to put back afterwards
+  const [deleting, setDeleting] = useState<ChatMsg | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const changes = useRef(0); // goes up on every send / edit / delete, so an older poll answer can't undo it on screen
   const [showEmoji, setShowEmoji] = useState(false);
   const [menuId, setMenuId] = useState<number | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -36,7 +51,6 @@ export default function ChatPage() {
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", onKey); };
   }, [menuId, showEmoji]);
-  const [reactions, setReactions] = useState<Record<number, Record<string, number>>>({});
   const [emojiTab, setEmojiTab] = useState<"all" | "emoji" | "stickers">("all");
   const [emojiSearch, setEmojiSearch] = useState("");
   const EMOJI_LIST = [
@@ -50,16 +64,16 @@ export default function ChatPage() {
     { em: "🥳", k: "party" }, { em: "📌", k: "pin" }, { em: "📈", k: "growth chart" },
   ];
   const STICKERS = ["🎉 Celebrate!", "🚀 Shipped!", "✅ Approved!", "🔥 On Fire!", "💡 Great Idea!", "👏 Well Done!"];
-  const REACT_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉"];
-  const toggleReact = (msgId: number, em: string) => {
-    setReactions((prev) => {
-      const cur = prev[msgId] ?? {};
-      const next = { ...cur, [em]: cur[em] ? 0 : 1 };
-      if (!next[em]) delete next[em];
-      return { ...prev, [msgId]: next };
-    });
+  const REACT_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉"]; // the server accepts the same list (backend/chat/views.py)
+  async function toggleReact(m: ChatMsg, em: string) {
     setMenuId(null);
-  };
+    changes.current++;
+    try {
+      const saved = await api.react(m.id, em, !m.reactions.some((r) => r.emoji === em && r.mine));
+      setMsgs((x) => x?.map((y) => (y.id === saved.id ? saved : y)) ?? null);
+    } catch (e) { toast((e as Error).message, "error"); }
+    finally { changes.current++; }
+  }
   useEffect(() => {
     api.users().then((list) => setUsers(list.filter((u) => u.isActive && u.role !== "client"))).catch(() => {});
   }, []);
@@ -76,34 +90,80 @@ export default function ChatPage() {
   const pickMention = (insert: string) => {
     setText((prev) => prev.replace(/([@#][^\s@#]*)$/, insert));
   };
-  const [showList, setShowList] = useState(true);
+  const [showList, setShowList] = useState(!wanted && !wantedClient);
   const list = useRef<HTMLDivElement>(null);
   const current = channels?.find((c) => c.id === active) ?? null;
 
-  useEffect(() => { if (!active && channels?.length) setActive(channels[0].id); }, [channels, active]);
+  useEffect(() => {
+    if (!active && channels?.length) setActive((channels.find((c) => wantedClient && c.clientId === wantedClient) ?? channels[0]).id);
+  }, [channels, active, wantedClient]);
   useEffect(() => {
     if (!active) return;
     let live = true;
     setMsgs(null);
+    setEditing((e) => { if (e) setText(e.draft); return null; });
     api.messages(active).then((m) => { if (live) { setMsgs(m); api.markRead(active).then(reload); } });
     const poll = setInterval(async () => {
-      const last = msgsRef.current?.[msgsRef.current.length - 1]?.createdAt;
-      const fresh = await api.messages(active, last).catch(() => []);
-      if (live && fresh.length) { setMsgs((m) => [...(m ?? []), ...fresh.filter((f) => !m?.some((x) => x.id === f.id))]); api.markRead(active); }
+      // The whole list, not only newer messages: others' edits and deletes must show up too
+      const before = changes.current;
+      const fresh = await api.messages(active).catch(() => null);
+      if (!live || !fresh || before !== changes.current) return;
+      const isNew = fresh.length > 0 && fresh[fresh.length - 1].id > (msgsRef.current?.[msgsRef.current.length - 1]?.id ?? 0);
+      setMsgs(fresh);
+      if (isNew) api.markRead(active);
     }, 5000);
     return () => { live = false; clearInterval(poll); };
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   const msgsRef = useRef(msgs);
   msgsRef.current = msgs;
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs?.length]);
+  const newest = msgs?.[msgs.length - 1]?.id ?? 0;
+  const newestSeen = useRef(0);
+  useEffect(() => {
+    if (newest > newestSeen.current || !newest) list.current?.scrollTo({ top: list.current.scrollHeight }); // not after a delete
+    newestSeen.current = newest;
+  }, [newest]);
 
   async function send() {
-    if (!active || (!text.trim() && !file)) return;
+    if (!active || sendLock.current || (!text.trim() && !file && !editing?.msg.attachment)) return;
+    sendLock.current = true;
+    setSending(true);
+    changes.current++;
     try {
+      if (editing) {
+        const m = await api.editMessage(editing.msg.id, text.trim());
+        setMsgs((x) => x?.map((y) => (y.id === m.id ? m : y)) ?? null);
+        stopEditing();
+        return;
+      }
       const m = await api.send(active, text.trim(), file);
-      setMsgs((x) => [...(x ?? []), m]);
+      setMsgs((x) => (x?.some((y) => y.id === m.id) ? x : [...(x ?? []), m])); // the poll may have added it already
       setText(""); setFile(null);
     } catch (e) { toast((e as Error).message, "error"); }
+    finally { changes.current++; sendLock.current = false; setSending(false); }
+  }
+
+  function startEditing(m: ChatMsg) {
+    setEditing((e) => ({ msg: m, draft: e ? e.draft : text }));
+    setText(m.body);
+    setMenuId(null);
+    document.getElementById("ch-text")?.focus();
+  }
+  function stopEditing() {
+    if (editing) setText(editing.draft);
+    setEditing(null);
+  }
+
+  async function remove() {
+    if (!deleting) return;
+    setRemoving(true);
+    changes.current++;
+    try {
+      await api.deleteMessage(deleting.id);
+      setMsgs((x) => x?.filter((y) => y.id !== deleting.id) ?? null);
+      if (editing?.msg.id === deleting.id) stopEditing();
+      setDeleting(null);
+    } catch (e) { toast((e as Error).message, "error"); }
+    finally { changes.current++; setRemoving(false); }
   }
 
   return (
@@ -129,7 +189,7 @@ export default function ChatPage() {
             })}
             {teamUsers.filter((u) => u.id !== me.id).length > 0 && (
               <div>
-                <h3>Direct messages</h3>
+                <h3>People</h3>
                 {teamUsers.filter((u) => u.id !== me.id).map((u) => (
                   <button key={u.id} type="button" className="ch-channel" onClick={async () => {
                     try {
@@ -156,13 +216,13 @@ export default function ChatPage() {
                 const newDay = i === 0 || msgs[i - 1].createdAt.slice(0, 10) !== m.createdAt.slice(0, 10);
                 return (
                   <div key={m.id}>
-                    {newDay && <div className="tm-sys">{fmtDate(m.createdAt, { weekday: "short", day: "numeric", month: "short" })}</div>}
+                    {newDay && <div className="tm-sys">{fmtDate(m.createdAt)}</div>}
                     <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`} style={{ position: "relative" }}>
                       {m.author && <Avatar u={m.author} size={30} />}
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="ch-bubble">
                         <div className="tm-c-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <b>{m.author?.name ?? "System"}</b>
-                          <span>{ago(m.createdAt)}</span>
+                          <span>{ago(m.createdAt)}{m.edited && " · edited"}</span>
                           <button type="button" data-chat-menu className="cc-link-btn" style={{ marginLeft: 6, fontSize: 15, fontWeight: 700, color: "#667085", padding: "0 6px" }} aria-label="Message actions" onClick={(e) => {
                             if (menuId === m.id) { setMenuId(null); return; }
                             const r = e.currentTarget.getBoundingClientRect();
@@ -172,10 +232,10 @@ export default function ChatPage() {
                         </div>
                         <div className="tm-c-text">{m.body}</div>
                         {m.attachment && <a className="tm-c-file" href={m.attachment.url} target="_blank" rel="noopener noreferrer"><i>FILE</i>{m.attachment.name}</a>}
-                        {reactions[m.id] && Object.keys(reactions[m.id]).length > 0 && (
+                        {m.reactions.length > 0 && (
                           <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
-                            {Object.entries(reactions[m.id]).map(([em, cnt]) => (
-                              <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: "1px solid #EAECF0", background: "#EEF2FF", borderRadius: 999, padding: "1px 7px", fontSize: 12, cursor: "pointer" }}>{em} {cnt}</button>
+                            {m.reactions.map((r) => (
+                              <button key={r.emoji} type="button" aria-pressed={r.mine} title={r.names.join(", ")} onClick={() => toggleReact(m, r.emoji)} style={{ border: `1px solid ${r.mine ? "#5B47D6" : "#EAECF0"}`, background: r.mine ? "#EEF2FF" : "#fff", borderRadius: 999, padding: "1px 7px", fontSize: 12, cursor: "pointer" }}>{r.emoji} {r.count}</button>
                             ))}
                           </div>
                         )}
@@ -183,16 +243,16 @@ export default function ChatPage() {
                           <div data-chat-menu className="cc-card" style={{ position: "fixed", left: menuPos.left, top: menuPos.top, zIndex: 100, padding: 6, minWidth: 170, boxShadow: "0 12px 24px -6px rgba(16,24,40,.18)" }}>
                             <div style={{ display: "flex", gap: 4, padding: "4px 6px 6px", borderBottom: "1px solid #EAECF0", marginBottom: 4 }}>
                               {REACT_EMOJIS.map((em) => (
-                                <button key={em} type="button" onClick={() => toggleReact(m.id, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
+                                <button key={em} type="button" aria-label={`React ${em}`} onClick={() => toggleReact(m, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
                               ))}
                             </div>
                             <button type="button" className="cc-menu-item" onClick={() => { setText((t) => `${t ? t + " " : ""}@${m.author?.name ?? "User"} `); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Reply</button>
-                            {m.author?.id === me.id && (Date.now() - new Date(m.createdAt).getTime() <= 15 * 60 * 1000) && (
-                              <button type="button" className="cc-menu-item" onClick={() => { setText(m.body); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Edit</button>
+                            {m.author?.id === me.id && (Date.now() - new Date(m.createdAt).getTime() <= EDIT_MS) && (
+                              <button type="button" className="cc-menu-item" onClick={() => startEditing(m)}>Edit</button>
                             )}
                             <button type="button" className="cc-menu-item" onClick={() => { navigator.clipboard?.writeText(m.body); setMenuId(null); }}>Copy</button>
                             {m.author?.id === me.id && (
-                              <button type="button" className="cc-menu-item" style={{ color: "#B42318" }} onClick={() => { setMsgs((prev) => prev?.filter((x) => x.id !== m.id) ?? null); setMenuId(null); }}>Delete</button>
+                              <button type="button" className="cc-menu-item" style={{ color: "#B42318" }} onClick={() => { setDeleting(m); setMenuId(null); }}>Delete</button>
                             )}
                           </div>
                         )}
@@ -213,6 +273,9 @@ export default function ChatPage() {
                   ))}
                 </div>
               )}
+              {editing && (
+                <div className="ch-editing" role="status"><Icon name="edit" size={14} /><span>Editing your message</span><button type="button" className="cc-link-btn" onClick={stopEditing}>Cancel</button></div>
+              )}
               <label className="cc-sr-only" htmlFor="ch-text">Message</label>
               <textarea id="ch-text" rows={1} value={text} placeholder={current ? `Message ${current.kind === "dm" ? current.name : "#" + current.name}` : ""}
                 style={{ minHeight: 34, maxHeight: 140, resize: "none", overflowY: "auto", padding: "6px 4px" }}
@@ -222,15 +285,17 @@ export default function ChatPage() {
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
                 }}
                 onKeyDown={(e) => {
+                  if (e.key === "Escape" && editing) { stopEditing(); return; }
                   if (e.key === "Tab" && mentionItems.length > 0) { e.preventDefault(); pickMention(mentionItems[0].insert); return; }
                   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (mentionItems.length > 0) pickMention(mentionItems[0].insert); else send(); }
                 }} />
               <div className="tm-composer-bar">
-                <label className="cc-icon-btn cc-ghost" aria-label="Attach file"><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+                {!editing && <label className="cc-icon-btn cc-ghost" aria-label={`Attach file. ${UPLOAD_LIMIT_TEXT}`} title={UPLOAD_LIMIT_TEXT}><Icon name="clip" size={16} /><input type="file" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>}
                 <button type="button" data-emoji-menu className="cc-icon-btn cc-ghost" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
-                {file && <span className="cc-tag">{file.name}<button aria-label="Remove file" onClick={() => setFile(null)}>×</button></span>}
+                {file && !editing && <span className="cc-tag">{file.name}<button aria-label="Remove file" onClick={() => setFile(null)}>×</button></span>}
+                {!file && !editing && <small className="cc-muted">{UPLOAD_LIMIT_TEXT}</small>}
                 <span className="cc-spacer" />
-                <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={!text.trim() && !file} onClick={send}><Icon name="send" size={14} />Send</button>
+                <button className="cc-btn cc-btn-primary cc-btn-sm" disabled={sending || (!text.trim() && !(editing ? editing.msg.attachment : file))} onClick={send}><Icon name={editing ? "check" : "send"} size={14} />{editing ? (sending ? "Saving…" : "Save") : sending ? "Sending…" : "Send"}</button>
               </div>
               {showEmoji && (
                 <div data-emoji-menu className="cc-card" style={{ position: "absolute", bottom: "100%", left: 8, marginBottom: 8, width: 320, zIndex: 40, padding: 12, boxShadow: "0 16px 32px -8px rgba(16,24,40,.22)" }}>
@@ -266,6 +331,16 @@ export default function ChatPage() {
           </section>
         </div>
       </div>
+      {deleting && (
+        <Modal title="Delete this message?" onClose={() => setDeleting(null)} footer={
+          <>
+            <button type="button" className="cc-btn" onClick={() => setDeleting(null)}>Cancel</button>
+            <button type="button" className="cc-btn cc-btn-danger-solid" disabled={removing} onClick={remove}>{removing ? "Deleting…" : "Delete"}</button>
+          </>
+        }>
+          <div className="cc-modal-body"><p style={{ margin: 0 }}>It will be deleted for everyone{deleting.attachment ? ", together with its file" : ""}. This can’t be undone.</p></div>
+        </Modal>
+      )}
     </>
   );
 }

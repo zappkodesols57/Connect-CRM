@@ -5,8 +5,8 @@ import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
 import { Avatar, Avatars, ClientDot, ErrorBox, PlatformBadge, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
-import { ACTION_LABEL, CONTENT_TYPES, NEXT_LABEL, PIPELINE, PLATFORM, STAGE, STAGE_OWNER, stageLabel, typeLabel, visual, type Visual } from "../lib/constants";
-import { domain, duration, fmtDate, fmtDateTime, fromLocalInput, minutesBetween, monthLabel, safeUrl, toLocalInput } from "../lib/format";
+import { ACTION_LABEL, CONTENT_TYPES, PIPELINE, PLATFORM, STAGE, STAGE_OWNER, UPLOAD_LIMIT_TEXT, stageLabel, typeLabel, visual, type Visual } from "../lib/constants";
+import { domain, duration, fmtDate, fmtDateTime, fromLocalInput, isLink, minutesBetween, monthLabel, plural, safeUrl, toLocalInput } from "../lib/format";
 import { ApiError, refreshAll } from "../lib/http";
 import type { Action, Media, Priority, TaskDetail, TaskEvent, TeamUser, TimePayload } from "../lib/types";
 import { CommentsPanel } from "./CommentsPanel";
@@ -23,6 +23,13 @@ const spanDaysHours = (ms: number) => {
   return d > 0 ? `${d}d${h > 0 ? ` ${h}h` : ""}` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 };
 
+/** "Overdue by 2 days", counted in calendar days */
+const overdueText = (iso: string) => {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(new Date()) - day(new Date(iso))) / 86400000);
+  return days < 1 ? "Overdue today" : `Overdue by ${plural(days, "day")}`;
+};
+
 const dueBadge = (task: TaskDetail) => {
   if (!task.dueAt) return null;
   const dueMs = new Date(task.dueAt).getTime();
@@ -36,7 +43,7 @@ const dueBadge = (task: TaskDetail) => {
   }
   const diff = dueMs - Date.now();
   return diff <= 0
-    ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` }
+    ? { cls: "tm-badge-red", text: overdueText(task.dueAt) }
     : { cls: "tm-badge-grey", text: `Due in ${spanDaysHours(diff)}` };
 };
 
@@ -46,7 +53,7 @@ const postBadge = (task: TaskDetail) => {
     return { cls: "tm-badge-green", text: `Posted ${fmtDateTime(task.postAt)}` };
   }
   const diff = new Date(task.postAt).getTime() - Date.now();
-  return diff <= 0 ? { cls: "tm-badge-red", text: `Overdue by ${spanDaysHours(diff)}` } : null;
+  return diff <= 0 ? { cls: "tm-badge-red", text: overdueText(task.postAt) } : null;
 };
 
 export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) {
@@ -59,11 +66,14 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
   const [draftDesc, setDraftDesc] = useState("");
   const [draftCap, setDraftCap] = useState("");
   const [savingAll, setSavingAll] = useState(false);
+  const synced = useRef({ desc: "", cap: "" });
   useEffect(() => {
-    if (task) {
-      setDraftDesc(task.description ?? "");
-      setDraftCap(task.caption ?? "");
-    }
+    if (!task) return;
+    const before = synced.current;
+    synced.current = { desc: task.description ?? "", cap: task.caption ?? "" };
+    // A live update must not wipe what this person is typing: only untouched text follows the server
+    setDraftDesc((d) => (d === before.desc ? task.description ?? "" : d));
+    setDraftCap((c) => (c === before.cap ? task.caption ?? "" : c));
   }, [task?.id, task?.description, task?.caption]);
   const textDirty = !!task && (draftDesc !== (task.description ?? "") || draftCap !== (task.caption ?? ""));
   const capOver = draftCap.length > 2200;
@@ -112,7 +122,12 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
       setError(e instanceof ApiError && e.status === 404 ? "This task doesn’t exist or you don’t have access to it." : (e as Error).message);
     }
   }, [id, internal]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener("cc:data", load); // someone else moved or changed the task
+    return () => window.removeEventListener("cc:data", load);
+  }, [load]);
+  useEffect(() => { if (panel && task && !task.allowedActions.includes(panel)) setPanel(null); }, [task, panel]);
 
   // dialog behaviour: focus, Esc, focus trap
   useEffect(() => {
@@ -139,9 +154,29 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
     catch (e) { toast((e as Error).message, "error"); return false; }
   }
 
+  const [starting, setStarting] = useState(false);
+  /** Start work happens at once and opens the submit box; every other step opens its form first. */
+  async function choose(a: Action | null) {
+    if (a !== "start" || !task) return setPanel(a);
+    if (starting) return;
+    setStarting(true);
+    try {
+      const t = await api.transition(id, "start", { expectedStage: task.stage });
+      toast("Started");
+      updated(t);
+      if (t.allowedActions.includes("submit")) setPanel("submit");
+    } catch (e) {
+      toast((e as Error).message, "error");
+      load();
+    } finally {
+      setStarting(false);
+    }
+  }
+
   const canEditAll = !!task && internal && (me.role === "admin" || me.role === "manager" || me.isFirstApprover);
   const isAssignee = !!task?.assignees.some((a) => a.id === me.id);
-  const canEditText = canEditAll || isAssignee;
+  const canEditText = !!task?.canEditText; // designers read the brief and caption, they don't edit them
+  const canAddRefs = canEditAll || isAssignee;
 
   return (
     <div className="cc-modal-overlay tm-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -154,7 +189,7 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
                 {internal ? <Link to={`/clients/${task.client.id}`} className="tm-crumb-client" onClick={onClose}><b>{task.client.name}</b></Link> : <b className="tm-crumb-client">{task.client.name}</b>}
                 <span className="tm-hide-sm">/</span>
                 <span className="tm-hide-sm">{internal ? <Link to={`/clients/${task.client.id}/calendar/${task.date.slice(0, 7)}`} onClick={onClose}>{monthLabel(task.date.slice(0, 7))}</Link> : <span>{monthLabel(task.date.slice(0, 7))}</span>}</span>
-                <span>/</span><span>{fmtDate(task.date, { day: "numeric", month: "short" })}</span>
+                <span>/</span><span>{fmtDate(task.date)}</span>
               </>
             ) : <span>Loading…</span>}
           </div>
@@ -202,8 +237,9 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
 
               <InlineTitle task={task} editable={canEditAll} onSave={(title) => save({ title })} />
 
-              <StageRow task={task} panel={panel} setPanel={setPanel} />
-              <StageStepper task={task} panel={panel} setPanel={setPanel} />
+              <StageRow task={task} />
+              <StageStepper task={task} panel={panel} setPanel={choose} />
+              <StageActions task={task} panel={panel} setPanel={choose} busy={starting} />
               {panel && <ActionPanel task={task} action={panel} onDone={updated} onCancel={() => setPanel(null)} onConflict={load} />}
 
               <Fields task={task} time={time} canEdit={canEditAll} isAssignee={isAssignee} internal={internal} onSave={save} onTime={setTime} />
@@ -234,9 +270,7 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
                       placeholder="Write a caption…"
                       onChange={(e) => setDraftCap(e.target.value)}
                     />
-                    <div className="tm-edit-meta" style={{ marginTop: 4 }}>
-                      <span className={`tm-char-count${capOver ? " is-over" : ""}`}>{draftCap.length} / 2200</span>
-                    </div>
+                    {capOver && <div className="tm-error-msg" role="alert">Caption is too long ({draftCap.length} of 2200 characters).</div>}
                   </>
                 ) : (
                   <div className="tm-desc field">{task.caption ? <p className="tm-pre">{task.caption}</p> : <span className="cc-faint">Nothing added.</span>}</div>
@@ -254,8 +288,8 @@ export function TaskModal({ id, onClose }: { id: number; onClose: () => void }) 
                 </Section>
               )}
 
-              {internal && <Links task={task} canEdit={canEditText} onChange={load} />}
-              {internal && <MediaSection task={task} canEdit={canEditText} onChange={load} />}
+              {internal && <Links task={task} canEdit={canAddRefs} onChange={load} />}
+              {internal && <MediaSection task={task} canEdit={canAddRefs} onChange={load} />}
               <Deliverables task={task} />
               {task.feedback.length > 0 && <FeedbackSection task={task} />}
               {internal && <Timeline task={task} events={events} />}
@@ -403,7 +437,7 @@ function _EditableText({ id, value, editable, placeholder, maxLength, showSavedM
   );
 }
 
-function StageRow({ task, panel, setPanel }: { task: TaskDetail; panel: Action | null; setPanel: (a: Action | null) => void }) {
+function StageRow({ task }: { task: TaskDetail }) {
   const me = useMe();
   const v = visual(task);
   const s = STAGE[v];
@@ -415,11 +449,18 @@ function StageRow({ task, panel, setPanel }: { task: TaskDetail; panel: Action |
       {task.round > 1 && <span className="tm-round">Round {task.round} · rejected {task.round - 1}×</span>}
       {task.stage !== "posted" && <span className="tm-waiting">{acts.length ? "Your turn" : `Waiting on ${task.waitingOn || "—"}`} · {duration(waitedMin)}</span>}
       {task.stage === "posted" && task.postedUrl && safeUrl(task.postedUrl) && <a className="tm-live-link" href={task.postedUrl} target="_blank" rel="noopener noreferrer">View live post <Icon name="external" size={13} /></a>}
-      <span className="cc-spacer" />
-      {acts.map((a) => {
+    </div>
+  );
+}
+
+/** What this person can do now, right below the pipeline. */
+function StageActions({ task, panel, setPanel, busy }: { task: TaskDetail; panel: Action | null; setPanel: (a: Action | null) => void; busy: boolean }) {
+  if (!task.allowedActions.length) return null;
+  return (
+    <div className="tm-stage-actions">
+      {task.allowedActions.map((a) => {
         const danger = a === "reject" || a === "client_changes";
-        const label = a === "approve" ? NEXT_LABEL[task.stage] ?? "Approve" : ACTION_LABEL[a];
-        return <button key={a} className={`cc-btn ${danger ? "cc-btn-danger" : a === "approve" || a === "send_to_client" || a === "client_approve" ? "cc-btn-success" : "cc-btn-primary"}`} aria-pressed={panel === a} onClick={() => setPanel(panel === a ? null : a)}>{label}</button>;
+        return <button key={a} className={`cc-btn ${danger ? "cc-btn-danger" : a === "approve" || a === "send_to_client" || a === "client_approve" ? "cc-btn-success" : "cc-btn-primary"}`} aria-pressed={panel === a} disabled={busy} onClick={() => setPanel(panel === a ? null : a)}>{a === "start" && busy ? "Starting…" : ACTION_LABEL[a]}</button>;
       })}
     </div>
   );
@@ -494,6 +535,10 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
   useEffect(() => { if (assign) api.users({ role: "employee" }).then(setPeople, () => setPeople([])); }, [assign]);
   const dueErr = assign && due && new Date(due) >= new Date(task.postAt) ? `Due date must be before the post date (${fmtDateTime(task.postAt)}).` : null;
 
+  const linkList = links.split(/\s+/).filter(Boolean);
+  const badLink = linkList.find((l) => !isLink(l));
+  const linkErr = badLink ? `“${badLink.slice(0, 60)}” is not a valid link. Start with http:// or https://` : null;
+
   async function upload(list: FileList | null) {
     if (!list) return;
     setUploading(true);
@@ -507,7 +552,7 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
     if (needNote && !note.trim()) return setErr("Please write what needs to change.");
     if (assign && !assignees.length) return setErr("Choose at least one person.");
     if (dueErr) return setErr(dueErr);
-    const linkList = links.split(/\s+/).map((x) => x.trim()).filter(Boolean);
+    if (action === "submit" && linkErr) return; // shown under the field
     if (action === "submit" && !files.length && !linkList.length) return setErr("Attach at least one file or link with your work.");
     setBusy(true);
     try {
@@ -527,12 +572,12 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
     }
   }
 
-  const simple = action === "start" || action === "approve" || action === "send_to_client" || action === "client_approve";
+  const simple = action === "approve" || action === "send_to_client" || action === "client_approve";
   const members = people?.filter((p) => p.clients.includes(task.client.id) || assignees.includes(p.id)) ?? [];
   const others = people?.filter((p) => !members.includes(p)) ?? [];
   return (
-    <div className={`tm-action${needNote ? " is-danger" : ""}`} role="group" aria-label={ACTION_LABEL[action]}>
-      <h3>{action === "approve" ? NEXT_LABEL[task.stage] ?? "Approve" : ACTION_LABEL[action]}{action === "reassign" && <span className="cc-muted"> — keep, change or add people</span>}</h3>
+    <div className={`tm-action${needNote ? " is-danger" : ""}${action === "submit" ? " is-compact" : ""}`} role="group" aria-label={ACTION_LABEL[action]}>
+      <h3>{ACTION_LABEL[action]}{action === "reassign" && <span className="cc-muted"> — keep, change or add people</span>}</h3>
       {assign && (
         <>
           <fieldset className="tm-people"><legend>Assignees</legend>
@@ -553,17 +598,19 @@ function ActionPanel({ task, action, onDone, onCancel, onConflict }: { task: Tas
         <>
           <div className="tm-upload-row">
             <label className="cc-btn"><Icon name="upload" size={16} />{uploading ? "Uploading…" : "Upload files"}<input type="file" multiple hidden accept="image/*,video/*,.pdf,.zip" onChange={(e) => upload(e.target.files)} /></label>
+            <small className="cc-muted">{UPLOAD_LIMIT_TEXT}</small>
             {files.map((f) => <span key={f.id} className="cc-tag">{f.name}</span>)}
           </div>
-          <label className="cc-field">Links (Drive, Canva, Frame.io…) — one per line<textarea className="cc-input" rows={2} value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://" /></label>
+          <label className="cc-field">Links (Drive, Canva, Frame.io…) — one per line
+            <textarea className="cc-input" rows={2} value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://" aria-invalid={!!linkErr} />
+            {linkErr && <small className="cc-err" role="alert">{linkErr}</small>}
+          </label>
         </>
       )}
       {action === "mark_posted" && <label className="cc-field">Live post URL<input className="cc-input" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.instagram.com/p/…" /></label>}
-      {action !== "start" && (
-        <label className="cc-field">{needNote ? "Reason or suggested changes (required)" : action === "send_to_client" ? "Message to the client (optional)" : approving ? "Suggestions / note (optional)" : "Note (optional)"}
-          <textarea className="cc-input" rows={needNote ? 3 : 2} value={note} onChange={(e) => setNote(e.target.value)} autoFocus={needNote} />
-        </label>
-      )}
+      <label className="cc-field">{needNote ? "Reason or suggested changes (required)" : action === "send_to_client" ? "Message to the client (optional)" : approving ? "Suggestions / note (optional)" : "Note (optional)"}
+        <textarea className="cc-input" rows={needNote ? 3 : 2} value={note} onChange={(e) => setNote(e.target.value)} autoFocus={needNote} />
+      </label>
       {action === "approve" && task.stage === "approval_1" && <p className="cc-muted cc-small">Next: Second approval by a Manager, then the Admin sends it to the client.</p>}
       {needNote && action === "reject" && <p className="cc-muted cc-small">The task goes back to the team as “Changes requested” (round {task.round + 1}) and must be re-assigned.</p>}
       {err && <div className="cc-alert cc-alert-danger" role="alert">{err}</div>}
@@ -630,7 +677,7 @@ function Fields({ task, time, canEdit, isAssignee, internal, onSave, onTime }: {
           ))}
         </span>
       </Field>
-      {internal && <Field icon="user" label="Created by">{task.createdBy ? <><Avatar u={task.createdBy} size={22} />{task.createdBy.name} · {fmtDate(task.createdAt)}</> : "—"}</Field>}
+      {internal && <Field icon="user" label="Created by">{task.createdBy ? <><Avatar u={task.createdBy} size={22} /><span style={{ flex: 1, minWidth: 0 }}>{task.createdBy.name} · {fmtDateTime(task.createdAt)}</span></> : "—"}</Field>}
     </div>
   );
 }
@@ -649,7 +696,7 @@ function Links({ task, canEdit, onChange }: { task: TaskDetail; canEdit: boolean
   const [title, setTitle] = useState("");
   const [linkErr, setLinkErr] = useState<string | null>(null);
   async function add() {
-    if (!safeUrl(url.trim())) { setLinkErr("Enter a valid link starting with http:// or https://"); return; }
+    if (!isLink(url.trim())) { setLinkErr("Enter a valid link starting with http:// or https://"); return; }
     setLinkErr(null);
     try { await api.addLink(task.id, url.trim(), title.trim()); setUrl(""); setTitle(""); onChange(); } catch (e) { setLinkErr((e as Error).message); }
   }
@@ -703,7 +750,7 @@ function MediaSection({ task, canEdit, onChange }: { task: TaskDetail; canEdit: 
         {task.media?.map((m) => <Thumb key={m.id} m={m} />)}
         {canEdit && (
           <label className={`tm-thumb tm-thumb-add${drag ? " is-drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}>
-            <Icon name="upload" size={20} />{busy ? "Uploading…" : "Drop or click to add images, videos, PDFs"}
+            <Icon name="upload" size={20} />{busy ? "Uploading…" : "Drop or click to add images, videos, PDFs"}<small className="cc-muted">{UPLOAD_LIMIT_TEXT}</small>
             <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,video/*,.pdf" onChange={(e) => upload(e.target.files)} />
           </label>
         )}
@@ -728,6 +775,8 @@ function Deliverables({ task }: { task: TaskDetail }) {
             {d.result === "rejected" && d.resultNote && <span className="cc-err">Rejected: {d.resultNote}</span>}
             <div className="tm-deliverable-files">
               {d.files.map((f) => <Thumb key={f.id} m={f} />)}
+            </div>
+            <div className="tm-deliverable-links">
               {d.links.map((l) => safeUrl(l) && <a key={l} className="cc-tag" href={l} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} />{domain(l)}</a>)}
             </div>
           </div>
@@ -770,14 +819,17 @@ function Timeline({ task, events }: { task: TaskDetail; events: TaskEvent[] }) {
         {rows.map((e, i) => {
           const last = i === rows.length - 1;
           const rejected = e.action === "reject" || e.action === "client_changes";
+          const round = rejected ? e.round - 1 : e.round; // sending back is saved with the next round's number
           const spent = i > 0 ? minutesBetween(rows[i - 1].at, e.at) : 0;
+          // An approval is named after the step that was approved, not the one that comes next
+          const approved = e.action === "approve" || e.action === "send_to_client" ? STAGE[e.fromStage as keyof typeof STAGE]?.label : "";
           const stageName = e.toStage ? STAGE[(e.toStage === "client_approval" && e.action === "client_approve" ? "ready" : e.toStage) as keyof typeof STAGE]?.label : "";
           return (
             <li key={e.id} className={`tm-tl ${rejected ? "reject" : last && task.stage !== "posted" ? "current" : "done"}`}>
               <span className="tm-dot">{rejected ? "✕" : last && task.stage !== "posted" ? "•" : "✓"}</span>
               <div className="tm-tl-text">
-                <b>{ACTION_TEXT[e.action] ?? e.action}{stageName && !rejected && e.action !== "auto" ? ` · ${stageName}` : ""}</b>
-                <p>{e.actor ? e.actor.name : "System"}{e.round > 1 ? ` · Round ${e.round}` : ""}{e.assignees.length && (e.action === "assign" || e.action === "reassign") ? ` → ${e.assignees.join(", ")}` : ""}</p>
+                <b>{approved ? `${approved} done${e.action === "send_to_client" ? " · Sent to client" : ""}` : ACTION_TEXT[e.action] ?? e.action}{!approved && stageName && !rejected && e.action !== "auto" ? ` · ${stageName}` : ""}</b>
+                <p>{e.actor ? e.actor.name : e.action === "auto" ? [task.createdBy?.name, "Admin"].filter(Boolean).join(" / ") : "System"}{round > 1 ? ` · Round ${round}` : ""}{e.assignees.length && (e.action === "assign" || e.action === "reassign") ? ` → ${e.assignees.join(", ")}` : ""}</p>
                 {e.note && <div className={rejected ? "tm-note-bad" : "tm-note"}>{e.note}</div>}
                 {last && task.stage !== "posted" && <p className="tm-since">since {fmtDateTime(e.at)} · {duration(minutesBetween(e.at))} waiting</p>}
               </div>

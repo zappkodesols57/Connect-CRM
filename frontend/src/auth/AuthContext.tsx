@@ -3,12 +3,13 @@ import { api } from "../lib/api";
 import { ApiError } from "../lib/http";
 import type { Me } from "../lib/types";
 
-interface AuthState { user: Me | null; loading: boolean; login: (u: string, p: string, remember: boolean) => Promise<Me>; logout: () => Promise<void> }
+interface AuthState { user: Me | null; loading: boolean; signedOut: boolean; login: (u: string, p: string, remember: boolean) => Promise<Me>; logout: () => Promise<void> }
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [signedOut, setSignedOut] = useState(false); // chose "Sign out": the next sign-in starts on the home page
 
   useEffect(() => {
     api.me().then(setUser, (e) => { if (!(e instanceof ApiError) || e.status !== 403) console.warn(e); setUser(null); }).finally(() => setLoading(false));
@@ -20,14 +21,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (u: string, p: string, remember: boolean) => {
     const me = await api.login(u, p, remember);
     setUser(me);
+    setSignedOut(false);
     return me;
   }, []);
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
+    setSignedOut(true);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
+  const value = useMemo(() => ({ user, loading, signedOut, login, logout }), [user, loading, signedOut, login, logout]);
   return <AuthContext value={value}>{children}</AuthContext>;
 }
 

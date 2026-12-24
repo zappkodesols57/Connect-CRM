@@ -6,7 +6,7 @@ from accounts.models import Role
 from accounts.serial import user_brief
 
 from .models import Stage
-from .workflow import allowed_actions, waiting_on
+from .workflow import allowed_actions, can_edit_text, waiting_on
 
 
 def iso(dt):
@@ -55,6 +55,7 @@ def task_detail(t, user):
         data["deliverables"] = [_deliverable(d, client_view=True)] if d else []
         return data
     data.update({
+        "canEditText": can_edit_text(user, t),
         "sr": t.sr, "purpose": t.purpose, "visuals": t.visuals, "sheetStatus": t.sheet_status,
         "source": {"fileName": t.calendar_import.file_name, "row": t.source_row} if t.calendar_import_id else None,
         "estimateMinutes": t.estimate_minutes,

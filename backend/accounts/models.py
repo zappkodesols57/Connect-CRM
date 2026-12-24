@@ -29,6 +29,8 @@ class Team(models.Model):
 
 class Designation(models.Model):
     name = models.CharField(max_length=60, unique=True)
+    team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL, related_name="designations",
+                             help_text="People with this designation normally join this team")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -6,7 +6,7 @@ import { Avatar, Bar, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, Stage
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { MONTHS, STAGE, type Visual } from "../lib/constants";
-import { duration, minutesBetween, monthLabel, thisMonth } from "../lib/format";
+import { duration, fmtClock, fmtDate, minutesBetween, monthLabel, thisMonth } from "../lib/format";
 import { useData } from "../lib/useData";
 import { FestiveBanner, useFestive } from "../components/festive/Festive";
 import { Snow } from "../components/festive/Snow";
@@ -14,13 +14,20 @@ import { CardSnow } from "../components/festive/art";
 
 const STAGE_BARS: Visual[] = ["created", "assigned", "working", "changes_requested", "approval_1", "approval_2", "approval_3", "client_approval", "posted"];
 
+/** "10:00 am" or "10:00 am – 6:30 pm" for a day with several posts */
+function postTimes(first: string | null, last: string | null) {
+  if (!first || !last) return "—";
+  const a = fmtClock(first), b = fmtClock(last);
+  return a === b ? a : `${a} – ${b}`;
+}
+
 /** Admin / Manager home: KPIs, pipeline, daily output, client progress, team workload, waiting approvals. */
 export default function OverviewPage() {
   const me = useMe();
   const shell = useShell();
   const { effectOn } = useFestive();
   const [month, setMonth] = useState(thisMonth());
-  const [range, setRange] = useState<"today" | "yesterday" | "weekly" | "monthly" | "yearly">("monthly");
+  const [range, setRange] = useState<"today" | "yesterday" | "weekly" | "monthly" | "yearly">("today");
   const { data, error, reload } = useData(() => api.dashboard(month, range), [month, range]);
   const now = new Date();
   const { data: todayEvents } = useData(() => api.industryEvents(now.getMonth() + 1), []);
@@ -37,7 +44,7 @@ export default function OverviewPage() {
   return (
     <>
       <Header crumb="Workspace" title="Overview" actions={
-        <MonthSwitcher month={month} onChange={(m) => setMonth(m)} />
+        <MonthSwitcher month={month} onChange={(m) => { setMonth(m); setRange("monthly"); }} />
       } />
       <div className="cc-content">
         {error && <ErrorBox message={error} onRetry={reload} />}
@@ -63,8 +70,6 @@ export default function OverviewPage() {
                   </button>
                 ))}
               </div>
-              <span className="cc-spacer" />
-              <button type="button" className="cc-btn cc-btn-primary" onClick={() => shell.newTask()}>+ New Task</button>
             </div>
 
             <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
@@ -82,7 +87,7 @@ export default function OverviewPage() {
 
             <div className="ov-grid">
               <section className="cc-card ov-card ov-span2">
-                <div className="ov-head"><h3>Pipeline</h3><span className="cc-muted cc-small">Tasks by stage · {MONTHS[m - 1]}</span></div>
+                <div className="ov-head"><h3>Pipeline</h3><span className="cc-muted cc-small">Tasks by stage · {range === "monthly" ? MONTHS[m - 1] : range === "yearly" ? month.slice(0, 4) : { today: "Today", yesterday: "Yesterday", weekly: "This week" }[range]}</span></div>
                 <div className="ov-stage-list">
                   {STAGE_BARS.map((s) => {
                     const n = byStage[s] ?? 0;
@@ -112,8 +117,8 @@ export default function OverviewPage() {
                   ))}
                 </div>
                 <details className="ov-table-toggle"><summary>Show as table</summary>
-                  <table className="cc-table cc-table-compact"><thead><tr><th>Date</th><th className="cc-num">Planned</th><th className="cc-num">Posted</th></tr></thead>
-                    <tbody>{data.days.filter((d) => d.planned).map((d) => <tr key={d.date}><td>{d.date}</td><td className="cc-num">{d.planned}</td><td className="cc-num">{d.posted}</td></tr>)}</tbody></table>
+                  <table className="cc-table cc-table-compact"><thead><tr><th>Date</th><th>Post time</th><th className="cc-num">Planned</th><th className="cc-num">Posted</th></tr></thead>
+                    <tbody>{data.days.filter((d) => d.planned).map((d) => <tr key={d.date}><td>{fmtDate(d.date)}</td><td>{postTimes(d.firstAt, d.lastAt)}</td><td className="cc-num">{d.planned}</td><td className="cc-num">{d.posted}</td></tr>)}</tbody></table>
                 </details>
               </section>
 

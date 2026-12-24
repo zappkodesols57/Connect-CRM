@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
@@ -6,6 +6,7 @@ import { Avatar } from "../components/ui";
 import { api } from "../lib/api";
 import { STAGE } from "../lib/constants";
 import { ago, fmtDateTime } from "../lib/format";
+import { COMMENTS_CHANGED } from "../lib/useLive";
 import type { Comment, Media, TaskDetail, TaskEvent, TeamUser } from "../lib/types";
 
 /** Right panel of the task modal: internal comments (separate from team chat) + activity. */
@@ -23,16 +24,19 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
   const [people, setPeople] = useState<TeamUser[]>([]);
   const [picker, setPicker] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ c: Comment; draft: string; draftMentions: TeamUser[] } | null>(null); // draft = unsent comment to put back afterwards
+  const sendLock = useRef(false); // blocks a 2nd click / Ctrl+Enter before the button is redrawn as disabled
+  const [active, setActive] = useState(0);
   const thread = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let live = true;
-    const load = () => api.comments(task.id).then((c) => live && setList(c), () => live && setList([]));
+    const load = () => api.comments(task.id).then((c) => live && setList(c), () => live && setList((l) => l ?? []));
     load();
-    const t = setInterval(load, 15000); // light polling so a second browser sees new comments
+    window.addEventListener(COMMENTS_CHANGED, load);
     api.users({ client: task.client.id }).then((u) => live && setPeople(u), () => undefined);
-    return () => { live = false; clearInterval(t); };
+    return () => { live = false; window.removeEventListener(COMMENTS_CHANGED, load); };
   }, [task.id, task.client.id]);
   useEffect(() => { thread.current?.scrollTo({ top: thread.current.scrollHeight }); }, [list?.length, tab]);
 
@@ -40,9 +44,11 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
     setText(v);
     const m = /@([\w ]{0,20})$/.exec(v.slice(0, box.current?.selectionStart ?? v.length));
     setPicker(m ? m[1].toLowerCase() : null);
+    setActive(0);
   }
   function mention(u: TeamUser) {
-    setText((t) => t.replace(/@([\w ]{0,20})$/, `@${u.name} `));
+    const at = box.current?.selectionStart ?? text.length;
+    setText(text.slice(0, at).replace(/@([\w ]{0,20})$/, `@${u.name} `) + text.slice(at));
     setMentions((m) => (m.some((x) => x.id === u.id) ? m : [...m, u]));
     setPicker(null);
     box.current?.focus();
@@ -52,24 +58,52 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
     try { for (const f of [...fl]) { const m = await api.upload(task.id, f, "comment"); setFiles((x) => [...x, m]); } } catch (e) { toast((e as Error).message, "error"); }
   }
   async function send() {
-    if (!text.trim() && !files.length) return;
+    if (sendLock.current || (!text.trim() && !(editing ? editing.c.attachments.length : files.length))) return;
+    sendLock.current = true;
     setBusy(true);
     try {
+      if (editing) {
+        const c = await api.editComment(editing.c.id, text.trim(), mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id));
+        setList((l) => l?.map((x) => (x.id === c.id ? c : x)) ?? l);
+        stopEditing();
+        return;
+      }
       const c = await api.addComment(task.id, { body: text.trim(), mediaIds: files.map((f) => f.id), mentions: mentions.filter((m) => text.includes(`@${m.name}`)).map((m) => m.id) });
-      setList((l) => [...(l ?? []), c]);
+      setList((l) => [...(l ?? []).filter((x) => x.id !== c.id), c]); // a live update may have brought it already
       setText(""); setFiles([]); setMentions([]);
     } catch (e) { toast((e as Error).message, "error"); }
-    setBusy(false);
+    finally { sendLock.current = false; setBusy(false); }
+  }
+  function startEditing(c: Comment) {
+    setEditing((e) => ({ c, draft: e ? e.draft : text, draftMentions: e ? e.draftMentions : mentions }));
+    setText(c.body);
+    setMentions(people.filter((p) => c.mentions.includes(p.id)));
+    setPicker(null);
+    box.current?.focus();
+  }
+  function stopEditing() {
+    if (!editing) return;
+    setText(editing.draft); setMentions(editing.draftMentions); setPicker(null);
+    setEditing(null);
   }
   async function remove(c: Comment) {
-    try { const n = await api.deleteComment(c.id); setList((l) => l?.map((x) => (x.id === c.id ? n : x)) ?? l); } catch (e) { toast((e as Error).message, "error"); }
+    try { const n = await api.deleteComment(c.id); setList((l) => l?.map((x) => (x.id === c.id ? n : x)) ?? l); if (editing?.c.id === c.id) stopEditing(); } catch (e) { toast((e as Error).message, "error"); }
   }
 
-  const options = picker !== null ? people.filter((p) => p.id !== me.id && p.name.toLowerCase().includes(picker)).slice(0, 6) : [];
+  // names where any word starts with the typed letters, A–Z
+  const options = picker !== null ? people.filter((p) => p.id !== me.id && ` ${p.name.toLowerCase()}`.includes(` ${picker}`)).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); return; }
+    if (e.key === "Escape" && editing && picker === null) { e.stopPropagation(); stopEditing(); return; }
+    if (!options.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); mention(options[Math.min(active, options.length - 1)]); }
+    else if (e.key === "Escape") { e.stopPropagation(); setPicker(null); }
+  }
   // merge stage changes into the thread as system lines
   const sys = events.filter((e) => e.toStage && e.fromStage !== e.toStage && e.action !== "import").map((e) => ({ at: e.at, id: `e${e.id}`, text: `${e.actor?.name ?? "System"} → ${STAGE[e.toStage as keyof typeof STAGE]?.label ?? e.toStage}` }));
   const merged: { at: string; node: ReactNode; key: string }[] = [
-    ...(list ?? []).map((c) => ({ at: c.createdAt, key: `c${c.id}`, node: <CommentRow key={c.id} c={c} mine={c.author?.id === me.id} onDelete={() => remove(c)} /> })),
+    ...(list ?? []).map((c) => ({ at: c.createdAt, key: `c${c.id}`, node: <CommentRow key={c.id} c={c} mine={c.author?.id === me.id} onEdit={() => startEditing(c)} onDelete={() => remove(c)} /> })),
     ...sys.map((s) => ({ at: s.at, key: s.id, node: <div key={s.id} className="tm-sys">{s.text} · {fmtDateTime(s.at)}</div> }))
   ].sort((a, b) => a.at.localeCompare(b.at));
 
@@ -123,10 +157,11 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
         <div className="cmp-wrap">
           {options.length > 0 && (
             <ul className="tm-mentions" role="listbox" aria-label="Mention someone">
-              {options.map((u) => <li key={u.id}><button type="button" onClick={() => mention(u)}><Avatar u={u} size={20} />{u.name}<small>{u.designation ?? u.role}</small></button></li>)}
+              {options.map((u, i) => <li key={u.id} role="option" aria-selected={i === active}><button type="button" className={i === active ? "is-active" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => mention(u)}><Avatar u={u} size={20} />{u.name}<small>{u.designation ?? u.role}</small></button></li>)}
             </ul>
           )}
           <div className="cmp">
+            {editing && <div className="ch-editing" role="status"><Icon name="edit" size={14} /><span>Editing your comment</span><button type="button" className="cc-link-btn" onClick={stopEditing}>Cancel</button></div>}
             <label htmlFor="cmp-input" className="cc-sr-only">Comment</label>
             <textarea
               id="cmp-input"
@@ -135,17 +170,17 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
               placeholder="Write a comment… use @ to mention"
               value={text}
               onChange={(e) => onType(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && (text.trim() || files.length)) { e.preventDefault(); send(); } }}
+              onKeyDown={onKey}
               data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"
             />
-            {files.length > 0 && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
+            {files.length > 0 && !editing && <div className="tm-files">{files.map((f) => <span key={f.id} className="cc-tag">{f.name}<button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))}>×</button></span>)}</div>}
             <div className="cmp-bar">
-              <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>
+              {!editing && <label className="cmp-icon" aria-label="Attach file" title="Attach"><Icon name="clip" size={18} /><input type="file" multiple hidden onChange={(e) => attach(e.target.files)} /></label>}
               <button type="button" className="cmp-icon" aria-label="Mention someone" onClick={() => { onType(text + (text.endsWith(" ") || !text ? "@" : " @")); box.current?.focus(); }}>@</button>
               <button type="button" className="cmp-icon" aria-label="Add emoji" onClick={() => setShowEmoji((s) => !s)}>😊</button>
               <span className="cmp-spacer" />
               <span className="cmp-hint">Ctrl + Enter</span>
-              <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !files.length)} onClick={send}>Comment</button>
+              <button type="button" className="cmp-send" disabled={busy || (!text.trim() && !(editing ? editing.c.attachments.length : files.length))} onClick={send}>{editing ? "Save" : "Comment"}</button>
             </div>
             {showEmoji && (
               <div style={{ display: "flex", gap: 6, padding: "4px 10px 8px", flexWrap: "wrap" }}>
@@ -163,7 +198,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
 
 const canEdit15m = (iso: string) => Date.now() - new Date(iso).getTime() <= 15 * 60 * 1000;
 
-function CommentRow({ c, mine, onDelete }: { c: Comment; mine: boolean; onDelete: () => void }) {
+function CommentRow({ c, mine, onEdit, onDelete }: { c: Comment; mine: boolean; onEdit: () => void; onDelete: () => void }) {
   if (c.deleted) return <div className="tm-c tm-c-deleted">Comment deleted</div>;
   const editable = mine && canEdit15m(c.createdAt);
   // highlight @mentions safely (text only, no HTML)
@@ -178,15 +213,15 @@ function CommentRow({ c, mine, onDelete }: { c: Comment; mine: boolean; onDelete
     }
   };
   return (
-    <div className="tm-c" data-editable={editable ? "true" : "false"}>
-      {c.author && <Avatar u={c.author} size={30} />}
+    <div className={`tm-c${mine ? " is-mine" : ""}`} data-editable={editable ? "true" : "false"}>
+      {c.author && !mine && <Avatar u={c.author} size={30} />}
       <div className="tm-c-body">
-        <div className="tm-c-meta"><b>{c.author?.name ?? "Someone"}</b>{ago(c.createdAt)}{c.edited ? " · edited" : ""}</div>
+        <div className="tm-c-meta"><b>{mine ? "You" : c.author?.name ?? "Someone"}</b>{ago(c.createdAt)}{c.edited ? " · edited" : ""}</div>
         <div className="tm-c-text">{parts.map((p, i) => (p.startsWith("@") ? <span key={i} className="tm-mention">{p}</span> : p))}</div>
         {c.attachments.map((a) => <a key={a.id} className="tm-c-file" href={a.url} target="_blank" rel="noopener noreferrer"><i>{a.kind === "image" ? "IMG" : a.kind === "video" ? "VID" : "FILE"}</i>{a.name}</a>)}
         <div className="tm-c-actions" style={{ display: "flex", gap: 10 }}>
           <button type="button" className="cc-link-btn" onClick={replyTo}>Reply</button>
-          {editable && <button type="button" className="cc-link-btn" onClick={replyTo}>Edit</button>}
+          {editable && <button type="button" className="cc-link-btn" onClick={onEdit}>Edit</button>}
           {mine && <button type="button" className="cc-link-btn" onClick={onDelete}>Delete</button>}
         </div>
       </div>

@@ -12,7 +12,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.access import is_first_approver, role_of
+from accounts.access import is_designer, is_first_approver, role_of
 from accounts.models import Role, display_name
 
 from .models import ClientFeedback, Deliverable, Notification, Stage, Task, TaskEvent, TaskMedia
@@ -36,6 +36,11 @@ def is_assignee(user, task) -> bool:
 def can_assign(user, task) -> bool:
     role = role_of(user)
     return role in (Role.ADMIN, Role.MANAGER) or (is_first_approver(user) and on_client(user, task.client))
+
+
+def can_edit_text(user, task) -> bool:
+    """Description and caption: whoever manages the task, or an assignee who isn't a designer."""
+    return can_assign(user, task) or (is_assignee(user, task) and not is_designer(user))
 
 
 def last_submitter_id(task):
@@ -109,7 +114,7 @@ def waiting_on(task: Task) -> str:
 
 
 # ---------------------------------------------------------------- helpers
-def _validate_due(task, due_at):
+def validate_due(task, due_at):
     if not due_at:
         return
     if due_at >= task.post_at:
@@ -167,7 +172,7 @@ def transition(task_id: int, user, action: str, *, note: str = "", assignees=Non
         if action in ("assign", "reassign"):
             people = _employees(assignees)
             due = due_at or task.due_at
-            _validate_due(task, due)
+            validate_due(task, due)
             task.due_at = due
             task.assignees.set(people)
             task.assigned_by = user
@@ -197,7 +202,8 @@ def transition(task_id: int, user, action: str, *, note: str = "", assignees=Non
             _move(task, Stage.APPROVAL_1)
             task.save()
             _event(task, None, "auto", Stage.DONE, Stage.APPROVAL_1, "Sent for first approval")
-            notify(_first_approvers(task), task, "review", f"{who} submitted “{task.title}” for first approval", exclude=user)
+            approvers = [u for u in _first_approvers(task) if u.pk != user.pk] or _role_users(Role.MANAGER, Role.ADMIN)  # never nobody
+            notify(approvers, task, "review", f"{who} submitted “{task.title}” for first approval", exclude=user)
 
         elif action == "approve":
             to = Stage.APPROVAL_2 if frm == Stage.APPROVAL_1 else Stage.APPROVAL_3

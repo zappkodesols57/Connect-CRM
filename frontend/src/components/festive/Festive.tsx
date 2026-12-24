@@ -151,9 +151,9 @@ function WinterPopup() {
           </div>
         </div>
         <div className="fx-dialog-body">
-          <h2 id="fx-popup-title">Winter effect added</h2>
+          <h2 id="fx-popup-title">Winter mode is on!</h2>
           <p id="fx-popup-text">
-            Snow and festive decorations are now on in your workspace. You can turn them on or off any time from the sidebar.
+            Snow and festive decorations are now active in your workspace. Toggle them on or off anytime from the sidebar.
           </p>
           <div className="fx-dialog-actions">
             <button ref={stopRef} type="button" className="fx-btn fx-btn-stop" onClick={() => pick(false)}>

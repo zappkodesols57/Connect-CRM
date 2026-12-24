@@ -19,6 +19,9 @@ export const CONTENT_TYPES: { key: ContentType; label: string }[] = [
 ];
 export const typeLabel = (t: string) => CONTENT_TYPES.find((c) => c.key === t)?.label ?? t;
 
+/** Keep in step with UPLOAD_LIMITS_MB in backend/config/settings.py. */
+export const UPLOAD_LIMIT_TEXT = "Images and files up to 20 MB, videos up to 500 MB";
+
 /** Pipeline in order (changes_requested is a side state). */
 export const PIPELINE: Stage[] = ["created", "assigned", "working", "done", "approval_1", "approval_2", "approval_3", "client_approval", "posted"];
 
@@ -51,10 +54,6 @@ export const LEGEND: Visual[] = ["created", "assigned", "working", "approval_1",
 export const ACTION_LABEL: Record<Action, string> = {
   assign: "Assign", reassign: "Re-assign", start: "Start work", submit: "Submit for review", approve: "Approve",
   reject: "Reject / suggest changes", send_to_client: "Approve & send to client", client_approve: "Approve", client_changes: "Request changes", mark_posted: "Mark as posted"
-};
-
-export const NEXT_LABEL: Partial<Record<Stage, string>> = {
-  approval_1: "Approve & send to Manager", approval_2: "Approve & send to Admin"
 };
 
 export interface NavItem { label: string; to: string; icon: string; badge?: "approvals" | "myTasks" | "needsAssignment" }

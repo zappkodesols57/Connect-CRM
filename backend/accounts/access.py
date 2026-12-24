@@ -33,6 +33,13 @@ def is_first_approver(user):
     return bool(p and p.first_approver)
 
 
+def is_designer(user):
+    """Graphic designers and video editors: they read the brief and caption, they don't write them."""
+    p = profile_of(user)
+    name = p.designation.name.lower() if p and p.designation else ""
+    return "design" in name or "video" in name
+
+
 def can_create_tasks(user, client=None):
     """Admin, Manager, or a First approver linked to that client."""
     if is_staff_role(user):

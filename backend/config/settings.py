@@ -113,6 +113,8 @@ REST_FRAMEWORK = {
     ],
     "EXCEPTION_HANDLER": "accounts.errors.exception_handler",
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    # nginx is the one proxy in front: trust only the address it adds, not what the visitor sends in X-Forwarded-For
+    "NUM_PROXIES": 1,
 }
 
 # ---------------------------------------------------------------- security

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -20,8 +21,8 @@ from openpyxl import load_workbook
 ALIASES = {
     "sr": ["sr", "sr no", "sr.", "s.no", "sno", "no", "#"],
     "date": ["date", "post date", "posting date"],
-    "day": ["day", "weekday"],
-    "occasion": ["occasion", "festival", "event", "special day"],
+    "day": ["day", "days", "weekday"],
+    "occasion": ["occasion", "festival", "event", "special day", "speacial day"],
     "title": ["title", "task title", "post title", "heading"],
     "platform": ["account", "platform", "platforms", "channel", "handle"],
     "type": ["content type", "type", "format", "post type"],
@@ -138,20 +139,23 @@ def pick_date(v, day_name, year, month):
     return {"date": date(y, m, d), "swapped": swapped, "weekday_ok": wd < 0 or date(y, m, d).weekday() == wd}
 
 
-def normalise_type(v) -> str:
+def normalise_type(v) -> str | None:
+    """None = a word we don't know. Empty cells count as a post."""
     s = norm(v)
     if not s:
         return "post"
-    for pat, out in ((r"caro|carou", "carousel"), (r"reel", "reel"), (r"story|stories", "story"), (r"short", "short"),
-                     (r"video|yt", "video"), (r"blog|article", "blog"), (r"banner", "banner"), (r"offer", "offer")):
+    for pat, out in ((r"caro|crou|cruse|slide", "carousel"), (r"reel", "reel"), (r"story|stories", "story"), (r"short", "short"),
+                     (r"video|yt", "video"), (r"blog|article", "blog"), (r"banner", "banner"), (r"offer", "offer"),
+                     (r"post|image|static|creative|graphic|photo|picture|gif", "post")):
         if re.search(pat, s):
             return out
-    return "post"
+    return None
 
 
-def normalise_platform(v, fallback: str) -> str:
+def normalise_platform(v, fallback: str | None) -> str | None:
     s = norm(v)
     for pat, out in ((r"insta|^ig\b", "ig"), (r"face|^fb\b|meta", "fb"), (r"you ?tube|^yt\b", "yt"),
+                     (r"linked ?in|^li\b", "li"), (r"pinterest|^pi\b", "pi"),
                      (r"google|gmb|gbp|business", "gb"), (r"web|blog|site", "wb")):
         if re.search(pat, s):
             return out
@@ -223,11 +227,14 @@ class ParseResult:
     rows: list[ParsedRow] = field(default_factory=list)
     events: dict = field(default_factory=dict)
     warnings: list = field(default_factory=list)
-    skipped: list = field(default_factory=list)
+    skipped: list = field(default_factory=list)  # rows with an error; the API refuses the file until they are fixed
     columns: dict = field(default_factory=dict)
     fixed_dates: int = 0
+    month_in_file: str | None = None  # most dates belong to this month, not to the selected one
 
 
+# Every calendar needs these columns: (name shown to the user, fields that satisfy it)
+REQUIRED = [("Date", ["date"]), ("Content type", ["type"]), ("Content / script or Title", ["content", "title"])]
 MONTH_WORDS = r"\b(january|february|march|april|may|june|july|august|september|october|november|december|calend[ae]r|content|plan|\d{4})\b"
 
 
@@ -235,7 +242,10 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
     """month is 1–12."""
     h = find_header(rows)
     if h < 0:
-        raise ImportError_("Couldn’t find the header row. The sheet needs a “date” column and a “content” or “content type” column.")
+        raise ImportError_("Couldn’t find the header row. The sheet needs the columns Date, Content type and Content.")
+    missing = [label for label, fields in REQUIRED if not any(is_alias(c, ALIASES[f]) for f in fields for c in rows[h])]
+    if missing:
+        raise ImportError_(f"Missing column: {', '.join(missing)}. Add it to row {h + 1}, or start from the template.")
     title = next((str(c).strip() for r in rows[:h] for c in r if c is not None and len(str(c).strip()) > 2), None)
     suggested = re.sub(r"\s{2,}", " ", re.sub(MONTH_WORDS, "", title or "", flags=re.I)).strip() or None
 
@@ -252,9 +262,11 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
 
     res = ParseResult(title=title, suggested_client_name=suggested, columns=used)
     current = None
+    other_months = Counter()
+    unknown_platforms = set()
     for i, r in enumerate(body):
         row_no = h + 2 + i
-        has_content = any(text(r, f) for f in ("content", "caption", "type", "visuals"))
+        has_content = any(text(r, f) for f in ("title", "content", "caption", "type", "visuals"))
         cell = get(r, "date")
         if has_value(cell):
             picked = pick_date(cell, text(r, "day"), year, month)
@@ -265,7 +277,7 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
             if picked["swapped"]:
                 res.fixed_dates += 1
             if not picked["weekday_ok"]:
-                res.warnings.append({"row": row_no, "message": f"Date {picked['date']} doesn’t match the day “{text(r, 'day')}”. Please check."})
+                res.warnings.append({"row": row_no, "message": f"Date {picked['date']:%d/%m/%Y} doesn’t match the day “{text(r, 'day')}”. Please check."})
             current = {"date": picked["date"], "occasion": text(r, "occasion")}
         elif current and text(r, "occasion") and not current["occasion"]:
             current["occasion"] = text(r, "occasion")
@@ -276,10 +288,16 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
             res.skipped.append({"row": row_no, "message": "Row has content but no date above it."})
             continue
         if (current["date"].year, current["date"].month) != (year, month):
-            res.skipped.append({"row": row_no, "message": f"Date {current['date']} is outside {year}-{month:02d}."})
+            other_months[current["date"].strftime("%B %Y")] += 1
+            res.skipped.append({"row": row_no, "message": f"Date {current['date']:%d/%m/%Y} is not in {date(year, month, 1):%B %Y}."})
             continue
 
         ctype = normalise_type(text(r, "type"))
+        if not ctype:
+            res.skipped.append({"row": row_no, "message": f"Unknown content type “{text(r, 'type')}”. Use Post, Reel, Carousel, Story, Video, Short, Blog, Banner or Offer."})
+            continue
+        if text(r, "platform") and not normalise_platform(text(r, "platform"), None):
+            unknown_platforms.add(text(r, "platform"))
         content, caption, status = text(r, "content"), text(r, "caption"), text(r, "status")
         explicit_title = text(r, "title")
         stage, approved = sheet_status_to_stage(status)
@@ -309,6 +327,10 @@ def parse_rows(rows, year: int, month: int, default_platform: str = "ig") -> Par
         if not pr.occasion and pr.date.isoformat() in res.events:
             pr.occasion = res.events[pr.date.isoformat()]
 
+    if other_months and other_months.most_common(1)[0][1] > len(res.rows):
+        res.month_in_file = other_months.most_common(1)[0][0]
+    for name in sorted(unknown_platforms):
+        res.warnings.append({"row": h + 1, "message": f"Platform “{name[:60]}” is not known, so the default platform is used."})
     if not res.rows and not res.skipped:
         res.warnings.append({"row": h + 1, "message": "No content rows found under the header."})
     if "platform" not in idx:
@@ -324,10 +346,16 @@ def read_workbook(fileobj, year: int, month: int, default_platform: str = "ig") 
     except Exception as e:  # noqa: BLE001 — any unreadable file
         raise ImportError_("This file can’t be read as Excel (.xlsx).") from e
     try:
+        found = []
         for ws in wb.worksheets:
             rows = [list(r) for r in ws.iter_rows(values_only=True)]
             if find_header(rows) >= 0:
-                return parse_rows(rows, year, month, default_platform)
-        raise ImportError_("No sheet has a header row with “date” and “content”.")
+                found.append((ws.title.strip(), rows))
+        if not found:
+            raise ImportError_("This is not a content calendar: no sheet has a header row with Date, Content type and Content. Use “Download template” to get the right format.")
+        res = parse_rows(found[0][1], year, month, default_platform)
+        if len(found) > 1:
+            res.warnings.insert(0, {"row": 1, "message": f"The file has {len(found)} calendars. Only the sheet “{found[0][0]}” is imported."})
+        return res
     finally:
         wb.close()

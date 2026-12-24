@@ -23,7 +23,7 @@ export interface TeamUser extends UserBrief {
   designationId: number | null; teamId?: number | null; teamName?: string | null; clientId: number | null; clients: number[];
 }
 
-export interface Designation { id: number; name: string }
+export interface Designation { id: number; name: string; teamId: number | null }
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -42,7 +42,7 @@ export interface ClientRow extends ClientBrief {
 }
 
 export interface ClientFull extends ClientRow {
-  website: string; locations: string; contactName: string; contactEmail: string; contactPhone: string;
+  website: string; locations: string; contactName: string; contactNumber: string; contactEmail: string; contactPhone: string;
   contractStart: string | null; contractEnd: string | null; handles: Partial<Record<Platform, string>>;
   platforms: Platform[]; deliverables: DeliverableQuota[]; postingDays: Weekday[]; postingTime: string | null;
   approvalRule: "all" | "video" | "none"; about: string; audience: string; goals: string; tone: string[];
@@ -50,8 +50,17 @@ export interface ClientFull extends ClientRow {
   brandValues: string; guidelines: string; specialNotes: string;
   fonts: string; dos: string; donts: string; files: ClientFileRow[];
   teamLead: UserBrief | null; approvingManager: UserBrief | null; members: UserBrief[];
-  portalUsers: (UserBrief & { email: string; username: string })[];
+  portalUsers: (UserBrief & { email: string; username: string; isActive: boolean })[];
   isActive: boolean; createdAt: string; canCreateTasks: boolean; canImport: boolean; canEdit: boolean;
+}
+
+export interface SearchSection<T> { total: number; items: T[] }
+export interface SearchResults {
+  clients: SearchSection<ClientBrief & { industry: string }>;
+  calendars: SearchSection<{ id: number; client: ClientBrief; month: string; itemCount: number }>;
+  tasks: SearchSection<TaskSummary>;
+  people: SearchSection<UserBrief & { username: string }>;
+  chat: SearchSection<{ id: number; channelId: number; channel: string; isDirect: boolean; author: UserBrief | null; text: string; createdAt: string }>;
 }
 
 export interface CalendarImportRow {
@@ -85,7 +94,7 @@ export interface TaskDetail extends TaskSummary {
   description: string; caption: string; tags: string[]; postedUrl: string; allowedActions: Action[]; waitingOn: string;
   feedback: Feedback[]; deliverables: DeliverableRow[];
   // internal only
-  sr?: string; purpose?: string; visuals?: string; sheetStatus?: string; source?: { fileName: string; row: number } | null;
+  canEditText?: boolean; sr?: string; purpose?: string; visuals?: string; sheetStatus?: string; source?: { fileName: string; row: number } | null;
   estimateMinutes?: number | null; trackedMinutes?: number; createdBy?: UserBrief | null; createdAt?: string;
   assignedBy?: UserBrief | null; links?: { id: number; title: string; url: string; addedBy: UserBrief | null }[]; media?: Media[]; commentCount?: number;
 }
@@ -101,6 +110,9 @@ export interface TimePayload {
 
 export interface CalendarMonth { month: string; items: TaskSummary[]; events: Record<string, string> }
 
+/** Short markers from /api/live/: a changed value means there is something new to load. */
+export interface LiveMarkers { tasks: string; notes: string; comments: string | null }
+
 export interface Counts { dueToday: number; overdue: number; approvals: number; postsToday: number; myTasks: number; needsAssignment: number; unread: number }
 
 export interface Dashboard {
@@ -109,18 +121,18 @@ export interface Dashboard {
   month: string; total: number; byStage: Record<string, number>;
   clients: (ClientBrief & { total: number; done: number; review: number; pct: number })[];
   team: (UserBrief & { open: number; overdue: number })[];
-  days: { date: string; planned: number; posted: number }[];
+  days: { date: string; planned: number; posted: number; firstAt: string | null; lastAt: string | null }[];
   waiting: TaskSummary[];
 }
 
 export interface NotificationRow { id: number; kind: string; text: string; taskId: number | null; read: boolean; createdAt: string }
 
 export interface ImportPreview {
-  title: string | null; suggestedClientName: string | null; count: number; fixedDates: number; dates: number;
+  title: string | null; suggestedClientName: string | null; count: number; fixedDates: number; monthInFile: string | null; dates: number;
   warnings: { row: number; message: string }[]; skipped: { row: number; message: string }[]; columns: Record<string, string>;
   events: Record<string, string>; replaces: { id: number; itemCount: number; fileName: string } | null;
   rows: { row: number; date: string; platform: Platform; contentType: ContentType; title: string; stage: Stage; clientApproved: boolean; occasion: string }[];
 }
 
 export interface Channel { id: number; name: string; kind: "general" | "client" | "dm"; clientId: number | null; color: string | null; unread: number; lastAt: string | null }
-export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; attachment: { name: string; url: string } | null }
+export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; attachment: { name: string; url: string } | null; reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }

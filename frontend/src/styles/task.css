@@ -706,3 +706,21 @@
 .cmp-icon:focus-visible, .cmp-send:focus-visible {
   outline-color: #F2553F;
 }
+
+/* --- Actions below the pipeline, compact submit box --- */
+.tm-stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm-action.is-compact { padding: 12px 14px; gap: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.tm-action.is-compact > :not(.cc-field) { grid-column: 1 / -1; }
+.tm-action.is-compact .cc-field textarea { min-height: 58px; }
+.tm-deliverable-files:empty, .tm-deliverable-links:empty { display: none; }
+.tm-deliverable-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-deliverable-links .cc-tag { gap: 5px; max-width: 100%; text-decoration: none; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .tm-action.is-compact { grid-template-columns: 1fr; } }
+
+/* --- Comments: own messages right, others left; @ list above the box --- */
+@media (min-width: 601px) { .cmp-wrap { position: relative; } } /* sticky below that, which also anchors the list */
+.tm-mentions { left: 16px; right: 16px; max-height: 240px; overflow-y: auto; }
+.tm-mentions button.is-active { background: var(--cc-primary-tint); }
+.tm-c-body { flex: 0 1 auto; max-width: 85%; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: #F2F4F7; }
+.tm-c.is-mine { justify-content: flex-end; }
+.tm-c.is-mine .tm-c-body { border-radius: 14px 4px 14px 14px; background: #E0E7FF; }

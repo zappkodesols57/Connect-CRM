@@ -12,13 +12,15 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.access import IsInternal, IsStaffRole, can_create_tasks, is_staff_role, visible_clients
+from accounts.access import IsInternal, IsStaffRole, can_create_tasks, is_staff_role, visible_clients, visible_tasks
 from accounts.serial import user_brief
 from tasks.files import check_upload, serve
 from tasks.models import Stage, Task, TaskEvent
 from tasks.serial import iso
 
 from .excel_import import ImportError_, read_workbook
+from .phones import clean_phone
+from .portal import portal_logins, save_portal_login
 from .services import commit_import
 from .models import CONTENT_TYPES, PLATFORMS, WEEKDAYS, CalendarImport, Client, ClientDeliverable, ClientFile, IndustryEvent
 
@@ -63,11 +65,12 @@ def client_row(c, user, full=False):
     cals = list(c.calendar_imports.all().order_by("-year", "-month").values("id", "year", "month", "item_count", "source"))
     data["calendars"] = [{"id": x["id"], "month": f"{x['year']}-{x['month']:02d}", "itemCount": x["item_count"], "source": x["source"]} for x in cals]
     if full:
-        portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username}
-                  for p in c.portal_users.select_related("user").filter(user__is_active=True)]
+        portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username, "isActive": p.user.is_active}
+                  for p in portal_logins(c)] if is_staff_role(user) else []  # client logins are for Admin and Manager only
         data.update({
-            "website": c.website, "locations": c.locations,
+            "state": c.state, "website": c.website, "locations": c.locations,
             "contactName": c.contact_name, "contactEmail": c.contact_email, "contactPhone": c.contact_phone,
+            "contactNumber": c.contact_number,
             "contractStart": c.contract_start.isoformat() if c.contract_start else None,
             "contractEnd": c.contract_end.isoformat() if c.contract_end else None,
             "handles": c.handles or {}, "about": c.about, "audience": c.audience, "goals": c.goals,
@@ -106,14 +109,16 @@ class ClientsView(APIView):
         _apply(c, request.data)
         if request.user.profile.role == "employee":
             c.members.add(request.user)
+        if "portalLogin" in request.data:
+            save_portal_login(c, request.data["portalLogin"], request.user)
         return Response(client_row(c, request.user, full=True), status=201)
 
 
 def _apply(c, d):
     from django.contrib.auth import get_user_model
     User = get_user_model()
-    for key, attr in (("name", "name"), ("industry", "industry"), ("website", "website"), ("locations", "locations"),
-                      ("contactName", "contact_name"), ("contactEmail", "contact_email"), ("contactPhone", "contact_phone"),
+    for key, attr in (("name", "name"), ("industry", "industry"), ("state", "state"), ("website", "website"), ("locations", "locations"),
+                      ("contactName", "contact_name"), ("contactEmail", "contact_email"),
                       ("about", "about"), ("audience", "audience"), ("goals", "goals"),
                       ("secondaryColor", "secondary_color"), ("moto", "moto"), ("cta", "cta"),
                       ("brandValues", "brand_values"), ("guidelines", "guidelines"), ("specialNotes", "special_notes"),
@@ -121,6 +126,9 @@ def _apply(c, d):
                       ("approvalRule", "approval_rule"), ("color", "color")):
         if key in d:
             setattr(c, attr, str(d[key] or "").strip())
+    for key, attr in (("contactNumber", "contact_number"), ("contactPhone", "contact_phone")):
+        if key in d and str(d[key] or "").strip() != getattr(c, attr):  # an unchanged older number is left as it is
+            setattr(c, attr, clean_phone(d[key], key))
     if c.website and "://" not in c.website:
         c.website = f"https://{c.website}"
     for key, attr in (("contractStart", "contract_start"), ("contractEnd", "contract_end")):
@@ -187,6 +195,11 @@ def _apply(c, d):
         if not c.members.filter(pk=c.team_lead.pk).exists():
             c.members.add(c.team_lead)
             Notification.objects.create(user=c.team_lead, kind="client", text=f"You were assigned as Team Lead for {c.name}")
+    if "addMemberIds" in d:  # "Assign team" in the New task form: adds people, never removes anyone
+        on_team = c.members.values_list("pk", flat=True)
+        added = list(User.objects.filter(pk__in=d["addMemberIds"] or [], profile__role="employee", is_active=True).exclude(pk__in=on_team))
+        c.members.add(*added)
+        Notification.objects.bulk_create([Notification(user=u, kind="client", text=f"You were assigned to client {c.name}") for u in added])
     if "deliverables" in d:
         c.deliverables.all().delete()
         seen = set()
@@ -221,6 +234,8 @@ class ClientDetailView(APIView):
             raise PermissionError("Only Admin, Manager, or permitted users can edit clients.")
         c = get_object_or_404(visible_clients(request.user), pk=pk)
         _apply(c, request.data)
+        if "portalLogin" in request.data:
+            save_portal_login(c, request.data["portalLogin"], request.user)
         return Response(client_row(c, request.user, full=True))
 
 
@@ -295,7 +310,7 @@ def import_calendar(request):
 
     preview = {
         "title": parsed.title, "suggestedClientName": parsed.suggested_client_name, "count": len(parsed.rows),
-        "fixedDates": parsed.fixed_dates, "warnings": parsed.warnings, "skipped": parsed.skipped, "columns": parsed.columns,
+        "fixedDates": parsed.fixed_dates, "warnings": parsed.warnings, "skipped": parsed.skipped, "monthInFile": parsed.month_in_file, "columns": parsed.columns,
         "events": parsed.events, "dates": len({r.date for r in parsed.rows}),
         "replaces": {"id": existing.pk, "itemCount": existing.item_count, "fileName": existing.file_name} if existing else None,
         "rows": [{"row": r.row, "date": r.date.isoformat(), "platform": r.platform, "contentType": r.content_type,
@@ -304,6 +319,9 @@ def import_calendar(request):
     }
     if str(request.data.get("dryRun", "")).lower() in ("1", "true"):
         return Response(preview)
+    if parsed.skipped:
+        first = parsed.skipped[0]
+        raise ValidationError({"file": f"Nothing was imported: {len(parsed.skipped)} row(s) need fixing. Row {first['row']}: {first['message']}"})
     if not parsed.rows:
         raise ValidationError({"file": "Nothing to import — no rows with a date and content."})
 
@@ -475,33 +493,11 @@ def industry_events(request):
 
 @api_view(["GET"])
 def import_template(request):
-    """Download a sample .xlsx calendar import template."""
-    import io
-    import openpyxl
+    """Download the empty .xlsx calendar."""
     from django.http import HttpResponse
 
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Calendar"
-    headers = [
-        "Post Date", "Title", "Description", "Reference URL",
-        "Image URL (Drive)", "Assignee", "Task Type (Team)",
-        "Platforms", "Content Type", "Status", "Notes",
-    ]
-    ws.append(headers)
-    ws.append([
-        "2026-12-25", "Christmas Special Reel", "Warm holiday greeting with product showcase",
-        "https://instagram.com/p/example", "https://drive.google.com/file/d/example",
-        "Aman Verma", "Creative", "Instagram", "Reel", "Created", "Use brand red & gold",
-    ])
-    ws.append([
-        "2026-12-28", "Year-End SEO Blog & Carousel", "Top 5 highlights from 2026",
-        "", "", "Riya Sharma", "SEO", "Instagram, Facebook", "Carousel", "Created", "",
-    ])
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    from .import_template import build_template
+    resp = HttpResponse(build_template(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     resp["Content-Disposition"] = 'attachment; filename="zconnect_calendar_template.xlsx"'
     return resp
 
@@ -524,7 +520,7 @@ def export_calendar(request, pk):
         ym = f"{yr}-{mo:02d}"
 
     tasks = (
-        Task.objects.filter(client=c, post_at__year=yr, post_at__month=mo)
+        visible_tasks(request.user).filter(client=c, post_at__year=yr, post_at__month=mo)  # a client login gets only what its portal shows
         .prefetch_related("links")
         .order_by("post_at", "id")
     )
@@ -540,7 +536,7 @@ def export_calendar(request, pk):
             links = ", ".join(l.url for l in t.links.all())
             plats = ", ".join(t.platforms or [t.platform])
             ws.append([
-                timezone.localtime(t.post_at).strftime("%Y-%m-%d %H:%M"),
+                timezone.localtime(t.post_at).replace(tzinfo=None, second=0, microsecond=0),
                 t.title,
                 t.description,
                 t.caption,
@@ -549,6 +545,9 @@ def export_calendar(request, pk):
                 t.stage,
                 links,
             ])
+        for (cell,) in ws.iter_rows(min_row=2, max_col=1):
+            cell.number_format = "dd/mm/yyyy hh:mm"  # a real date, so Excel can sort and filter it
+        ws.column_dimensions["A"].width = 18
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)

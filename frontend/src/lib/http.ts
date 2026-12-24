@@ -43,7 +43,7 @@ export async function request<T>(path: string, opts: { method?: string; body?: u
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    const detail = (data as { detail?: string } | null)?.detail ?? res.statusText;
+    const detail = (data as { detail?: string } | null)?.detail ?? (res.status === 413 ? "This file is too large to upload." : res.statusText);
     if (res.status === 403 && /credentials|authenticat/i.test(detail)) window.dispatchEvent(new Event("auth:expired"));
     throw new ApiError(res.status, detail, (data as { fields?: Record<string, string> } | null)?.fields);
   }

@@ -89,7 +89,7 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
         <a className="cc-btn cc-btn-sm" href="/api/clients/import-template/" download="zconnect_calendar_template.xlsx">Download template (.xlsx)</a>
         <span className="cc-spacer" />
         <button className="cc-btn" onClick={onClose}>Cancel</button>
-        <button className="cc-btn cc-btn-primary" disabled={!preview || !preview.count || busy} onClick={save}>{busy && preview ? "Importing…" : preview?.replaces ? "Replace & import" : "Import"}</button>
+        <button className="cc-btn cc-btn-primary" disabled={!preview || !preview.count || preview.skipped.length > 0 || busy} onClick={save}>{busy && preview ? "Importing…" : preview?.replaces ? "Replace & import" : "Import"}</button>
       </>
     }>
       <div className="cc-modal-body">
@@ -113,7 +113,7 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
         <div className={`cc-drop${drag ? " is-drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}>
           <Icon name="upload" size={22} />
-          <div><b>{file ? file.name : "Drop the client’s .xlsx calendar here"}</b><span className="cc-muted">{file ? `${(file.size / 1024).toFixed(0)} KB · ` : ""}Columns like date, day, occasion, content type, content / script, caption, status are detected automatically.</span></div>
+          <div><b>{file ? file.name : "Drop the client’s .xlsx calendar here"}</b><span className="cc-muted">{file ? `${(file.size / 1024).toFixed(0)} KB · ` : ""}Needs the columns Date, Content type and Content. Day, occasion, platform, caption and status are optional.</span></div>
           <button type="button" className="cc-btn" onClick={() => input.current?.click()}>{file ? "Change file" : "Choose file"}</button>
           <input ref={input} id="cc-file" type="file" accept=".xlsx" hidden onChange={(e) => pick(e.target.files?.[0])} />
         </div>
@@ -137,12 +137,20 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
               <div><strong>{preview.count}</strong><span>items</span></div>
               <div><strong>{preview.dates}</strong><span>dates</span></div>
               <div><strong>{preview.fixedDates}</strong><span>dates fixed (dd/mm)</span></div>
-              <div><strong>{preview.skipped.length}</strong><span>rows skipped</span></div>
+              <div><strong>{preview.skipped.length}</strong><span>rows to fix</span></div>
             </div>
-            {(preview.warnings.length > 0 || preview.skipped.length > 0) && (
+            {preview.skipped.length > 0 && (
+              <div className="cc-alert cc-alert-danger im-errors" role="alert">
+                <b>{preview.monthInFile ? `This file is mostly for ${preview.monthInFile}, but ${MONTHS[m]} ${y} is selected. Choose the right month, or fix the dates.` : `This file can’t be imported yet. Fix ${preview.skipped.length === 1 ? "this row" : `these ${preview.skipped.length} rows`} in Excel and choose the file again.`}</b>
+                <ul>{preview.skipped.slice(0, 50).map((w, i) => <li key={i}>Row {w.row}: {w.message}</li>)}</ul>
+                {preview.skipped.length > 50 && <span>…and {preview.skipped.length - 50} more.</span>}
+              </div>
+            )}
+            {!preview.count && !preview.skipped.length && <div className="cc-alert cc-alert-danger" role="alert">There are no filled rows under the header.</div>}
+            {preview.warnings.length > 0 && (
               <details className="cc-notes">
-                <summary>{preview.warnings.length + preview.skipped.length} notes about this file</summary>
-                <ul>{[...preview.skipped, ...preview.warnings].map((w, i) => <li key={i}>Row {w.row}: {w.message}</li>)}</ul>
+                <summary>{preview.warnings.length === 1 ? "1 note" : `${preview.warnings.length} notes`} about this file</summary>
+                <ul>{preview.warnings.map((w, i) => <li key={i}>Row {w.row}: {w.message}</li>)}</ul>
               </details>
             )}
             <div className="cc-table-wrap" tabIndex={0} role="region" aria-label="Preview of imported rows">
@@ -151,7 +159,7 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
                 <tbody>
                   {preview.rows.slice(0, 8).map((r) => (
                     <tr key={r.row}>
-                      <td>{fmtDate(r.date, { day: "numeric", month: "short" })}{r.occasion && <span className="cc-tag">{r.occasion}</span>}</td>
+                      <td>{fmtDate(r.date)}{r.occasion && <span className="cc-tag">{r.occasion}</span>}</td>
                       <td><PlatformBadge p={r.platform} /></td>
                       <td>{typeLabel(r.contentType)}</td>
                       <td className="cc-ellipsis">{r.title}</td>

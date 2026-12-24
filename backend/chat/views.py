@@ -1,4 +1,7 @@
 """Team chat (polling). Client users get 404 on every endpoint — they are completely excluded."""
+import re
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -15,9 +18,11 @@ from tasks.files import check_upload, serve
 from tasks.models import Notification
 from tasks.serial import iso
 
-from .models import ChatChannel, ChatMessage, ChatRead
+from .models import ChatChannel, ChatMessage, ChatReaction, ChatRead
 
 User = get_user_model()
+REACTIONS = ("👍", "❤️", "😂", "😮", "🎉")  # the same list is in frontend/src/pages/ChatPage.tsx
+EDIT_WINDOW = timedelta(minutes=15)  # the same limit is in frontend/src/pages/ChatPage.tsx
 
 
 def visible_channels(user):
@@ -35,9 +40,20 @@ def ensure_channels():
         ChatChannel.objects.create(kind=ChatChannel.Kind.CLIENT, client=c, name=c.name.lower().replace(" ", "-")[:80])
 
 
-def message_row(m):
+def reaction_rows(m, user):
+    """[{"emoji", "count", "mine", "names"}], in the order they were first used."""
+    rows = {}
+    for r in m.reactions.all():
+        row = rows.setdefault(r.emoji, {"emoji": r.emoji, "count": 0, "mine": False, "names": []})
+        row["count"] += 1
+        row["mine"] = row["mine"] or r.user_id == user.pk
+        row["names"].append(display_name(r.user))
+    return list(rows.values())
+
+
+def message_row(m, user):
     return {"id": m.pk, "author": user_brief(m.author), "body": m.body, "createdAt": iso(m.created_at),
-            "edited": bool(m.edited_at), "parentId": m.parent_id,
+            "edited": bool(m.edited_at), "parentId": m.parent_id, "reactions": reaction_rows(m, user),
             "attachment": {"name": m.attachment_name, "url": f"/api/chat/attachments/{m.pk}/"} if m.attachment else None}
 
 
@@ -69,38 +85,49 @@ def channels(request):
     return Response(rows)
 
 
+def clean_body(value, has_file):
+    body = str(value or "").strip()
+    if not body and not has_file:
+        raise ValidationError({"body": "Write a message."})
+    if len(body) > 5000:
+        raise ValidationError({"body": "Message is too long."})
+    return body
+
+
+def set_mentions(m, actor, ids=()):
+    """Links the people mentioned in the text and notifies those who were not mentioned before."""
+    before = set(m.mentions.values_list("pk", flat=True))
+    unames = re.findall(r"@([A-Za-z0-9_.-]+)", m.body)
+    people = list(User.objects.filter(Q(pk__in=ids) | Q(username__in=unames)).exclude(profile__role=Role.CLIENT).exclude(pk=actor.pk).distinct())
+    m.mentions.set(people)
+    Notification.objects.bulk_create([Notification(user=u, kind="mention", text=f"{display_name(actor)} mentioned you in #{m.channel.name}")
+                                      for u in people if u.pk not in before])
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsInternal])
 def messages(request, pk):
     ch = get_object_or_404(visible_channels(request.user), pk=pk)
     if request.method == "GET":
-        qs = ch.messages.select_related("author__profile")
+        qs = ch.messages.select_related("author__profile").prefetch_related("reactions__user")
         after = request.query_params.get("after")
         if after and parse_datetime(after):
             qs = qs.filter(created_at__gt=parse_datetime(after))
         else:
             qs = qs.order_by("-created_at")[:100]
             qs = sorted(qs, key=lambda m: (m.created_at, m.pk))
-        return Response([message_row(m) for m in qs])
-    body = str(request.data.get("body", "")).strip()
+        return Response([message_row(m, request.user) for m in qs])
     f = request.FILES.get("file")
-    if not body and not f:
-        raise ValidationError({"body": "Write a message."})
-    if len(body) > 5000:
-        raise ValidationError({"body": "Message is too long."})
+    body = clean_body(request.data.get("body"), bool(f))
     m = ChatMessage(channel=ch, author=request.user, body=body)
     if f:
         _, name = check_upload(f)
         m.attachment, m.attachment_name = f, name
     m.save()
-    import re
     ids = [int(i) for i in (request.data.getlist("mentions") if hasattr(request.data, "getlist") else request.data.get("mentions") or [])]
-    unames = re.findall(r"@([A-Za-z0-9_.-]+)", body)
-    people = list(User.objects.filter(Q(pk__in=ids) | Q(username__in=unames)).exclude(profile__role=Role.CLIENT).exclude(pk=request.user.pk).distinct())
-    m.mentions.set(people)
-    Notification.objects.bulk_create([Notification(user=u, kind="mention", text=f"{display_name(request.user)} mentioned you in #{ch.name}") for u in people])
+    set_mentions(m, request.user, ids)
     ChatRead.objects.update_or_create(channel=ch, user=request.user, defaults={"last_read_at": timezone.now()})
-    return Response(message_row(m), status=201)
+    return Response(message_row(m, request.user), status=201)
 
 
 @api_view(["POST"])
@@ -120,11 +147,41 @@ def attachment(request, pk):
     return serve(m.attachment, m.attachment_name)
 
 
-@api_view(["DELETE"])
+@api_view(["POST"])
 @permission_classes([IsInternal])
-def delete_message(request, pk):
+def react(request, pk):
+    """{"emoji", "on"}: add or take back your own reaction."""
     m = get_object_or_404(ChatMessage.objects.filter(channel__in=visible_channels(request.user)), pk=pk)
+    emoji = request.data.get("emoji")
+    if emoji not in REACTIONS:
+        raise ValidationError({"emoji": "Choose one of the shown reactions."})
+    if request.data.get("on"):
+        ChatReaction.objects.get_or_create(message=m, user=request.user, emoji=emoji)
+    else:
+        ChatReaction.objects.filter(message=m, user=request.user, emoji=emoji).delete()
+    return Response(message_row(m, request.user))
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsInternal])
+def message_item(request, pk):
+    """PATCH: change the text of your own message (first 15 minutes). DELETE: remove it, with its file, for everyone."""
+    m = get_object_or_404(ChatMessage.objects.filter(channel__in=visible_channels(request.user)), pk=pk)
+    if request.method == "PATCH":
+        if m.author_id != request.user.pk:
+            raise PermissionError("You can edit only your own messages.")
+        if timezone.now() - m.created_at > EDIT_WINDOW:
+            raise ValidationError({"body": "A message can be edited only in the first 15 minutes."})
+        body = clean_body(request.data.get("body"), bool(m.attachment))
+        if body != m.body:
+            m.body, m.edited_at = body, timezone.now()
+            m.save(update_fields=["body", "edited_at"])
+            set_mentions(m, request.user)
+        return Response(message_row(m, request.user))
     if m.author_id != request.user.pk and not is_staff_role(request.user):
         raise PermissionError("You can delete only your own messages.")
+    file = m.attachment
     m.delete()
+    if file:
+        file.delete(save=False)
     return Response(status=204)
