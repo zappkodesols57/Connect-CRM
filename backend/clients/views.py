@@ -20,6 +20,7 @@ from tasks.serial import iso
 
 from .excel_import import ImportError_, read_workbook
 from .phones import clean_phone
+from .portal import portal_logins, save_portal_login
 from .services import commit_import
 from .models import CONTENT_TYPES, PLATFORMS, WEEKDAYS, CalendarImport, Client, ClientDeliverable, ClientFile, IndustryEvent
 
@@ -65,7 +66,7 @@ def client_row(c, user, full=False):
     data["calendars"] = [{"id": x["id"], "month": f"{x['year']}-{x['month']:02d}", "itemCount": x["item_count"], "source": x["source"]} for x in cals]
     if full:
         portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username}
-                  for p in c.portal_users.select_related("user").filter(user__is_active=True)]
+                  for p in portal_logins(c)] if is_staff_role(user) else []  # client logins are for Admin and Manager only
         data.update({
             "state": c.state, "website": c.website, "locations": c.locations,
             "contactName": c.contact_name, "contactEmail": c.contact_email, "contactPhone": c.contact_phone,
@@ -108,6 +109,8 @@ class ClientsView(APIView):
         _apply(c, request.data)
         if request.user.profile.role == "employee":
             c.members.add(request.user)
+        if "portalLogin" in request.data:
+            save_portal_login(c, request.data["portalLogin"], request.user)
         return Response(client_row(c, request.user, full=True), status=201)
 
 
@@ -226,6 +229,8 @@ class ClientDetailView(APIView):
             raise PermissionError("Only Admin, Manager, or permitted users can edit clients.")
         c = get_object_or_404(visible_clients(request.user), pk=pk)
         _apply(c, request.data)
+        if "portalLogin" in request.data:
+            save_portal_login(c, request.data["portalLogin"], request.user)
         return Response(client_row(c, request.user, full=True))
 
 

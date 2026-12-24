@@ -9,7 +9,7 @@ import type { Designation, Role, TeamUser } from "../lib/types";
 import { emailError, nameError, PASSWORD_HINT, passwordError, usernameError } from "../lib/userRules";
 
 /** Input with its message right below. The message appears once the field was typed in, left, or a save was tried. */
-function TextField({ label, value, onChange, error, hint, force, password, ...rest }: {
+export function TextField({ label, value, onChange, error, hint, force, password, ...rest }: {
   label: string; value: string; onChange: (v: string) => void; error: string | null; hint?: string; force?: boolean; password?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
   const [touched, setTouched] = useState(false);

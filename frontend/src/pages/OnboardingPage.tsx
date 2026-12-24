@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { useMe } from "../auth/AuthContext";
 import { Header } from "../layout/AppShell";
 import { Icon } from "../components/Icon";
 import { LogoCropper } from "../components/LogoCropper";
@@ -10,7 +11,8 @@ import { api } from "../lib/api";
 import { ApiError, refreshAll } from "../lib/http";
 import { phoneError } from "../lib/phone";
 import type { ClientFileRow, ContentType, DeliverableQuota, Platform, TeamUser, UserBrief } from "../lib/types";
-import { emailError } from "../lib/userRules";
+import { emailError, PASSWORD_HINT, passwordError } from "../lib/userRules";
+import { TextField } from "./TeamUserForms";
 
 const PLATFORM_CARDS: { key: Platform; name: string; items: { ct: ContentType; label: string }[] }[] = [
   { key: "ig", name: "Instagram", items: [{ ct: "post", label: "Posts" }, { ct: "carousel", label: "Carousels" }, { ct: "reel", label: "Reels" }, { ct: "story", label: "Stories" }] },
@@ -67,7 +69,11 @@ export default function OnboardingPage() {
   const [teamLeadId, setTeamLeadId] = useState<number | null>(null);
   const [memberIds, setMemberIds] = useState<number[]>([]);
   const [managerId, setManagerId] = useState<number | null>(null);
+  const isAdmin = useMe().role === "admin"; // only an Admin may add or change the client's login
   const [portalEmail, setPortalEmail] = useState("");
+  const [portalPassword, setPortalPassword] = useState("");
+  const [savedPortalEmail, setSavedPortalEmail] = useState<string | null>(null); // null = this client has no login yet
+  const [tried, setTried] = useState(false);
   // Team as loaded from the server (edit only). Unchanged fields are not sent, so a save can never clear them.
   const [savedTeam, setSavedTeam] = useState<{ lead: UserBrief | null; manager: UserBrief | null; members: UserBrief[] }>({ lead: null, manager: null, members: [] });
 
@@ -85,6 +91,8 @@ export default function OnboardingPage() {
       setSavedTeam({ lead: c.teamLead, manager: c.approvingManager, members: c.members });
       setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || "Maharashtra"); setWebsite(c.website);
       setContactNumber(c.contactNumber); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
+      const login = c.portalUsers[0];
+      setSavedPortalEmail(login ? login.email : null); setPortalEmail(login?.email ?? "");
       setSaved({ number: c.contactNumber, phone: c.contactPhone });
       setLogoUrl(c.logoUrl ?? null);
       setBrandColors(c.brandColors.length ? c.brandColors : ["#4F46E5"]);
@@ -118,7 +126,9 @@ export default function OnboardingPage() {
   const memberOptions = withSaved(employees, savedTeam.members);
   const managerOptions = withSaved(users.filter((u) => u.role === "manager" || u.role === "admin"), [savedTeam.manager]);
   const contactEmailErr = emailError(contactEmail, []);
-  const portalEmailErr = emailError(portalEmail, []);
+  const portalEmailErr = emailError(portalEmail, []) ?? (portalPassword && !portalEmail.trim() ? "Enter the login email." : null);
+  const portalPasswordErr = portalPassword || (savedPortalEmail === null && portalEmail.trim()) ? passwordError(portalPassword) : null;
+  const portalChanged = isAdmin && !!portalEmail.trim() && (portalEmail.trim() !== savedPortalEmail || !!portalPassword);
 
   function pickLogo(f: File | undefined) {
     setLogoError(null);
@@ -130,9 +140,11 @@ export default function OnboardingPage() {
   async function submit(andGenerate: boolean) {
     setError(null);
     setSuccess(null);
+    setTried(true);
     if (name.trim().length < 2) { setError("Client / Brand Name is required."); return; }
     if (contactEmailErr) { setError(`Contact Email: ${contactEmailErr}`); return; }
-    if (portalEmailErr) { setError(`Client Portal Login Email: ${portalEmailErr}`); return; }
+    if (isAdmin && portalEmailErr) { setError(`Client portal login email: ${portalEmailErr}`); return; }
+    if (isAdmin && portalPasswordErr) { setError(`Client portal password: ${portalPasswordErr}`); return; }
     const numberErr = phoneError(contactNumber);
     if (numberErr && contactNumber !== saved.number) { setError(`Contact number: ${numberErr}`); return; }
     const whatsappErr = phoneError(contactPhone);
@@ -160,6 +172,7 @@ export default function OnboardingPage() {
         ...(leadChanged ? { teamLeadId } : {}),
         ...(managerChanged ? { approvingManagerId: managerId } : {}),
         ...(membersChanged ? { memberIds } : {}),
+        ...(portalChanged ? { portalLogin: { email: portalEmail.trim(), password: portalPassword } } : {}),
       });
 
       if (logoFile) await api.uploadLogo(client.id, logoFile);
@@ -345,10 +358,17 @@ export default function OnboardingPage() {
                 {managerOptions.map((u) => <option key={u.id} value={u.id}>{u.name}{u.note ? ` (${u.note})` : ""}</option>)}
               </select>
             </label>
-            <label className="cc-field">Client Portal Login Email
-              <input className="cc-input" type="email" value={portalEmail} onChange={(e) => setPortalEmail(e.target.value)} placeholder="client@brand.com" aria-invalid={!!portalEmailErr} />
-              {portalEmailErr && <span className="cc-err cc-small" role="alert">{portalEmailErr}</span>}
-            </label>
+            {isAdmin ? <>
+              <TextField label="Client portal login email" type="email" value={portalEmail} onChange={setPortalEmail} error={portalEmailErr} force={tried} placeholder="client@brand.com" autoComplete="off"
+                hint={savedPortalEmail === null ? "Optional. The client signs in with this email and sees only their own portal." : "The client signs in with this email. Clearing the box does not remove the login."} />
+              <TextField label={savedPortalEmail === null ? "Client portal password" : "New client portal password"} password value={portalPassword} onChange={setPortalPassword} error={portalPasswordErr} force={tried} autoComplete="new-password"
+                hint={savedPortalEmail === null ? `Use ${PASSWORD_HINT}. Share it with the client yourself.` : "Leave empty to keep the current password."} />
+            </> : savedPortalEmail !== null && (
+              <label className="cc-field">Client portal login email
+                <input className="cc-input" value={savedPortalEmail} disabled />
+                <small className="cc-muted">Only an admin can change this.</small>
+              </label>
+            )}
           </div>
         </section>
 
