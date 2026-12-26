@@ -168,21 +168,24 @@ export function UserForm({ user, users, designations, teams, onClose }: {
             </label>
           )}
         </div>
-        <fieldset className="tm-people"><legend>Permissions</legend>
-          <label className="tm-person" style={{ fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              checked={employee ? (firstApprover && canOnboardClient && canAddCalendarHistory) : (secondApprover && thirdApprover && canOnboardClient && canAddCalendarHistory)}
-              onChange={(e) => {
-                const on = e.target.checked;
-                if (employee) setFirstApprover(on);
-                else { setSecondApprover(on); setThirdApprover(on); }
-                setCanOnboardClient(on);
-                setCanAddCalendarHistory(on);
-              }}
-            />
-            <span>Select all</span>
-          </label>
+        <fieldset className="tm-people">
+          <legend style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+            <span>Permissions</span>
+            <label className="tm-person" style={{ fontWeight: 500, fontSize: 12.5, margin: 0 }}>
+              <input
+                type="checkbox"
+                checked={employee ? (firstApprover && canOnboardClient && canAddCalendarHistory) : (secondApprover && thirdApprover && canOnboardClient && canAddCalendarHistory)}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  if (employee) setFirstApprover(on);
+                  else { setSecondApprover(on); setThirdApprover(on); }
+                  setCanOnboardClient(on);
+                  setCanAddCalendarHistory(on);
+                }}
+              />
+              <span>Select all</span>
+            </label>
+          </legend>
           {employee && permission("First approval", firstApprover, setFirstApprover)}
           {!employee && permission("Second approval", secondApprover, setSecondApprover)}
           {!employee && permission("Third approval", thirdApprover, setThirdApprover)}
@@ -190,17 +193,20 @@ export function UserForm({ user, users, designations, teams, onClose }: {
           {permission("Can add client calendar history", canAddCalendarHistory, setCanAddCalendarHistory)}
         </fieldset>
         {employee && (
-          <fieldset className="tm-people"><legend>Works on these clients</legend>
-            {clients.length > 0 && (
-              <label className="tm-person" style={{ fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  checked={clients.every((c) => userClients.includes(c.id))}
-                  onChange={(e) => setUserClients(e.target.checked ? clients.map((c) => c.id) : [])}
-                />
-                <span>Select all</span>
-              </label>
-            )}
+          <fieldset className="tm-people">
+            <legend style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+              <span>Works on these clients</span>
+              {clients.length > 0 && (
+                <label className="tm-person" style={{ fontWeight: 500, fontSize: 12.5, margin: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={clients.every((c) => userClients.includes(c.id))}
+                    onChange={(e) => setUserClients(e.target.checked ? clients.map((c) => c.id) : [])}
+                  />
+                  <span>Select all</span>
+                </label>
+              )}
+            </legend>
             {clients.map((c) => <label key={c.id} className="tm-person"><input type="checkbox" checked={userClients.includes(c.id)} onChange={() => toggleClient(c.id)} /><span>{c.name}</span></label>)}
           </fieldset>
         )}
