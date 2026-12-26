@@ -85,8 +85,15 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
   const [platforms, setPlatforms] = useState<Platform[]>(["fb", "ig"]);
   const [contentTypes, setContentTypes] = useState<ContentType[]>(["post"]);
   const [assignees, setAssignees] = useState<number[]>([]);
+  const [selectedTeams, setSelectedTeams] = useState<number[]>([]);
+  const [allTeams, setAllTeams] = useState<{ id: number; name: string }[]>([]);
+  const [addingTeam, setAddingTeam] = useState(false);
+  const [newTeamName, setNewTeamName] = useState("");
   const [openTeam, setOpenTeam] = useState<string | null>(null);
-  useEffect(() => { api.users({ role: "employee" }).then(setPeople, () => setPeople([])); }, []);
+  useEffect(() => {
+    api.users({ role: "employee" }).then(setPeople, () => setPeople([]));
+    api.teams().then(setAllTeams, () => setAllTeams([]));
+  }, []);
   const [tried, setTried] = useState(false);
   const [titleTouched, setTitleTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +128,7 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
         platforms, contentTypes, priority,
         description, postAt: fromLocalInput(post),
         ...(assignees.length ? { assignees } : {}),
+        ...(selectedTeams.length ? { teamIds: selectedTeams } : {}),
         ...(due ? { dueAt: fromLocalInput(due) } : {}),
       });
       const failed: string[] = [];
@@ -225,13 +233,104 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
             {dueErr ? <small className="cc-err" role="alert">{dueErr}</small> : !due && <small className="cc-muted">Optional. Must be before the post time.</small>}
           </label>
         </div>
+        {allTeams.length > 0 && (
+          <div className="cc-field">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, paddingRight: 4 }}>
+              <span>Team(s)</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button type="button" className="cc-btn cc-btn-sm" style={{ height: 28, padding: "0 8px", fontSize: 12 }} onClick={() => setAddingTeam((v) => !v)}>+ New team</button>
+                <label className="tm-person" style={{ margin: 0, fontSize: 12.5, fontWeight: 500, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={allTeams.every((t) => selectedTeams.includes(t.id))}
+                  onChange={(e) => {
+                    const next = e.target.checked ? allTeams.map((t) => t.id) : [];
+                    setSelectedTeams(next);
+                    if (next.length > 0 && people) {
+                      setAssignees((prev) => prev.filter((id) => {
+                        const u = people.find((p) => p.id === id);
+                        return u?.teamId ? next.includes(u.teamId) : false;
+                      }));
+                    }
+                  }}
+                />
+                <span>Select all</span>
+              </label>
+              </div>
+            </div>
+            {addingTeam && (
+              <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                <input
+                  className="cc-input"
+                  style={{ height: 32, fontSize: 13 }}
+                  placeholder="New team name…"
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="cc-btn cc-btn-primary cc-btn-sm"
+                  style={{ height: 32 }}
+                  onClick={async () => {
+                    const name = newTeamName.trim();
+                    if (!name) return;
+                    try {
+                      const created = await api.createTeam(name);
+                      setAllTeams((prev) => [...prev, created]);
+                      setSelectedTeams((prev) => [...prev, created.id]);
+                      setNewTeamName("");
+                      setAddingTeam(false);
+                      toast(`Team "${created.name}" added`);
+                    } catch (err) {
+                      toast((err as Error).message, "error");
+                    }
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {allTeams.map((t) => {
+                const on = selectedTeams.includes(t.id);
+                const initials = t.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`cc-chip${on ? " is-on" : ""}`}
+                    style={{
+                      width: "auto",
+                      flex: "0 0 auto",
+                      ...(on ? { border: "1.5px solid #5B47D6", background: "#EEF2FF", color: "#3E32A8", boxShadow: "0 2px 8px rgba(91, 71, 214, 0.16)", fontWeight: 600 } : {}),
+                    }}
+                    onClick={() => {
+                      const next = on ? selectedTeams.filter((x) => x !== t.id) : [...selectedTeams, t.id];
+                      setSelectedTeams(next);
+                      if (next.length > 0 && people) {
+                        setAssignees((prev) => prev.filter((id) => {
+                          const u = people.find((p) => p.id === id);
+                          return u?.teamId ? next.includes(u.teamId) : false;
+                        }));
+                      }
+                    }}
+                  >
+                    <span style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, borderRadius: 6, background: on ? "#5B47D6" : "#E4E7EC", color: on ? "#fff" : "#344054", fontSize: 10, fontWeight: 700 }}>{initials}</span>
+                    <span>{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <details className="ctm-assign">
           <summary>Assign now <span>{assignees.length ? `${assignees.length} selected` : "Optional"}</span></summary>
           <div className="tm-people">
             {!members.length && <span className="cc-muted cc-small" style={{ gridColumn: "1 / -1" }}>{!people ? "Loading team…" : client ? "No employees are linked to this client yet." : "Choose a client to see its team."}</span>}
             {(() => {
+              const filteredMembers = selectedTeams.length > 0 ? members.filter((p) => p.teamId && selectedTeams.includes(p.teamId)) : members;
               const grouped = new Map<string, TeamUser[]>();
-              for (const p of members) {
+              for (const p of filteredMembers) {
                 const tName = p.teamName || "Social Media";
                 const list = grouped.get(tName) ?? [];
                 list.push(p);
@@ -262,7 +361,7 @@ export function CreateTaskModal({ clientId, date, onClose, onCreated }: { client
             })()}
             {staff && client && people && (
               <AssignTeam key={client} clientId={Number(client)} clientName={clients.find((c) => c.id === Number(client))?.name ?? "this client"}
-                options={people.filter((p) => !p.clients.includes(Number(client)))} hasTeam={members.length > 0}
+                options={people.filter((p) => !p.clients.includes(Number(client)) && (!selectedTeams.length || (p.teamId && selectedTeams.includes(p.teamId))))} hasTeam={members.length > 0}
                 onAdded={(ids) => {
                   setPeople((prev) => prev?.map((p) => (ids.includes(p.id) ? { ...p, clients: [...p.clients, Number(client)] } : p)) ?? null);
                   setAssignees((prev) => [...new Set([...prev, ...ids])]);

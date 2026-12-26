@@ -34,6 +34,7 @@ class Client(models.Model):
     contract_end = models.DateField(null=True, blank=True)
     handles = models.JSONField(default=dict, blank=True)
     platforms = models.JSONField(default=list, blank=True, help_text='e.g. ["ig","fb"]')
+    teams = models.ManyToManyField("accounts.Team", blank=True, related_name="clients")
     posting_days = models.JSONField(default=list, blank=True)
     posting_time = models.TimeField(null=True, blank=True)
     approval_rule = models.CharField(max_length=6, choices=ApprovalRule.choices, default=ApprovalRule.ALL)

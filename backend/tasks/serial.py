@@ -34,6 +34,7 @@ def task_summary(t, user=None):
         "date": post.date().isoformat(), "time": post.strftime("%H:%M"),
         "postAt": iso(t.post_at), "dueAt": iso(t.due_at), "stageChangedAt": iso(t.stage_changed_at),
         "occasion": t.occasion,
+        "teamIds": list(t.teams.values_list("id", flat=True)),
         "assignees": [user_brief(u) for u in t.assignees.all()] if role_of(user) != Role.CLIENT else [],
     }
 

@@ -79,6 +79,7 @@ class Task(models.Model):
     source_row = models.PositiveIntegerField(null=True, blank=True)
 
     assignees = models.ManyToManyField(User, blank=True, related_name="assigned_tasks")
+    teams = models.ManyToManyField("accounts.Team", blank=True, related_name="tasks")
     assigned_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="created_tasks")
     created_at = models.DateTimeField(auto_now_add=True)

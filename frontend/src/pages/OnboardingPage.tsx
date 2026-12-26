@@ -74,6 +74,8 @@ export default function OnboardingPage() {
 
   // #s-deliverables
   const [enabledPlatforms, setEnabledPlatforms] = useState<Platform[]>(["ig", "fb"]);
+  const [teamIds, setTeamIds] = useState<number[]>([]);
+  const [allTeams, setAllTeams] = useState<{ id: number; name: string }[]>([]);
   const [deliverables, setDeliverables] = useState<DeliverableQuota[]>([]);
 
   // #s-team
@@ -97,6 +99,7 @@ export default function OnboardingPage() {
   })();
 
   useEffect(() => {
+    api.teams().then(setAllTeams, () => setAllTeams([]));
     api.users().then(setUsers, () => setError("Could not load the team list. Reload the page to choose the team."));
     if (!editId) return;
     api.client(editId).then((c) => {
@@ -113,6 +116,7 @@ export default function OnboardingPage() {
       setGuidelines(c.guidelines ?? "");
       setExistingFiles(c.files ?? []);
       setEnabledPlatforms(c.platforms.length ? c.platforms : ["ig"]);
+      setTeamIds(c.teamIds ?? []);
       setDeliverables(c.deliverables);
     }).catch(() => setError("Could not load client.")).finally(() => setLoading(false));
   }, [editId]);
@@ -192,6 +196,7 @@ export default function OnboardingPage() {
         brandColors: [...new Set(brandColors)],
         guidelines,
         platforms: enabledPlatforms,
+        teamIds,
         deliverables: activeDeliverables,
         ...(leadChanged ? { teamLeadId } : {}),
         ...(managerChanged ? { approvingManagerId: managerId } : {}),
@@ -394,6 +399,39 @@ export default function OnboardingPage() {
 
         {/* 4. Team & client access */}
         <section id="s-team" className="cc-card cc-ob-card">
+          {allTeams.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, paddingRight: 4 }}>
+                <small className="cc-muted" style={{ fontWeight: 600 }}>Teams working on this client</small>
+                <label className="tm-person" style={{ margin: 0, fontSize: 12.5, fontWeight: 500, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={allTeams.every((t) => teamIds.includes(t.id))}
+                    onChange={(e) => setTeamIds(e.target.checked ? allTeams.map((t) => t.id) : [])}
+                  />
+                  <span>Select all</span>
+                </label>
+              </div>
+              <div className="cc-row cc-wrap cc-gap-sm">
+                {allTeams.map((t) => {
+                  const initials = t.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+                  const on = teamIds.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`cc-chip${on ? " is-on" : ""}`}
+                      style={on ? { border: "1.5px solid #5B47D6", background: "#EEF2FF", color: "#3E32A8", boxShadow: "0 2px 8px rgba(91, 71, 214, 0.16)", fontWeight: 600 } : undefined}
+                      onClick={() => setTeamIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
+                    >
+                      <span style={{ display: "inline-grid", placeItems: "center", width: 20, height: 20, borderRadius: 6, background: on ? "#5B47D6" : "#E4E7EC", color: on ? "#fff" : "#344054", fontSize: 10, fontWeight: 700 }}>{initials}</span>
+                      <span>{t.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <h3>Team &amp; client access</h3>
           <div className="form-grid">
             <label className="cc-field">Team Lead
