@@ -44,7 +44,7 @@ export interface ClientRow extends ClientBrief {
 export interface ClientFull extends ClientRow {
   website: string; locations: string; contactName: string; contactNumber: string; contactEmail: string; contactPhone: string;
   contractStart: string | null; contractEnd: string | null; handles: Partial<Record<Platform, string>>;
-  platforms: Platform[]; deliverables: DeliverableQuota[]; postingDays: Weekday[]; postingTime: string | null;
+  platforms: Platform[]; teamIds?: number[]; deliverables: DeliverableQuota[]; postingDays: Weekday[]; postingTime: string | null;
   approvalRule: "all" | "video" | "none"; about: string; audience: string; goals: string; tone: string[];
   brandColors: string[]; secondaryColor: string; moto: string; cta: string;
   brandValues: string; guidelines: string; specialNotes: string;

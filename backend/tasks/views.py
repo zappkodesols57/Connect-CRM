@@ -116,6 +116,9 @@ class TasksView(APIView):
         t.due_at = due_at  # kept even when nobody is assigned yet
         t.full_clean(exclude=["calendar_import", "created_by"])
         t.save()
+        if "teamIds" in d:
+            from accounts.models import Team
+            t.teams.set(Team.objects.filter(pk__in=d["teamIds"] or []))
         workflow.record_created(t, request.user)
         if d.get("assignees"):
             t = workflow.transition(t.pk, request.user, "assign", assignees=d["assignees"], due_at=due_at)
@@ -184,6 +187,9 @@ class TaskDetailView(APIView):
             raise ValidationError({"dueAt": f"Due date must be before the post date ({timezone.localtime(t.post_at):%d %b, %I:%M %p})."})
         t.full_clean(exclude=["calendar_import", "created_by"])
         t.save()
+        if "teamIds" in d:
+            from accounts.models import Team
+            t.teams.set(Team.objects.filter(pk__in=d["teamIds"] or []))
         if changes:
             TaskEvent.objects.create(task=t, actor=request.user, action="edit", from_stage=t.stage, to_stage=t.stage,
                                      note="Changed " + ", ".join(changes), round=t.round)

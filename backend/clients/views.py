@@ -74,7 +74,7 @@ def client_row(c, user, full=False):
             "contractStart": c.contract_start.isoformat() if c.contract_start else None,
             "contractEnd": c.contract_end.isoformat() if c.contract_end else None,
             "handles": c.handles or {}, "about": c.about, "audience": c.audience, "goals": c.goals,
-            "tone": c.tone or [], "platforms": c.platforms or [],
+            "tone": c.tone or [], "platforms": c.platforms or [], "teamIds": list(c.teams.values_list("id", flat=True)),
             "deliverables": [{"platform": d.platform, "contentType": d.content_type, "perMonth": d.per_month}
                              for d in c.deliverables.all()],
             "postingDays": c.posting_days or [],
@@ -181,6 +181,9 @@ def _apply(c, d):
         raise ValidationError({"name": "A client with this name already exists."})
     c.full_clean()
     c.save()
+    if "teamIds" in d:
+        from accounts.models import Team
+        c.teams.set(Team.objects.filter(pk__in=d["teamIds"] or []))
     from tasks.models import Notification
     if "memberIds" in d:
         old_ids = set(c.members.values_list("id", flat=True))
