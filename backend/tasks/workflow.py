@@ -124,7 +124,7 @@ def validate_due(task, due_at):
 def _employees(ids):
     ids = list(dict.fromkeys(int(i) for i in ids or []))
     users = list(User.objects.filter(pk__in=ids, profile__role=Role.EMPLOYEE, is_active=True))
-    if not users or len(users) != len(ids):
+    if not users:
         raise ValidationError({"assignees": "Choose at least one active employee."})
     return users
 

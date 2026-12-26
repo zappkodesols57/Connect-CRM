@@ -42,8 +42,10 @@ def task_summary(t, user=None):
 def task_detail(t, user):
     data = task_summary(t, user)
     client_view = role_of(user) == Role.CLIENT
+    ev = t.events.filter(to_stage="changes_requested").exclude(note="").select_related("actor__profile").order_by("-created_at").first()
     data.update({
         "description": t.description, "caption": t.caption, "tags": t.tags, "postedUrl": t.posted_url,
+        "lastRejection": {"by": user_brief(ev.actor), "note": ev.note, "at": iso(ev.created_at)} if ev else None,
         "allowedActions": allowed_actions(t, user),
         "waitingOn": waiting_on(t),
         "feedback": [{"id": f.pk, "approved": f.approved, "body": f.body, "author": user_brief(f.author),

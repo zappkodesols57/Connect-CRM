@@ -53,7 +53,9 @@ def reaction_rows(m, user):
 
 def message_row(m, user):
     return {"id": m.pk, "author": user_brief(m.author), "body": m.body, "createdAt": iso(m.created_at),
-            "edited": bool(m.edited_at), "parentId": m.parent_id, "reactions": reaction_rows(m, user),
+            "edited": bool(m.edited_at), "parentId": m.parent_id,
+            "replyTo": {"id": m.parent.pk, "author": user_brief(m.parent.author), "body": (m.parent.body or m.parent.attachment_name)[:120], "createdAt": iso(m.parent.created_at)} if m.parent else None,
+            "reactions": reaction_rows(m, user),
             "attachment": {"name": m.attachment_name, "url": f"/api/chat/attachments/{m.pk}/"} if m.attachment else None}
 
 
@@ -120,6 +122,8 @@ def messages(request, pk):
     f = request.FILES.get("file")
     body = clean_body(request.data.get("body"), bool(f))
     m = ChatMessage(channel=ch, author=request.user, body=body)
+    if request.data.get("parentId"):
+        m.parent = ChatMessage.objects.filter(pk=request.data["parentId"], channel=ch).first()
     if f:
         _, name = check_upload(f)
         m.attachment, m.attachment_name = f, name

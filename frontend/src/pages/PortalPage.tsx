@@ -27,7 +27,7 @@ export default function PortalPage() {
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!data && !error && <Skeleton rows={4} />}
         {data && !data.length && <Empty title={all ? "Nothing shared yet" : "Nothing waiting for your review 🎉"}>New creatives from your agency will appear here.</Empty>}
-        <div className="pt-grid">{data?.map((t) => <ReviewCard key={t.id} t={t} />)}</div>
+        <div className="pt-grid">{data && [...data].sort((a, b) => (b.postAt || b.date).localeCompare(a.postAt || a.date) || b.id - a.id).map((t) => <ReviewCard key={t.id} t={t} />)}</div>
       </div>
     </>
   );

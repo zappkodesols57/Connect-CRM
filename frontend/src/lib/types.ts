@@ -135,4 +135,4 @@ export interface ImportPreview {
 }
 
 export interface Channel { id: number; name: string; kind: "general" | "client" | "dm"; clientId: number | null; color: string | null; unread: number; lastAt: string | null }
-export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; attachment: { name: string; url: string } | null; reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }
+export interface ChatMsg { id: number; author: UserBrief | null; body: string; createdAt: string; edited: boolean; parentId: number | null; replyTo?: { id: number; author: UserBrief | null; body: string; createdAt?: string } | null; attachment: { name: string; url: string } | null; reactions: { emoji: string; count: number; mine: boolean; names: string[] }[] }
