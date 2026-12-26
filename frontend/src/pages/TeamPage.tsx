@@ -35,6 +35,7 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<TeamUser | null>(null);
   const [pwUser, setPwUser] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState<TeamUser | null>(null);
+  const [detailList, setDetailList] = useState<{ title: string; items: { label: string; code: string; color: string }[] } | null>(null);
   const [newDes, setNewDes] = useState("");
   const [newDesTeam, setNewDesTeam] = useState("");
   const [newTeam, setNewTeam] = useState("");
@@ -59,7 +60,6 @@ export default function TeamPage() {
             <div className="cc-card ov-kpi"><span className="ov-kpi-n">{users.filter((u) => u.role === "admin" || u.role === "manager").length}</span><b>Approvers</b><small className="cc-muted">Admins &amp; Managers</small></div>
           </div>
         )}
-        <p className="cc-muted cc-small" style={{ margin: "0 0 14px" }}><b>First approver:</b> an employee who checks work first. They can assign tasks, approve work or send it back. Approved work then goes to a Manager and an Admin.</p>
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!users && !error && <Skeleton rows={6} />}
         {users && (
@@ -89,27 +89,97 @@ export default function TeamPage() {
         {users && (
           <div className="cc-table-wrap" tabIndex={0} role="region" aria-label="Team members">
             <table className="cc-table tm-team">
-              <thead><tr><th>Person</th><th>Role</th><th>Designation</th><th>First approver</th><th>Clients</th>{isAdmin && <th><span className="cc-sr-only">Actions</span></th>}</tr></thead>
+              <thead><tr><th>Person</th><th>Role</th><th>Contact</th><th>Permissions</th><th>Clients</th>{isAdmin && <th><span className="cc-sr-only">Actions</span></th>}</tr></thead>
               <tbody>
                 {users.filter((u) =>
                   (!roleFilter || u.role === roleFilter) &&
                   (!teamFilter || String(u.teamId ?? "") === teamFilter) &&
                   (!statusFilter || (statusFilter === "active" ? u.isActive : !u.isActive)) &&
-                  (!appliedSearch.trim() || u.name.toLowerCase().includes(appliedSearch.toLowerCase()) || `${u.username} ${u.email}`.toLowerCase().includes(appliedSearch.toLowerCase()))
-                ).map((u) => (
+                  (!appliedSearch.trim() || u.name.toLowerCase().includes(appliedSearch.toLowerCase()) || `${u.username} ${u.email} ${u.phone ?? ""}`.toLowerCase().includes(appliedSearch.toLowerCase()))
+                ).map((u) => {
+                  const isAdm = u.role === "admin";
+                  const perms = [
+                    u.isFirstApprover && { code: "FA", label: "First approval", color: "#5B47D6" },
+                    (isAdm || u.isSecondApprover) && { code: "SA", label: "Second approval", color: "#0D9488" },
+                    (isAdm || u.isThirdApprover) && { code: "TA", label: "Third approval", color: "#D97706" },
+                    (isAdm || u.canOnboardClient) && { code: "OC", label: "Can onboard client", color: "#2563EB" },
+                    (isAdm || u.canAddCalendarHistory) && { code: "CH", label: "Can add client calendar history", color: "#7C3AED" },
+                  ].filter(Boolean) as { code: string; label: string; color: string }[];
+                  const userClients = u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)) : shell.clients;
+                  const subRole = [u.designation, u.teamName].filter(Boolean).join(" · ");
+                  return (
                   <tr key={u.id}>
-                    <td><span className="tm-person-cell"><Avatar u={u} size={30} /><span><b>{u.name}</b><small className="cc-muted"> @{u.username}</small></span></span></td>
-                    <td><span className="cc-tag" style={u.role === "admin" ? { background: "#EEF2FF", color: "#5B47D6", fontWeight: 600 } : u.role === "manager" ? { background: "#ECFDF3", color: "#12A38A", fontWeight: 600 } : { background: "#F2F4F7", color: "#344054", fontWeight: 600 }}>{u.role}</span></td>
-                    <td>{u.role === "employee" ? (u.designation ?? "—") : <span className="cc-faint">—</span>}</td>
-                    <td>{u.role === "employee" ? (u.isFirstApprover ? "Yes" : "No") : <span className="cc-faint">{u.role === "client" ? "—" : "Always (approves 2nd / 3rd)"}</span>}</td>
-                    <td><div className="tm-client-chips">
-                      {u.role === "employee" && !shell.clients.some((c) => u.clients.includes(c.id)) ? <span className="cc-faint">—</span> : u.role === "employee" ? shell.clients.filter((c) => u.clients.includes(c.id)).map((c) => (
-                        <span key={c.id} title={c.name} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: 8, background: c.color || "#5B47D6", color: "#fff", fontSize: 11, fontWeight: 700, cursor: "default" }}>{c.initials}</span>
-                      )) : <span className="cc-faint">All clients</span>}
-                    </div></td>
-                    {isAdmin && <td><div className="cc-row cc-gap-sm"><button type="button" className="cc-btn cc-btn-sm" onClick={() => setEditing(u)}>Edit</button><button type="button" className="cc-btn cc-btn-sm" onClick={() => setPwUser(u)}>Password</button>{u.id !== me.id && <button className="cc-btn cc-btn-sm cc-btn-danger" onClick={() => setDeleting(u)}>Delete</button>}</div></td>}
+                    <td>
+                      <span className="tm-person-cell">
+                        <Avatar u={u} size={30} />
+                        <span style={{ display: "flex", flexDirection: "column" }}>
+                          <b>{u.name}</b>
+                          <small className="cc-muted">@{u.username}</small>
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
+                        <span className="cc-tag" style={u.role === "admin" ? { background: "#EEF2FF", color: "#5B47D6", fontWeight: 600 } : u.role === "manager" ? { background: "#ECFDF3", color: "#12A38A", fontWeight: 600 } : { background: "#F2F4F7", color: "#344054", fontWeight: 600 }}>{u.role}</span>
+                        {u.role === "employee" && subRole && <small className="cc-muted">{subRole}</small>}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span>{u.phone || <span className="cc-faint">—</span>}</span>
+                        <small className="cc-muted">{u.email || "—"}</small>
+                      </div>
+                    </td>
+                    <td>
+                      <div
+                        className="tm-client-chips"
+                        style={{ gap: 0, cursor: perms.length > 0 ? "pointer" : "default" }}
+                        onClick={() => perms.length > 0 && setDetailList({ title: `${u.name} · Permissions`, items: perms })}
+                        title={perms.length > 0 ? "Click to view all permissions" : undefined}
+                      >
+                        {perms.length === 0 ? <span className="cc-faint">—</span> : (
+                          <>
+                            {perms.slice(0, 3).map((p, idx) => (
+                              <span key={p.code} title={p.label} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: p.color, color: "#fff", fontSize: 10.5, fontWeight: 700, border: "2px solid #fff", marginLeft: idx === 0 ? 0 : -5 }}>{p.code}</span>
+                            ))}
+                            {perms.length > 3 && (
+                              <button type="button" onClick={(e) => { e.stopPropagation(); setDetailList({ title: `${u.name} · Permissions`, items: perms }); }} title="View all permissions" style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: "#E4E7EC", color: "#344054", fontSize: 10.5, fontWeight: 700, cursor: "pointer", border: "2px solid #fff", marginLeft: -5, padding: 0 }}>+{perms.length - 3}</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div
+                        className="tm-client-chips"
+                        style={{ gap: 0, cursor: userClients.length > 0 ? "pointer" : "default" }}
+                        onClick={() => userClients.length > 0 && setDetailList({ title: `${u.name} · Clients`, items: userClients.map((c) => ({ label: c.name, code: c.initials, color: c.color || "#5B47D6" })) })}
+                        title={userClients.length > 0 ? "Click to view all clients" : undefined}
+                      >
+                        {userClients.length === 0 ? <span className="cc-faint">—</span> : (
+                          <>
+                            {userClients.slice(0, 3).map((c, idx) => (
+                              <span key={c.id} title={c.name} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: c.color || "#5B47D6", color: "#fff", fontSize: 10.5, fontWeight: 700, border: "2px solid #fff", marginLeft: idx === 0 ? 0 : -5 }}>{c.initials}</span>
+                            ))}
+                            {userClients.length > 3 && (
+                              <button type="button" onClick={(e) => { e.stopPropagation(); setDetailList({ title: `${u.name} · Clients`, items: userClients.map((c) => ({ label: c.name, code: c.initials, color: c.color || "#5B47D6" })) }); }} title="View all clients" style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: "#E4E7EC", color: "#344054", fontSize: 10.5, fontWeight: 700, cursor: "pointer", border: "2px solid #fff", marginLeft: -5, padding: 0 }}>+{userClients.length - 3}</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    {isAdmin && (
+                      <td>
+                        <div className="cc-row cc-gap-sm">
+                          <button type="button" className="cc-icon-btn cc-xs" title="Edit user" aria-label="Edit user" onClick={() => setEditing(u)}><Icon name="edit" size={16} /></button>
+                          <button type="button" className="cc-icon-btn cc-xs" title="Reset password" aria-label="Reset password" onClick={() => setPwUser(u)}><Icon name="lock" size={16} /></button>
+                          {u.id !== me.id && <button type="button" className="cc-icon-btn cc-xs cc-btn-danger" title="Delete user" aria-label="Delete user" onClick={() => setDeleting(u)}><Icon name="trash" size={16} /></button>}
+                        </div>
+                      </td>
+                    )}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -172,6 +242,18 @@ export default function TeamPage() {
       {editing && <UserForm user={editing} users={users ?? []} designations={designations} teams={teams} onClose={() => setEditing(null)} />}
       {pwUser && <ResetPasswordModal user={pwUser} onClose={() => setPwUser(null)} />}
       {deleting && <DeleteUserModal user={deleting} onClose={() => setDeleting(null)} />}
+      {detailList && (
+        <Modal title={detailList.title} onClose={() => setDetailList(null)}>
+          <div className="cc-modal-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {detailList.items.map((item) => (
+              <div key={item.code + item.label} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ display: "inline-grid", placeItems: "center", width: 28, height: 28, borderRadius: "50%", background: item.color, color: "#fff", fontSize: 11, fontWeight: 700, flex: "none" }}>{item.code}</span>
+                <span style={{ fontSize: 14, fontWeight: 500 }}>{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
