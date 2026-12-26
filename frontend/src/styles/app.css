@@ -78,7 +78,7 @@
 .cc-btn-primary { background: var(--cc-primary); border-color: var(--cc-primary); color: #fff; }
 .cc-btn-primary:hover { background: var(--cc-primary-hover); color: #fff; }
 .cc-icon-btn { width: 40px; padding: 0; }
-.cc-select { min-height: 40px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 10px; font: 600 14px var(--cc-font); color: var(--cc-ink); background: #fff; cursor: pointer; }
+.cc-select { min-height: 40px; border: 1px solid #D0D5DD; border-radius: 10px; padding: 0 34px 0 12px; font: 600 14px var(--cc-font); color: var(--cc-ink); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .cc-select-light { font-weight: 500; }
 .cc-app button:focus-visible, .cc-app a:focus-visible, .cc-select:focus-visible { outline: 2px solid var(--cc-primary); outline-offset: 2px; }
 
@@ -1192,3 +1192,53 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 
 .cc-field-check { align-self: center; margin-left: 0; }
 .cc-check small { display: block; font-weight: 400; }
+
+/* Table row action icon buttons */
+.cc-table .cc-icon-btn.cc-xs {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #E4E7EC;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #475467;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.cc-table .cc-icon-btn.cc-xs:hover {
+  background: #F4F1FB;
+  border-color: #C7B9F0;
+  color: var(--cc-primary);
+}
+.cc-table .cc-icon-btn.cc-xs.cc-btn-danger {
+  color: #D92D20;
+  border-color: #FECDCA;
+}
+.cc-table .cc-icon-btn.cc-xs.cc-btn-danger:hover {
+  background: #FEF3F2;
+  border-color: #FDA29B;
+  color: #B42318;
+}
+
+/* Translucent glass effect & subtle glowing borders for cards, KPIs, and sections */
+.cc-card,
+.ov-kpi,
+.tm-kpi,
+.cc-table-wrap {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(90, 62, 153, 0.18);
+  box-shadow: 0 4px 20px rgba(90, 62, 153, 0.06), 0 0 12px rgba(124, 58, 237, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.cc-card:hover,
+.ov-kpi:hover,
+.tm-kpi:hover {
+  border-color: rgba(90, 62, 153, 0.34);
+  box-shadow: 0 8px 28px rgba(90, 62, 153, 0.11), 0 0 18px rgba(124, 58, 237, 0.12);
+}
+
+/* Row separator in Team Management user table */
+.cc-table.tm-team tbody tr:not(:last-child) td {
+  border-bottom: 1px solid #E4E7EC;
+}

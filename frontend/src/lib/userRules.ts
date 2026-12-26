@@ -1,7 +1,28 @@
 /** Live checks for the Add / Edit user and Reset password forms. The server repeats them (backend/accounts/views.py). */
-export const PASSWORD_HINT = "at least 10 characters with a letter, a number and a special character";
+export const PASSWORD_HINT = "at least 8 characters with uppercase, lowercase, a number and a special character";
 
 export const nameError = (v: string) => (v.trim() ? null : "Enter the full name.");
+
+export function phoneError(v: string, required = false) {
+  const s = v.trim();
+  if (!s) return required ? "Enter a contact number." : null;
+  const digits = s.replace(/\D/g, "");
+  if (!/^[+()\d]{10,20}$/.test(s) || digits.length < 10 || digits.length > 15) {
+    return "Enter a valid contact number (10–15 digits, only digits, + and ()).";
+  }
+  return null;
+}
+
+export function generateUsername(name: string, phone: string, takenNames: string[]): string {
+  const base = name.toLowerCase().replace(/[^a-z]/g, "").slice(0, 12) || "user";
+  const digits = phone.replace(/\D/g, "").slice(-4) || "01";
+  let candidate = `${base}${digits}`;
+  let i = 2;
+  while (takenNames.includes(candidate)) {
+    candidate = `${base}${digits}_${i++}`;
+  }
+  return candidate;
+}
 
 export function usernameError(v: string, takenNames: string[]) {
   if (!v) return "Enter a username.";
@@ -19,5 +40,5 @@ export function emailError(v: string, takenEmails: string[]) {
 
 export function passwordError(v: string) {
   if (!v) return "Enter a password.";
-  return /^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}$/.test(v) ? null : `Use ${PASSWORD_HINT}.`;
+  return /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,128}$/.test(v) ? null : `Use ${PASSWORD_HINT}.`;
 }

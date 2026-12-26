@@ -18,7 +18,7 @@ export interface Me extends Omit<UserBrief, "role"> {
 }
 
 export interface TeamUser extends UserBrief {
-  username: string; email: string; isActive: boolean; isFirstApprover: boolean;
+  username: string; email: string; phone?: string; isActive: boolean; isFirstApprover: boolean;
   isSecondApprover: boolean; isThirdApprover: boolean; canOnboardClient: boolean; canAddCalendarHistory: boolean;
   designationId: number | null; teamId?: number | null; teamName?: string | null; clientId: number | null; clients: number[];
 }
