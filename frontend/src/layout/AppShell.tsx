@@ -196,7 +196,7 @@ export function AppShell() {
               <div className="cc-spaces-head">
                 <h2 id="cc-spaces-h">Clients</h2>
                 <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="Filter clients" aria-pressed={filter !== null} onClick={() => setFilter((f) => (f === null ? "" : null))}><Icon name="search" size={15} /></button>
-                {canOnboard && <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="New client" onClick={() => nav("/clients/new")}><Icon name="plus" size={15} /></button>}
+                {canOnboard && <button type="button" className="cc-icon-btn cc-ghost cc-xs" title="Add new client" aria-label="Add new client" onClick={() => { if (loc.pathname === "/clients/new") window.location.assign("/clients/new"); else nav("/clients/new"); }}><Icon name="plus" size={15} /></button>}
               </div>
               {filter !== null && (
                 <label className="cc-space-filter"><span className="cc-sr-only">Filter clients</span>
@@ -402,8 +402,7 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
             nav(`/search?q=${encodeURIComponent(q.trim())}`);
           }}>
             <label className="cc-sr-only" htmlFor="cc-q">Search the workspace</label>
-            <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything…" />
-            <kbd aria-hidden="true">Ctrl K</kbd>
+            <input ref={search} id="cc-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts, tasks, users…" />
             <button type="submit" className="cc-search-submit" aria-label="Search"><Icon name="search" size={17} /></button>
           </form>
         )}

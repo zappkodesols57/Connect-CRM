@@ -71,7 +71,7 @@ export function navFor(role: Role): NavItem[] {
     { label: "My tasks", to: "/my-tasks", icon: "tasks", badge: "myTasks" },
     { label: "Approvals", to: "/approvals", icon: "check", badge: "approvals" },
     { label: "Team chat", to: "/chat", icon: "message" },
-    { label: "Team", to: "/team", icon: "users" }
+    { label: "Team Management", to: "/team", icon: "users" }
   ];
 }
 

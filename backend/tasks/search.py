@@ -8,6 +8,7 @@ import re
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -20,7 +21,7 @@ from chat.models import ChatMessage
 from chat.views import visible_channels
 from clients.models import CalendarImport
 
-from .models import Task
+from .models import Stage, Task
 from .serial import iso, task_summary
 
 User = get_user_model()
@@ -85,7 +86,28 @@ def find_people(user, words):
 
 
 def person_item(u, user):
-    return dict(user_brief(u), username=u.username)
+    now = timezone.now()
+    qs = (
+        visible_tasks(user)
+        .filter(assignees=u)
+        .select_related("client")
+        .prefetch_related("assignees__profile")
+        .order_by("post_at", "pk")
+    )
+    pending, working, upcoming = [], [], []
+    for t in qs[:60]:
+        s = task_summary(t, user)
+        if t.stage == Stage.WORKING:
+            working.append(s)
+        elif t.stage != Stage.POSTED:
+            pending.append(s)
+        if t.post_at and t.post_at >= now and t.stage != Stage.POSTED:
+            upcoming.append(s)
+    return dict(
+        user_brief(u),
+        username=u.username,
+        taskGroups={"pending": pending, "working": working, "upcoming": upcoming},
+    )
 
 
 def find_chat(user, words):

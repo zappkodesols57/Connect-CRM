@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Header } from "../layout/AppShell";
 import { Icon } from "../components/Icon";
+import { BrandColorModal } from "../components/BrandColorModal";
 import { LogoCropper } from "../components/LogoCropper";
 import { PeopleSelect } from "../components/PeopleSelect";
 import { PhoneField } from "../components/PhoneField";
@@ -48,7 +49,7 @@ export default function OnboardingPage() {
   // #s-business
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState("");
-  const [clientState, setClientState] = useState("Maharashtra");
+  const [clientState, setClientState] = useState("");
   const [website, setWebsite] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -63,6 +64,8 @@ export default function OnboardingPage() {
 
   // #s-brand
   const [brandColors, setBrandColors] = useState<string[]>([]);
+  const [colorModalOpen, setColorModalOpen] = useState(false);
+  const [newColor, setNewColor] = useState("#5A3E99");
   const [guidelines, setGuidelines] = useState("");
   const [existingFiles, setExistingFiles] = useState<ClientFileRow[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -99,7 +102,7 @@ export default function OnboardingPage() {
     api.client(editId).then((c) => {
       setTeamLeadId(c.teamLead?.id ?? null); setManagerId(c.approvingManager?.id ?? null); setMemberIds(c.members.map((m) => m.id));
       setSavedTeam({ lead: c.teamLead, manager: c.approvingManager, members: c.members });
-      setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || "Maharashtra"); setWebsite(c.website);
+      setName(c.name); setIndustry(c.industry); setClientState((c as { state?: string }).state || ""); setWebsite(c.website);
       setContactNumber(c.contactNumber); setContactEmail(c.contactEmail); setContactPhone(c.contactPhone);
       const login = c.portalUsers[0];
       setSavedPortalEmail(login ? login.email : null); setPortalEmail(login?.email ?? "");
@@ -223,8 +226,18 @@ export default function OnboardingPage() {
   return (
     <div className="cc-page cc-ob-page">
       <Header crumb="Clients" title={editId ? `Edit ${name || "client"}` : "Client onboarding"} />
-      {error && <div className="cc-alert cc-alert-danger" role="alert">{error}</div>}
-      {success && <div className="cc-alert" style={{ background: "#ECFDF5", color: "#065F46", border: "1px solid #A7F3D0" }}>{success}</div>}
+      {error && (
+        <div className="cc-alert cc-alert-danger" role="alert" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <span>{error}</span>
+          <button type="button" className="cc-link-btn" aria-label="Dismiss error" onClick={() => setError(null)} style={{ fontSize: 18, lineHeight: 1, color: "inherit" }}>×</button>
+        </div>
+      )}
+      {success && (
+        <div className="cc-alert" style={{ background: "#ECFDF5", color: "#065F46", border: "1px solid #A7F3D0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <span>{success}</span>
+          <button type="button" className="cc-link-btn" aria-label="Dismiss message" onClick={() => setSuccess(null)} style={{ fontSize: 18, lineHeight: 1, color: "inherit" }}>×</button>
+        </div>
+      )}
 
       <form className="cc-col cc-gap" onSubmit={(e) => { e.preventDefault(); submit(true); }}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }} noValidate>
@@ -238,10 +251,16 @@ export default function OnboardingPage() {
                 <input type="file" accept=".png,.jpg,.jpeg,.webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
               {(logoPreview || logoUrl) && (
-                <button type="button" className="cc-btn cc-btn-sm logo-remove" onClick={() => {
-                  if (logoFile) { setLogoFile(null); return; } // back to the saved logo, if there is one
-                  setLogoUrl(null); setLogoRemoved(true);
-                }}><Icon name="trash" size={15} />Remove</button>
+                <div className="cc-row" style={{ gap: 6, justifyContent: "center" }}>
+                  <label className="cc-icon-btn cc-xs" title="Change logo" aria-label="Change logo" style={{ display: "inline-grid", placeItems: "center", width: 32, height: 32, border: "1px solid rgba(18, 183, 106, 0.45)", borderRadius: 8, background: "rgba(18, 183, 106, 0.08)", color: "#12B76A", cursor: "pointer" }}>
+                    <Icon name="edit" size={15} />
+                    <input type="file" accept=".png,.jpg,.jpeg,.webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  <button type="button" className="cc-icon-btn cc-xs cc-btn-danger" title="Remove logo" aria-label="Remove logo" style={{ display: "inline-grid", placeItems: "center", width: 32, height: 32, border: "1px solid rgba(217, 45, 32, 0.45)", borderRadius: 8, background: "rgba(217, 45, 32, 0.08)", color: "#D92D20" }} onClick={() => {
+                    if (logoFile) { setLogoFile(null); return; } // back to the saved logo, if there is one
+                    setLogoUrl(null); setLogoRemoved(true);
+                  }}><Icon name="trash" size={15} /></button>
+                </div>
               )}
               {logoError && <span className="cc-err cc-small" role="alert">{logoError}</span>}
             </div>
@@ -265,6 +284,7 @@ export default function OnboardingPage() {
               </label>
               <label className="cc-field">State
                 <select className="cc-select" value={clientState} onChange={(e) => setClientState(e.target.value)}>
+                  <option value="">Select state...</option>
                   <option value="Maharashtra">Maharashtra</option>
                   <option value="Gujarat">Gujarat</option>
                   <option value="Karnataka">Karnataka</option>
@@ -299,7 +319,10 @@ export default function OnboardingPage() {
                 </span>
               ))}
               {brandColors.length < MAX_COLORS && (
-                <button type="button" className="cc-btn cc-btn-sm" onClick={() => setBrandColors((prev) => [...prev, COLOR_IDEAS.find((x) => !prev.includes(x)) ?? "#000000"])}><Icon name="plus" size={15} />Add color</button>
+                <button type="button" className="cc-btn cc-btn-sm" onClick={() => {
+                  setNewColor(COLOR_IDEAS.find((x) => !brandColors.includes(x)) ?? "#5A3E99");
+                  setColorModalOpen(true);
+                }}><Icon name="plus" size={15} />Add color</button>
               )}
             </div>
             <small className="cc-muted">Click a color box to pick a color, or type its code.</small>
@@ -416,6 +439,16 @@ export default function OnboardingPage() {
         </div>
       </form>
       {cropFile && <LogoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setLogoFile(f); setCropFile(null); }} />}
+      {colorModalOpen && (
+        <BrandColorModal
+          initialColor={newColor}
+          onCancel={() => setColorModalOpen(false)}
+          onSave={(hex) => {
+            if (!brandColors.includes(hex)) setBrandColors((prev) => [...prev, hex]);
+            setColorModalOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

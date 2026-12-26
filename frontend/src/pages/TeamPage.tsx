@@ -9,7 +9,7 @@ import { api } from "../lib/api";
 import { refreshAll } from "../lib/http";
 import { useData } from "../lib/useData";
 import type { TeamUser } from "../lib/types";
-import { DeleteUserModal, ResetPasswordModal, UserForm } from "./TeamUserForms";
+import { DeleteUserModal, ResetPasswordModal, UserForm, ViewUserModal } from "./TeamUserForms";
 
 /**
  * Team: Admin and Manager see everyone; employees see only people on their own clients (no Admins). Only Admin can change it.
@@ -35,6 +35,8 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<TeamUser | null>(null);
   const [pwUser, setPwUser] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState<TeamUser | null>(null);
+  const [viewing, setViewing] = useState<TeamUser | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
   const [detailList, setDetailList] = useState<{ title: string; items: { label: string; code: string; color: string }[] } | null>(null);
   const [newDes, setNewDes] = useState("");
   const [newDesTeam, setNewDesTeam] = useState("");
@@ -84,6 +86,11 @@ export default function TeamPage() {
             {(search || appliedSearch || roleFilter || teamFilter || statusFilter) && (
               <button type="button" className="cc-btn cc-btn-sm" style={{ height: 38 }} onClick={() => { setSearch(""); setAppliedSearch(""); setRoleFilter(""); setTeamFilter(""); setStatusFilter(""); }}>Clear</button>
             )}
+            <button type="button" className="cc-info-btn" style={{ marginLeft: "auto", marginRight: 6 }} title="User management guide" aria-label="User management guide" onClick={() => setShowGuide(true)}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
+              </svg>
+            </button>
           </form>
         )}
         {users && (
@@ -170,7 +177,8 @@ export default function TeamPage() {
                     </td>
                     {isAdmin && (
                       <td>
-                        <div className="cc-row cc-gap-sm">
+                        <div className="cc-row" style={{ gap: 4 }}>
+                          <button type="button" className="cc-icon-btn cc-xs" title="View user" aria-label="View user" onClick={() => setViewing(u)}><Icon name="eye" size={16} /></button>
                           <button type="button" className="cc-icon-btn cc-xs" title="Edit user" aria-label="Edit user" onClick={() => setEditing(u)}><Icon name="edit" size={16} /></button>
                           <button type="button" className="cc-icon-btn cc-xs" title="Reset password" aria-label="Reset password" onClick={() => setPwUser(u)}><Icon name="lock" size={16} /></button>
                           {u.id !== me.id && <button type="button" className="cc-icon-btn cc-xs cc-btn-danger" title="Delete user" aria-label="Delete user" onClick={() => setDeleting(u)}><Icon name="trash" size={16} /></button>}
@@ -242,6 +250,43 @@ export default function TeamPage() {
       {editing && <UserForm user={editing} users={users ?? []} designations={designations} teams={teams} onClose={() => setEditing(null)} />}
       {pwUser && <ResetPasswordModal user={pwUser} onClose={() => setPwUser(null)} />}
       {deleting && <DeleteUserModal user={deleting} onClose={() => setDeleting(null)} />}
+      {viewing && <ViewUserModal user={viewing} onClose={() => setViewing(null)} />}
+      {showGuide && (
+        <Modal title="User Management Guide" onClose={() => setShowGuide(false)}>
+          <div className="cc-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: "70vh", overflowY: "auto" }}>
+            <div style={{ background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 10, padding: "10px 12px" }}>
+              <b style={{ display: "block", marginBottom: 6 }}>Roles</b>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6 }}>
+                <li><b>Admin:</b> Full workspace access, manages users, teams, designations, clients, and final approvals.</li>
+                <li><b>Manager:</b> Oversees assigned clients and handles Second / Third approvals.</li>
+                <li><b>Employee:</b> Works on assigned clients&apos; tasks; can be granted First approval.</li>
+              </ul>
+            </div>
+            <div style={{ background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 10, padding: "10px 12px" }}>
+              <b style={{ display: "block", marginBottom: 6 }}>Fields &amp; Selection</b>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6 }}>
+                <li><b>Username:</b> Auto-generated on creation from name + last 4 digits of contact number (locked in Edit).</li>
+                <li><b>Contact number:</b> Required on creation; 10–15 digits (only digits, <code>+</code>, and <code>()</code>).</li>
+                <li><b>Team &rarr; Designation:</b> Selecting a Team filters the available Designations for that team.</li>
+                <li><b>Select all:</b> Quickly toggle all Permissions or Clients at once in the Add/Edit modal.</li>
+              </ul>
+            </div>
+            <div style={{ background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 10, padding: "10px 12px" }}>
+              <b style={{ display: "block", marginBottom: 6 }}>Permissions</b>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6 }}>
+                <li><b>FA (First approval):</b> Employee who checks work first, assigns tasks, approves, or sends back.</li>
+                <li><b>SA (Second approval):</b> Manager/Admin review after First approval.</li>
+                <li><b>TA (Third approval):</b> Final internal approval before client review.</li>
+                <li><b>OC (Can onboard client):</b> Allows adding and onboarding new clients.</li>
+                <li><b>CH (Calendar history):</b> Allows adding past calendar items for clients.</li>
+              </ul>
+            </div>
+            <div className="cc-modal-foot cc-modal-foot-inline">
+              <button type="button" className="cc-btn cc-btn-primary" onClick={() => setShowGuide(false)}>Close</button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {detailList && (
         <Modal title={detailList.title} onClose={() => setDetailList(null)}>
           <div className="cc-modal-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>

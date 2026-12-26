@@ -289,3 +289,66 @@ export function DeleteUserModal({ user, onClose }: { user: TeamUser; onClose: ()
     </Modal>
   );
 }
+
+export function ViewUserModal({ user, onClose }: { user: TeamUser; onClose: () => void }) {
+  const { clients } = useShell();
+  const isAdm = user.role === "admin";
+  const perms = [
+    user.isFirstApprover && { label: "First approval", bg: "#EEF2FF", color: "#5B47D6" },
+    (isAdm || user.isSecondApprover) && { label: "Second approval", bg: "#ECFDF3", color: "#0D9488" },
+    (isAdm || user.isThirdApprover) && { label: "Third approval", bg: "#FEF3C7", color: "#B45309" },
+    (isAdm || user.canOnboardClient) && { label: "Can onboard client", bg: "#EFF6FF", color: "#2563EB" },
+    (isAdm || user.canAddCalendarHistory) && { label: "Can add client calendar history", bg: "#F5F3FF", color: "#7C3AED" },
+  ].filter(Boolean) as { label: string; bg: string; color: string }[];
+  const userClients = user.role === "employee" ? clients.filter((c) => user.clients.includes(c.id)) : clients;
+  const boxStyle: React.CSSProperties = { background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 10, padding: "10px 12px" };
+
+  return (
+    <Modal title="User details" onClose={onClose}>
+      <div className="cc-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 12, background: "linear-gradient(135deg, #F4F1FB 0%, #F9FAFB 100%)", border: "1px solid #E4E7EC" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ display: "inline-grid", placeItems: "center", width: 38, height: 38, borderRadius: "50%", background: user.color || "#5B47D6", color: "#fff", fontWeight: 700, fontSize: 13 }}>{user.initials}</span>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: "#101828" }}>{user.name}</div>
+              <small className="cc-muted">@{user.username}</small>
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span className="cc-tag" style={{ textTransform: "capitalize", background: "#EEF2FF", color: "#5B47D6", fontWeight: 600 }}>{user.role}</span>
+            <span className="cc-tag" style={user.isActive ? { background: "#ECFDF3", color: "#027A48", fontWeight: 600 } : { background: "#FEF3F2", color: "#B42318", fontWeight: 600 }}>{user.isActive ? "Active" : "Inactive"}</span>
+          </div>
+        </div>
+
+        <div className="tm-user-grid" style={{ gap: 10 }}>
+          <div style={boxStyle}><small className="cc-muted">Contact number</small><div style={{ fontWeight: 600, marginTop: 2 }}>{user.phone || "—"}</div></div>
+          <div style={boxStyle}><small className="cc-muted">Email</small><div style={{ fontWeight: 600, marginTop: 2, wordBreak: "break-word" }}>{user.email || "—"}</div></div>
+          {user.role === "employee" && (
+            <>
+              <div style={boxStyle}><small className="cc-muted">Team</small><div style={{ fontWeight: 600, marginTop: 2 }}>{user.teamName || "—"}</div></div>
+              <div style={boxStyle}><small className="cc-muted">Designation</small><div style={{ fontWeight: 600, marginTop: 2 }}>{user.designation || "—"}</div></div>
+            </>
+          )}
+        </div>
+
+        <div style={boxStyle}>
+          <small className="cc-muted" style={{ display: "block", marginBottom: 8, fontWeight: 600 }}>Permissions</small>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {perms.length ? perms.map((p) => <span key={p.label} className="cc-tag" style={{ background: p.bg, color: p.color, fontWeight: 600 }}>{p.label}</span>) : <span className="cc-faint">None</span>}
+          </div>
+        </div>
+
+        <div style={boxStyle}>
+          <small className="cc-muted" style={{ display: "block", marginBottom: 8, fontWeight: 600 }}>Clients</small>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {userClients.length ? userClients.map((c) => <span key={c.id} className="cc-tag" style={{ background: "#fff", border: "1px solid #E4E7EC", fontWeight: 500 }}>{c.name}</span>) : <span className="cc-faint">None</span>}
+          </div>
+        </div>
+
+        <div className="cc-modal-foot cc-modal-foot-inline">
+          <button type="button" className="cc-btn cc-btn-primary" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
