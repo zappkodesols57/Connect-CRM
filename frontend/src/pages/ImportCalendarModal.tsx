@@ -95,7 +95,13 @@ export function ImportCalendarModal({ clientId, month, onClose, onDone }: {
       <div className="cc-modal-body">
         <div className="cc-form-grid">
           <label className="cc-field">Client
-            <select className="cc-select" value={client} onChange={(e) => setClient(e.target.value)}>
+            <select
+              className="cc-select"
+              value={client}
+              disabled={typeof clientId === "number"}
+              style={typeof clientId === "number" ? { backgroundColor: "#F9FAFB", color: "#667085", cursor: "not-allowed", opacity: 0.9 } : undefined}
+              onChange={(e) => setClient(e.target.value)}
+            >
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               <option value="__new__">+ New client…</option>
             </select>

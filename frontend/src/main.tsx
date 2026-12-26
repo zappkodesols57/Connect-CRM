@@ -20,6 +20,8 @@ const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const PortalPage = lazy(() => import("./pages/PortalPage"));
 const ChatPage = lazy(() => import("./pages/ChatPage"));
 const TeamPage = lazy(() => import("./pages/TeamPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 const INTERNAL: Role[] = ["admin", "manager", "employee"];
 
@@ -40,6 +42,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Home /> },
       { path: "overview", element: <Guard roles={INTERNAL}>{lazyPage(<OverviewPage />)}</Guard> },
+      { path: "profile", element: lazyPage(<ProfilePage />) },
+      { path: "settings", element: lazyPage(<SettingsPage />) },
       { path: "calendar", element: <CalendarRoute /> },
       { path: "clients", element: <Guard roles={INTERNAL}><ClientsListPage /></Guard> },
       { path: "clients/new", element: <Guard roles={INTERNAL}><OnboardingPage /></Guard> },

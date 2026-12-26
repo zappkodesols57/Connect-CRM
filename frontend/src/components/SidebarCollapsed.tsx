@@ -140,26 +140,30 @@ export function SidebarCollapsed(p: Props) {
           )}
         </nav>
 
-        <div className="sbc-divider" />
-        <div className="sbc-label">Clients</div>
+        {p.clients.length > 0 && (
+          <>
+            <div className="sbc-divider" />
+            <div className="sbc-label">Clients</div>
 
-        <div className="sbc-clients">
-          <div className="sbc-group">
-            <button type="button" className={`sbc-item${p.allClientsActive ? " is-active" : ""}`}
-              onClick={p.onAllClients} {...tipProps("All clients")}>
-              {icons.users}
-            </button>
-            {p.clients.map((c) => (
-              <button key={c.id} type="button" className={`sbc-item${c.active ? " is-active" : ""}`}
-                aria-haspopup="menu" aria-expanded={pop?.kind === "client" && pop.id === c.id}
-                onClick={(e) => openPop(e.currentTarget, "client", c.id)} {...tipProps(c.name)}>
-                <span className="sbc-avatar" style={{ background: c.color }}>{c.initials}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+            <div className="sbc-clients">
+              <div className="sbc-group">
+                <button type="button" className={`sbc-item${p.allClientsActive ? " is-active" : ""}`}
+                  onClick={p.onAllClients} {...tipProps("All clients")}>
+                  {icons.users}
+                </button>
+                {p.clients.map((c) => (
+                  <button key={c.id} type="button" className={`sbc-item${c.active ? " is-active" : ""}`}
+                    aria-haspopup="menu" aria-expanded={pop?.kind === "client" && pop.id === c.id}
+                    onClick={(e) => openPop(e.currentTarget, "client", c.id)} {...tipProps(c.name)}>
+                    <span className="sbc-avatar" style={{ background: c.color }}>{c.initials}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
-        <div className="sbc-bottom">
+        <div className="sbc-bottom" style={{ marginTop: "auto" }}>
           <button type="button" className="sbc-item" aria-haspopup="menu" aria-expanded={pop?.kind === "user"}
             onClick={(e) => openPop(e.currentTarget, "user")} {...tipProps(p.user.name)}>
             <span className="sbc-avatar sbc-avatar--round" style={{ background: p.user.color ?? "#1e1b4b" }}>

@@ -82,7 +82,7 @@
 .cc-select-light { font-weight: 500; }
 .cc-app button:focus-visible, .cc-app a:focus-visible, .cc-select:focus-visible { outline: 2px solid var(--cc-primary); outline-offset: 2px; }
 
-.cc-content { flex: 1; padding: 22px 28px; display: flex; flex-direction: column; gap: 16px; }
+.cc-content { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .cc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .cc-segmented { display: flex; background: var(--cc-line); border-radius: 10px; padding: 3px; }
 .cc-segmented button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px var(--cc-font); color: var(--cc-text-3); background: transparent; cursor: pointer; }
@@ -672,7 +672,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ov-kpi.is-ok strong { color: #067647; }
 .ov-kpi.is-warn strong { color: #B54708; }
 .ov-kpi.is-bad strong { color: #B42318; }
-.ov-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.ov-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .ov-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; grid-column: span 2; }
 .ov-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .ov-head h3 { font: 600 16px var(--cc-display); }
@@ -1312,4 +1312,55 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 }
 .cc-country-opt.is-active .cc-muted {
   color: rgba(255, 255, 255, 0.85);
+}
+
+/* Segmented toggle buttons (e.g. Active / Discontinued) */
+.cc-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid #D0D5DD;
+  border-radius: 10px;
+  background: #F9FAFB;
+}
+.cc-seg button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: 600 13.5px var(--cc-font);
+  color: #475467;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.cc-seg button:hover:not(.on) {
+  color: var(--cc-ink);
+}
+.cc-seg button.on {
+  background: var(--cc-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(90, 62, 153, 0.2);
+}
+
+/* Import calendar modal polish */
+.cc-modal .cc-drop {
+  background: linear-gradient(135deg, #FAF8FF 0%, #F8FAFC 100%);
+  border: 1.5px dashed #C7B9F0;
+  border-radius: 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.cc-modal .cc-drop:hover,
+.cc-modal .cc-drop.is-drag {
+  border-color: var(--cc-primary);
+  background: #F4F1FB;
+}
+.cc-modal a[download] {
+  background: #F4F1FB;
+  border-color: #D5DCFB;
+  color: var(--cc-primary);
+}
+.cc-modal a[download]:hover {
+  background: #EAE4FA;
+  border-color: #B6A4EC;
 }

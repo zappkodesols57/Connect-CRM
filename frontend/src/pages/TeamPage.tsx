@@ -58,7 +58,7 @@ export default function TeamPage() {
           </div>
         )}
         {users && (
-          <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", marginBottom: 16 }}>
+          <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
             <div className="cc-card ov-kpi"><span className="ov-kpi-n">{users.length}</span><b>Team members</b><small className="cc-muted">Workspace</small></div>
             <div className="cc-card ov-kpi is-ok"><span className="ov-kpi-n">{users.filter((u) => u.isActive).length}</span><b>Active</b><small className="cc-muted">Enabled accounts</small></div>
             <div className="cc-card ov-kpi"><span className="ov-kpi-n">{teams?.length ?? 0}</span><b>Teams</b><small className="cc-muted">Departments</small></div>
@@ -68,7 +68,7 @@ export default function TeamPage() {
         {error && <ErrorBox message={error} onRetry={reload} />}
         {!users && !error && <Skeleton rows={6} />}
         {users && (
-          <form style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }} onSubmit={(e) => { e.preventDefault(); setAppliedSearch(search); }}>
+          <form style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }} onSubmit={(e) => { e.preventDefault(); setAppliedSearch(search); }}>
             <input className="cc-input" style={{ maxWidth: 240, height: 38 }} placeholder="Search members…" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select className="cc-select" style={{ maxWidth: 140, height: 38 }} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
               <option value="">All roles</option>
@@ -238,7 +238,7 @@ export default function TeamPage() {
                         onClick={() => perms.length > 0 && setDetailList({ title: `${u.name} · Permissions`, items: perms })}
                         title={perms.length > 0 ? "Click to view all permissions" : undefined}
                       >
-                        {perms.length === 0 ? <span className="cc-faint">—</span> : (
+                        {perms.length === 0 ? <span className="cc-faint">No permissions</span> : (
                           <>
                             {perms.slice(0, 3).map((p, idx) => (
                               <span key={p.code} title={p.label} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: p.color, color: "#fff", fontSize: 10.5, fontWeight: 700, border: "2px solid #fff", marginLeft: idx === 0 ? 0 : -5 }}>{p.code}</span>
@@ -257,7 +257,7 @@ export default function TeamPage() {
                         onClick={() => userClients.length > 0 && setDetailList({ title: `${u.name} · Clients`, items: userClients.map((c) => ({ label: c.name, code: c.initials, color: c.color || "#5B47D6" })) })}
                         title={userClients.length > 0 ? "Click to view all clients" : undefined}
                       >
-                        {userClients.length === 0 ? <span className="cc-faint">—</span> : (
+                        {userClients.length === 0 ? <span className="cc-faint">No clients assigned</span> : (
                           <>
                             {userClients.slice(0, 3).map((c, idx) => (
                               <span key={c.id} title={c.name} style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: c.color || "#5B47D6", color: "#fff", fontSize: 10.5, fontWeight: 700, border: "2px solid #fff", marginLeft: idx === 0 ? 0 : -5 }}>{c.initials}</span>
@@ -291,24 +291,29 @@ export default function TeamPage() {
         <Modal title="New designation" onClose={() => setAddingDes(false)}>
           <form className="cc-modal-body" onSubmit={async (e) => {
             e.preventDefault();
-            if (!newDes.trim()) return;
+            const names = newDes.split(",").map((s) => s.trim()).filter(Boolean);
+            if (!names.length) return;
+            const tid = Number(newDesTeam) || null;
             try {
-              await api.addDesignation(newDes.trim(), Number(newDesTeam) || null);
+              for (const n of names) {
+                await api.addDesignation(n, tid);
+              }
               setNewDes("");
               setNewDesTeam("");
               setAddingDes(false);
               refreshAll();
-              toast("Designation created");
+              toast(names.length > 1 ? `${names.length} designations created` : "Designation created");
             } catch (err) { toast((err as Error).message, "error"); }
           }}>
-            <label className="cc-field">Designation name
-              <input className="cc-input" autoFocus required value={newDes} onChange={(e) => setNewDes(e.target.value)} placeholder="e.g. Motion Designer" />
-            </label>
             <label className="cc-field">Team
               <select className="cc-select" value={newDesTeam} onChange={(e) => setNewDesTeam(e.target.value)}>
                 <option value="">Any team</option>
                 {teams?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
+            </label>
+            <label className="cc-field">Designation name(s)
+              <input className="cc-input" autoFocus required value={newDes} onChange={(e) => setNewDes(e.target.value)} placeholder="e.g. Motion Designer, Reels Editor" />
+              <small className="cc-muted">Separate multiple designations with commas to add them all to this team.</small>
             </label>
             <div className="cc-modal-foot cc-modal-foot-inline">
               <button type="button" className="cc-btn" onClick={() => setAddingDes(false)}>Cancel</button>
