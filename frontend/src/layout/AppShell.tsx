@@ -43,6 +43,7 @@ interface Shell {
   openTask: (id: number) => void;
   newTask: (opts?: { clientId?: number; date?: string }) => void;
   openDrawer: () => void;
+  openLogout: () => void;
 }
 const ShellContext = createContext<Shell | null>(null);
 export const useShell = () => use(ShellContext)!;
@@ -108,7 +109,8 @@ export function AppShell() {
     openImport: (clientId, month) => setImportFor({ clientId, month }),
     openTask: (id) => setParams((p) => { p.set("task", String(id)); p.delete("new"); return p; }, { replace: true }),
     newTask: (o = {}) => setParams((p) => { p.set("new", "task"); if (o.clientId) p.set("nc", String(o.clientId)); if (o.date) p.set("nd", o.date); return p; }, { replace: true }),
-    openDrawer: () => setDrawer(true)
+    openDrawer: () => setDrawer(true),
+    openLogout: () => setConfirmLogout(true)
   }), [counts, clients, setParams]);
 
   const taskId = Number(params.get("task")) || null;
@@ -150,7 +152,7 @@ export function AppShell() {
               active: loc.pathname === n.to,
               onClick: () => nav(n.to),
             }))}
-            clients={(clients ?? []).map((c) => ({
+            clients={internal ? (clients ?? []).map((c) => ({
               id: String(c.id), name: c.name, initials: c.initials, color: c.color,
               active: loc.pathname.startsWith(`/clients/${c.id}`),
               links: c.calendars.map((cal) => ({
@@ -159,7 +161,7 @@ export function AppShell() {
                 onClick: () => nav(`/clients/${c.id}/calendar/${cal.month}`),
               })),
               onOpen: () => nav(`/clients/${c.id}`),
-            }))}
+            })) : []}
             allClientsActive={loc.pathname === "/clients"}
             onAllClients={() => nav("/clients")}
             user={{ name: me.name, role: me.roleLabel, initials: me.initials, color: me.color }}
@@ -407,11 +409,6 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
           </form>
         )}
         <div className="cc-quick" role="group" aria-label="Quick actions">
-          {actions}
-          <button type="button" className="cc-quick-btn" onClick={() => nav(`/calendar?view=day&date=${ymd(new Date())}`)} aria-label={`Today: ${shell.counts?.postsToday ?? 0} posts`} title="Today's posts">
-            <Icon name="today" />{!!shell.counts?.postsToday && <span className="cc-dot-count">{shell.counts.postsToday}</span>}
-          </button>
-          <Notifications unread={shell.counts?.unread ?? 0} />
           {(staff || me.isFirstApprover) && (
             <Menu label="Create new" icon="plus" text="New" className="cc-btn cc-btn-primary cc-new-btn">
               {(close) => (
@@ -423,6 +420,20 @@ export function Header({ crumb, title, actions }: { crumb?: ReactNode; title: st
               )}
             </Menu>
           )}
+          {actions}
+          <button type="button" className="cc-quick-btn" onClick={() => nav(`/calendar?view=day&date=${ymd(new Date())}`)} aria-label={`Today: ${shell.counts?.postsToday ?? 0} posts`} title="Today's posts">
+            <Icon name="today" />{!!shell.counts?.postsToday && <span className="cc-dot-count">{shell.counts.postsToday}</span>}
+          </button>
+          <Notifications unread={shell.counts?.unread ?? 0} />
+          <Menu label="Account" align="right" className="cc-quick-btn" icon="user">
+            {(close) => (
+              <>
+                <MenuItem icon="user" onClick={() => { close(); nav("/profile"); }}>Profile</MenuItem>
+                <MenuItem icon="clock" onClick={() => { close(); nav("/settings"); }}>Settings</MenuItem>
+                <MenuItem icon="logout" onClick={() => { close(); shell.openLogout(); }}>Sign out</MenuItem>
+              </>
+            )}
+          </Menu>
         </div>
       </div>
     </header>
