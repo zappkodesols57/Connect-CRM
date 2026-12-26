@@ -39,7 +39,7 @@ export default function OverviewPage() {
   const byStage = data?.byStage ?? {};
   const posted = byStage.posted ?? 0;
   const inApproval = (byStage.approval_1 ?? 0) + (byStage.approval_2 ?? 0) + (byStage.approval_3 ?? 0);
-  const maxDay = Math.max(1, ...(data?.days.map((d) => d.planned) ?? [1]));
+
 
   return (
     <>
@@ -72,7 +72,7 @@ export default function OverviewPage() {
               </div>
             </div>
 
-            <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+            <div className="ov-kpis" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
               <Kpi n={data.clients.length} label="Active clients" sub="Workspace" />
               <Kpi n={data.total} label="Total tasks" sub={`${range} view`} />
               <Kpi n={byStage.created ?? 0} label="Tasks created" sub="Unassigned" />
@@ -106,16 +106,40 @@ export default function OverviewPage() {
                 <div className="ov-head"><h3>Daily output</h3>
                   <span className="ov-legend"><span><i style={{ background: "#C7D2FE" }} />Planned</span><span><i style={{ background: "#4F46E5" }} />Posted</span></span>
                 </div>
-                <div className="ov-columns" role="img" aria-label={`Planned and posted items per day in ${monthLabel(month)}`}>
-                  {data.days.map((d) => (
-                    <div key={d.date} className="ov-col" title={`${Number(d.date.slice(8))} ${MONTHS[m - 1].slice(0, 3)}: ${d.planned} planned, ${d.posted} posted`}>
-                      <div className="ov-col-bar" style={{ height: `${(d.planned / maxDay) * 100}%` }}>
-                        <span style={{ height: d.planned ? `${(d.posted / d.planned) * 100}%` : 0 }} />
+                {(() => {
+                  const cols = data.days.length > 45
+                    ? Array.from(
+                        data.days.reduce((acc, d) => {
+                          const key = d.date.slice(0, 7);
+                          const cur = acc.get(key) ?? { date: key, planned: 0, posted: 0, label: MONTHS[Number(d.date.slice(5, 7)) - 1]?.slice(0, 3) ?? key };
+                          cur.planned += d.planned;
+                          cur.posted += d.posted;
+                          acc.set(key, cur);
+                          return acc;
+                        }, new Map<string, { date: string; planned: number; posted: number; label: string }>()).values()
+                      )
+                    : data.days.map((d) => ({ ...d, label: data.days.length <= 10 || Number(d.date.slice(8)) % 5 === 1 ? String(Number(d.date.slice(8))) : "" }));
+                  const colMax = Math.max(1, ...cols.map((c) => c.planned));
+                  return (
+                    <div style={{ display: "flex", alignItems: "stretch", gap: 8 }}>
+                      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", paddingBottom: 18, fontSize: 11, color: "#667085", textAlign: "right", minWidth: 20 }} aria-hidden="true">
+                        <span>{colMax}</span>
+                        <span>{Math.round(colMax / 2)}</span>
+                        <span>0</span>
                       </div>
-                      <small>{Number(d.date.slice(8)) % 5 === 1 ? Number(d.date.slice(8)) : ""}</small>
+                      <div className="ov-columns" style={{ flex: 1 }} role="img" aria-label={`Planned and posted items per day in ${monthLabel(month)}`}>
+                        {cols.map((d) => (
+                          <div key={d.date} className="ov-col" title={`${d.date}: ${d.planned} planned, ${d.posted} posted`}>
+                            <div className="ov-col-bar" style={{ height: `${(d.planned / colMax) * 100}%` }}>
+                              <span style={{ height: d.planned ? `${(d.posted / d.planned) * 100}%` : 0 }} />
+                            </div>
+                            <small>{d.label}</small>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
                 <details className="ov-table-toggle"><summary>Show as table</summary>
                   <table className="cc-table cc-table-compact"><thead><tr><th>Date</th><th>Post time</th><th className="cc-num">Planned</th><th className="cc-num">Posted</th></tr></thead>
                     <tbody>{data.days.filter((d) => d.planned).map((d) => <tr key={d.date}><td>{fmtDate(d.date)}</td><td>{postTimes(d.firstAt, d.lastAt)}</td><td className="cc-num">{d.planned}</td><td className="cc-num">{d.posted}</td></tr>)}</tbody></table>

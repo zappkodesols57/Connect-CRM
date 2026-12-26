@@ -31,12 +31,15 @@ export default function TeamPage() {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
+  const [clientFilter, setClientFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [editing, setEditing] = useState<TeamUser | null>(null);
   const [pwUser, setPwUser] = useState<TeamUser | null>(null);
   const [deleting, setDeleting] = useState<TeamUser | null>(null);
   const [viewing, setViewing] = useState<TeamUser | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [viewMode, setViewMode] = useState<"users" | "clients">("users");
+  const [selectedClientIds, setSelectedClientIds] = useState<number[]>([]);
   const [detailList, setDetailList] = useState<{ title: string; items: { label: string; code: string; color: string }[] } | null>(null);
   const [newDes, setNewDes] = useState("");
   const [newDesTeam, setNewDesTeam] = useState("");
@@ -77,14 +80,46 @@ export default function TeamPage() {
               <option value="">All teams</option>
               {teams?.map((t) => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
             </select>
+            <select className="cc-select" style={{ maxWidth: 170, height: 38 }} value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
+              <option value="">All clients</option>
+              {shell.clients.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
             <select className="cc-select" style={{ maxWidth: 140, height: 38 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All status</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
             <button type="submit" className="cc-btn cc-btn-primary cc-btn-sm" style={{ height: 38 }}>Search</button>
-            {(search || appliedSearch || roleFilter || teamFilter || statusFilter) && (
-              <button type="button" className="cc-btn cc-btn-sm" style={{ height: 38 }} onClick={() => { setSearch(""); setAppliedSearch(""); setRoleFilter(""); setTeamFilter(""); setStatusFilter(""); }}>Clear</button>
+            {(search || appliedSearch || roleFilter || teamFilter || clientFilter || statusFilter) && (
+              <button type="button" className="cc-btn cc-btn-sm" style={{ height: 38 }} onClick={() => { setSearch(""); setAppliedSearch(""); setRoleFilter(""); setTeamFilter(""); setClientFilter(""); setStatusFilter(""); }}>Clear</button>
+            )}
+            <div style={{ display: "inline-flex", border: "1px solid #D0D5DD", borderRadius: 10, overflow: "hidden", background: "#fff" }}>
+              <button type="button" className="cc-btn cc-btn-sm" style={{ border: 0, borderRadius: 0, height: 36, background: viewMode === "users" ? "#5B47D6" : "transparent", color: viewMode === "users" ? "#fff" : "#344054" }} onClick={() => setViewMode("users")}>Users</button>
+              <button type="button" className="cc-btn cc-btn-sm" style={{ border: 0, borderRadius: 0, height: 36, background: viewMode === "clients" ? "#5B47D6" : "transparent", color: viewMode === "clients" ? "#fff" : "#344054" }} onClick={() => setViewMode("clients")}>Client-wise</button>
+            </div>
+            {viewMode === "clients" && (
+              <button
+                type="button"
+                className="cc-btn cc-btn-sm"
+                style={{ height: 38 }}
+                onClick={() => {
+                  const targetClients = shell.clients.filter((c) => (!clientFilter || String(c.id) === clientFilter) && (!selectedClientIds.length || selectedClientIds.includes(c.id)));
+                  const rows = [["Client", "User Name", "Role", "Team", "Designation", "Contact", "Email"]];
+                  for (const c of targetClients) {
+                    const assigned = users.filter((u) => u.role !== "employee" || u.clients.includes(c.id));
+                    if (!assigned.length) rows.push([c.name, "—", "", "", "", "", ""]);
+                    else for (const u of assigned) rows.push([c.name, u.name, u.role ?? "", u.teamName ?? "", u.designation ?? "", u.phone ?? "", u.email ?? ""]);
+                  }
+                  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = "client_users_export.csv";
+                  a.click();
+                }}
+              >
+                Export Excel ({selectedClientIds.length || "All"})
+              </button>
             )}
             <button type="button" className="cc-info-btn" style={{ marginLeft: "auto", marginRight: 6 }} title="User management guide" aria-label="User management guide" onClick={() => setShowGuide(true)}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -93,7 +128,65 @@ export default function TeamPage() {
             </button>
           </form>
         )}
-        {users && (
+        {users && viewMode === "clients" && (
+          <div className="cc-table-wrap" tabIndex={0} role="region" aria-label="Client-wise users">
+            <table className="cc-table tm-team">
+              <thead>
+                <tr>
+                  <th style={{ width: 36 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all clients"
+                      checked={shell.clients.length > 0 && shell.clients.every((c) => selectedClientIds.includes(c.id))}
+                      onChange={(e) => setSelectedClientIds(e.target.checked ? shell.clients.map((c) => c.id) : [])}
+                    />
+                  </th>
+                  <th>Client</th>
+                  <th>Assigned Users</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shell.clients
+                  .filter((c) => (!clientFilter || String(c.id) === clientFilter) && (!appliedSearch.trim() || c.name.toLowerCase().includes(appliedSearch.toLowerCase())))
+                  .map((c) => {
+                    const assigned = users.filter((u) => u.role !== "employee" || u.clients.includes(c.id));
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${c.name}`}
+                            checked={selectedClientIds.includes(c.id)}
+                            onChange={() => setSelectedClientIds((prev) => (prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]))}
+                          />
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                            <span style={{ display: "inline-grid", placeItems: "center", width: 26, height: 26, borderRadius: "50%", background: c.color || "#5B47D6", color: "#fff", fontSize: 10.5, fontWeight: 700 }}>{c.initials}</span>
+                            <span>{c.name}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                            {assigned.length === 0 ? <span className="cc-faint">No users assigned</span> : assigned.map((u) => (
+                              <span key={u.id} className="cc-tag" style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#F9FAFB", border: "1px solid #EAECF0" }}>
+                                <Avatar u={u} size={18} />
+                                <span>{u.name}</span>
+                                <small className="cc-muted">({u.role})</small>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td><b>{assigned.length}</b></td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {users && viewMode === "users" && (
           <div className="cc-table-wrap" tabIndex={0} role="region" aria-label="Team members">
             <table className="cc-table tm-team">
               <thead><tr><th>Person</th><th>Role</th><th>Contact</th><th>Permissions</th><th>Clients</th>{isAdmin && <th><span className="cc-sr-only">Actions</span></th>}</tr></thead>
@@ -101,6 +194,7 @@ export default function TeamPage() {
                 {users.filter((u) =>
                   (!roleFilter || u.role === roleFilter) &&
                   (!teamFilter || String(u.teamId ?? "") === teamFilter) &&
+                  (!clientFilter || u.role !== "employee" || u.clients.includes(Number(clientFilter))) &&
                   (!statusFilter || (statusFilter === "active" ? u.isActive : !u.isActive)) &&
                   (!appliedSearch.trim() || u.name.toLowerCase().includes(appliedSearch.toLowerCase()) || `${u.username} ${u.email} ${u.phone ?? ""}`.toLowerCase().includes(appliedSearch.toLowerCase()))
                 ).map((u) => {
