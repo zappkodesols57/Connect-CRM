@@ -247,15 +247,75 @@ export function SearchPage() {
         <Found q={q} kind="calendars" title="Calendars" first={data?.calendars} row={(c) => (
           <Link className="wk-row wk-found" key={c.id} to={`/clients/${c.client.id}/calendar/${c.month}`}><ClientDot c={c.client} /><span className="wk-main"><span className="wk-title">{monthLabel(c.month)}</span><span className="wk-sub">{c.client.name} · {plural(c.itemCount, "item")}</span></span></Link>
         )} />
-        <Found q={q} kind="people" title="Team" first={data?.people} row={(u) => (
-          <Link className="wk-row wk-found" key={u.id} to="/team"><Avatar u={u} /><span className="wk-main"><span className="wk-title">{u.name}</span><span className="wk-sub">{u.designation || u.role} · {u.username}</span></span></Link>
-        )} />
+        <Found q={q} kind="people" title="Team" first={data?.people} row={(u) => <PersonSearchRow key={u.id} u={u as SearchPerson} onOpenTask={shell.openTask} />} />
         <Found q={q} kind="chat" title="Chat messages" first={data?.chat} row={(m) => (
           <Link className="wk-row wk-found" key={m.id} to={`/chat?channel=${m.channelId}`}>{m.author ? <Avatar u={m.author} /> : <Icon name="message" />}<span className="wk-main"><span className="wk-title">{m.text}</span><span className="wk-sub">{m.author?.name ?? "Former user"} · {m.isDirect ? "Direct message with " : "#"}{m.channel} · {fmtDateTime(m.createdAt)}</span></span></Link>
         )} />
         {data && !total && <Empty title={q ? "No matches" : "Type something to search"}>Search looks in clients, tasks, calendars, team and chat.</Empty>}
       </div>
     </>
+  );
+}
+
+type SearchPerson = SearchResults["people"]["items"][number] & {
+  taskGroups?: { pending: TaskSummary[]; working: TaskSummary[]; upcoming: TaskSummary[] };
+};
+
+function PersonSearchRow({ u, onOpenTask }: { u: SearchPerson; onOpenTask: (id: number) => void }) {
+  const [tab, setTab] = useState<"pending" | "working" | "upcoming" | null>(null);
+  const groups = u.taskGroups ?? { pending: [], working: [], upcoming: [] };
+  const list = tab ? groups[tab] : [];
+  const byClient = new Map<number, { client: TaskSummary["client"]; items: TaskSummary[] }>();
+  for (const t of list) {
+    const entry = byClient.get(t.client.id) ?? { client: t.client, items: [] };
+    entry.items.push(t);
+    byClient.set(t.client.id, entry);
+  }
+
+  return (
+    <div style={{ borderBottom: "1px solid #EAECF0", paddingBottom: 10, marginBottom: 8 }}>
+      <div className="wk-row wk-found" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <Link to="/team" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "inherit" }}>
+          <Avatar u={u} />
+          <span className="wk-main">
+            <span className="wk-title">{u.name}</span>
+            <span className="wk-sub">{u.designation || u.role} · @{u.username}</span>
+          </span>
+        </Link>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {(["pending", "working", "upcoming"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`cc-btn cc-btn-sm${tab === k ? " cc-btn-primary" : ""}`}
+              onClick={() => setTab((cur) => (cur === k ? null : k))}
+            >
+              {k.charAt(0).toUpperCase() + k.slice(1)} ({groups[k].length})
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab && (
+        <div style={{ marginTop: 8, paddingLeft: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          {byClient.size === 0 ? (
+            <span className="cc-muted cc-small">No {tab} tasks.</span>
+          ) : (
+            Array.from(byClient.values()).map(({ client, items }) => (
+              <div key={client.id} style={{ background: "#F9FAFB", border: "1px solid #EAECF0", borderRadius: 10, padding: "8px 10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4, fontWeight: 600, fontSize: 13 }}>
+                  <ClientDot c={client} />
+                  <span>{client.name}</span>
+                  <span className="cc-muted cc-small">({items.length})</span>
+                </div>
+                {items.map((t) => (
+                  <TaskRow key={t.id} t={t} due onOpen={() => onOpenTask(t.id)} />
+                ))}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
