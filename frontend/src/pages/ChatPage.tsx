@@ -9,7 +9,7 @@ import { Avatar, Empty, Skeleton } from "../components/ui";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { UPLOAD_LIMIT_TEXT } from "../lib/constants";
-import { ago, fmtDate } from "../lib/format";
+import { ago, fmtDateTime, fmtDayLabel } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { ChatMsg, TeamUser } from "../lib/types";
 
@@ -35,6 +35,7 @@ export default function ChatPage() {
   const sendLock = useRef(false); // blocks a 2nd click / Enter before React re-renders the disabled button
   const [editing, setEditing] = useState<{ msg: ChatMsg; draft: string } | null>(null); // draft = unsent text to put back afterwards
   const [deleting, setDeleting] = useState<ChatMsg | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMsg | null>(null);
   const [removing, setRemoving] = useState(false);
   const changes = useRef(0); // goes up on every send / edit / delete, so an older poll answer can't undo it on screen
   const [showEmoji, setShowEmoji] = useState(false);
@@ -136,9 +137,9 @@ export default function ChatPage() {
         stopEditing();
         return;
       }
-      const m = await api.send(active, text.trim(), file);
+      const m = await api.send(active, text.trim(), file, replyTo?.id);
       setMsgs((x) => (x?.some((y) => y.id === m.id) ? x : [...(x ?? []), m])); // the poll may have added it already
-      setText(""); setFile(null);
+      setText(""); setFile(null); setReplyTo(null);
     } catch (e) { toast((e as Error).message, "error"); }
     finally { changes.current++; sendLock.current = false; setSending(false); }
   }
@@ -217,20 +218,29 @@ export default function ChatPage() {
                 const newDay = i === 0 || msgs[i - 1].createdAt.slice(0, 10) !== m.createdAt.slice(0, 10);
                 return (
                   <div key={m.id}>
-                    {newDay && <div className="tm-sys">{fmtDate(m.createdAt)}</div>}
+                    {newDay && <div className="tm-sys">{fmtDayLabel(m.createdAt)}</div>}
                     <div className={`ch-msg${m.author?.id === me.id ? " is-mine" : ""}`} style={{ position: "relative" }}>
                       {m.author && <Avatar u={m.author} size={30} />}
                       <div className="ch-bubble">
                         <div className="tm-c-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <b>{m.author?.name ?? "System"}</b>
                           <span>{ago(m.createdAt)}{m.edited && " · edited"}</span>
-                          <button type="button" data-chat-menu className="cc-link-btn" style={{ marginLeft: 6, fontSize: 15, fontWeight: 700, color: "#667085", padding: "0 6px" }} aria-label="Message actions" onClick={(e) => {
+                          <button type="button" className="cc-icon-btn cc-ghost cc-xs" aria-label="Message actions" onClick={(e) => {
                             if (menuId === m.id) { setMenuId(null); return; }
                             const r = e.currentTarget.getBoundingClientRect();
-                            setMenuPos({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 190) });
+                            setMenuPos({ left: Math.min(r.left, window.innerWidth - 190), top: Math.min(r.bottom + 4, window.innerHeight - 230) });
                             setMenuId(m.id);
-                          }}>⋯</button>
+                          }} style={{ marginLeft: "auto" }}><Icon name="more" size={14} /></button>
                         </div>
+                        {m.replyTo && (
+                          <div style={{ border: "1px solid #EAECF0", borderLeft: "3px solid #5B47D6", background: "#F9FAFB", borderRadius: 8, padding: "6px 10px", marginBottom: 6, fontSize: 12.5 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+                              <b style={{ color: "#5B47D6" }}>{m.replyTo.author?.name ?? "User"}</b>
+                              {m.replyTo.createdAt && <small className="cc-muted">{fmtDateTime(m.replyTo.createdAt)}</small>}
+                            </div>
+                            <div style={{ color: "#344054", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 280 }}>{m.replyTo.body || "Attachment"}</div>
+                          </div>
+                        )}
                         <div className="tm-c-text">{m.body}</div>
                         {m.attachment && <a className="tm-c-file" href={m.attachment.url} target="_blank" rel="noopener noreferrer"><i>FILE</i>{m.attachment.name}</a>}
                         {m.reactions.length > 0 && (
@@ -247,7 +257,7 @@ export default function ChatPage() {
                                 <button key={em} type="button" aria-label={`React ${em}`} onClick={() => toggleReact(m, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
                               ))}
                             </div>
-                            <button type="button" className="cc-menu-item" onClick={() => { setText((t) => `${t ? t + " " : ""}@${m.author?.name ?? "User"} `); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Reply</button>
+                            <button type="button" className="cc-menu-item" onClick={() => { setReplyTo(m); setMenuId(null); document.getElementById("ch-text")?.focus(); }}>Reply</button>
                             {m.author?.id === me.id && (Date.now() - new Date(m.createdAt).getTime() <= EDIT_MS) && (
                               <button type="button" className="cc-menu-item" onClick={() => startEditing(m)}>Edit</button>
                             )}
@@ -265,6 +275,18 @@ export default function ChatPage() {
               })}
             </div>
             <div className="tm-composer ch-composer" style={{ position: "relative" }}>
+              {replyTo && (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 12px", marginBottom: 6, border: "1px solid #EAECF0", borderLeft: "3px solid #5B47D6", background: "#F9FAFB", borderRadius: 8, fontSize: 12.5 }}>
+                  <div style={{ overflow: "hidden", flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+                      <b style={{ color: "#5B47D6" }}>{replyTo.author?.name ?? "User"}</b>
+                      <small className="cc-muted">{fmtDateTime(replyTo.createdAt)}</small>
+                    </div>
+                    <div style={{ color: "#344054", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{replyTo.body || replyTo.attachment?.name || "Attachment"}</div>
+                  </div>
+                  <button type="button" className="cc-link-btn" aria-label="Cancel reply" onClick={() => setReplyTo(null)} style={{ fontSize: 18, lineHeight: 1, color: "#667085" }}>×</button>
+                </div>
+              )}
               {mentionItems.length > 0 && (
                 <div className="cc-card" style={{ position: "absolute", bottom: "100%", left: 0, right: 0, marginBottom: 6, padding: 6, zIndex: 20, maxHeight: 200, overflowY: "auto" }}>
                   {mentionItems.map((it) => (

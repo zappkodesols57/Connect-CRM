@@ -4,6 +4,7 @@ import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
 import { toast } from "../components/Toast";
 import { Avatar, Avatars, ClientDot, Empty, ErrorBox, PlatformBadge, Skeleton, StagePill } from "../components/ui";
+import { VideoPlayer } from "../components/VideoPlayer";
 import { Header, useShell } from "../layout/AppShell";
 import { api } from "../lib/api";
 import { STAGE, typeLabel, visual, type Visual } from "../lib/constants";
@@ -179,8 +180,33 @@ export function ApprovalsPage() {
                     <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 8 }}>Submitted Creative</div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                       {detail.deliverables.flatMap((d) => d.files).map((f) => (
-                        <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", border: "1px solid #EAECF0", borderRadius: 12, overflow: "hidden", maxWidth: 200 }}>
-                          {f.kind === "image" ? <img src={f.url} alt={f.name} style={{ width: 200, height: 130, objectFit: "cover", display: "block" }} /> : <span style={{ display: "block", padding: "10px 12px", fontSize: 12.5 }}>{f.name}</span>}
+                        f.kind === "video" || /\.(mp4|webm|mov|m4v)$/i.test(f.name) ? (
+                          <VideoPlayer key={f.id} src={f.url} name={f.name} />
+                        ) : (
+                          <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", border: "1px solid #EAECF0", borderRadius: 12, overflow: "hidden", maxWidth: 200 }}>
+                            {f.kind === "image" ? <img src={f.url} alt={f.name} style={{ width: 200, height: 130, objectFit: "cover", display: "block" }} /> : <span style={{ display: "block", padding: "10px 12px", fontSize: 12.5 }}>{f.name}</span>}
+                          </a>
+                        )
+                      ))}
+                      {detail.deliverables.flatMap((d) => d.links ?? []).map((lnk, idx) => {
+                        const href = lnk.startsWith("http") ? lnk : `https://${lnk}`;
+                        return (
+                          <a key={`lnk-${idx}`} href={href} target="_blank" rel="noopener noreferrer" className="cc-btn cc-btn-sm" style={{ textDecoration: "none", background: "#F4F1FB", borderColor: "#D5DCFB", color: "#5B47D6" }}>
+                            🔗 {lnk}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {detail.media && detail.media.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: "#667085", textTransform: "uppercase", marginBottom: 8 }}>Submitted Links &amp; Media</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {detail.media.map((m) => (
+                        <a key={m.id} href={m.url} target="_blank" rel="noopener noreferrer" className="cc-btn cc-btn-sm" style={{ textDecoration: "none" }}>
+                          {m.name || m.url}
                         </a>
                       ))}
                     </div>

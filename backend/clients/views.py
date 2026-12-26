@@ -63,7 +63,15 @@ def client_row(c, user, full=False):
             "logoUrl": f"/api/clients/{c.pk}/logo/" if c.logo else None,
             "industry": c.industry, "progress": month_progress(this_month_tasks(c))}
     cals = list(c.calendar_imports.all().order_by("-year", "-month").values("id", "year", "month", "item_count", "source"))
-    data["calendars"] = [{"id": x["id"], "month": f"{x['year']}-{x['month']:02d}", "itemCount": x["item_count"], "source": x["source"]} for x in cals]
+    data["calendars"] = [
+        {
+            "id": x["id"],
+            "month": f"{x['year']}-{x['month']:02d}",
+            "itemCount": c.tasks.filter(post_at__year=x["year"], post_at__month=x["month"]).count(),
+            "source": x["source"],
+        }
+        for x in cals
+    ]
     if full:
         portal = [{**user_brief(p.user), "email": p.user.email, "username": p.user.username, "isActive": p.user.is_active}
                   for p in portal_logins(c)] if is_staff_role(user) else []  # client logins are for Admin and Manager only

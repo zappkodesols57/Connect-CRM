@@ -5,7 +5,7 @@ import { toast } from "../components/Toast";
 import { Avatar } from "../components/ui";
 import { api } from "../lib/api";
 import { STAGE } from "../lib/constants";
-import { ago, fmtDateTime } from "../lib/format";
+import { ago, fmtDateTime, fmtDayLabel } from "../lib/format";
 import { COMMENTS_CHANGED } from "../lib/useLive";
 import type { Comment, Media, TaskDetail, TaskEvent, TeamUser } from "../lib/types";
 
@@ -104,7 +104,7 @@ export function CommentsPanel({ task, events, forcedTab }: { task: TaskDetail; e
   const sys = events.filter((e) => e.toStage && e.fromStage !== e.toStage && e.action !== "import").map((e) => ({ at: e.at, id: `e${e.id}`, text: `${e.actor?.name ?? "System"} → ${STAGE[e.toStage as keyof typeof STAGE]?.label ?? e.toStage}` }));
   const merged: { at: string; node: ReactNode; key: string }[] = [
     ...(list ?? []).map((c) => ({ at: c.createdAt, key: `c${c.id}`, node: <CommentRow key={c.id} c={c} mine={c.author?.id === me.id} onEdit={() => startEditing(c)} onDelete={() => remove(c)} /> })),
-    ...sys.map((s) => ({ at: s.at, key: s.id, node: <div key={s.id} className="tm-sys">{s.text} · {fmtDateTime(s.at)}</div> }))
+    ...sys.map((s) => ({ at: s.at, key: s.id, node: <div key={s.id} className="tm-sys">{s.text} · {fmtDayLabel(s.at)}</div> }))
   ].sort((a, b) => a.at.localeCompare(b.at));
 
   return (

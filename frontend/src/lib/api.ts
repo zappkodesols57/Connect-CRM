@@ -81,10 +81,11 @@ export const api = {
   channels: () => request<Channel[]>("/chat/channels/"),
   openDm: (userId: number) => request<{ id: number }>("/chat/channels/", { body: { userId } }),
   messages: (id: number) => request<ChatMsg[]>(`/chat/channels/${id}/messages/`),
-  send: (id: number, body: string, file?: File | null) => {
+  send: (id: number, body: string, file?: File | null, parentId?: number | null) => {
     const f = new FormData();
     f.append("body", body);
     if (file) f.append("file", file);
+    if (parentId) f.append("parentId", String(parentId));
     return request<ChatMsg>(`/chat/channels/${id}/messages/`, { body: f });
   },
   editMessage: (id: number, body: string) => request<ChatMsg>(`/chat/messages/${id}/`, { method: "PATCH", body: { body } }),

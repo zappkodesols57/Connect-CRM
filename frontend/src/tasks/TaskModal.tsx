@@ -449,6 +449,7 @@ function StageRow({ task }: { task: TaskDetail }) {
   const acts = task.allowedActions;
   const waitedMin = minutesBetween(task.stageChangedAt);
   return (
+    <>
     <div className="tm-stage-row">
       <span className={`status-pill${task.stage === "posted" ? " is-posted" : ""}`} style={task.stage === "posted" ? undefined : { background: s.bg, color: s.fg, borderColor: s.bg }}>{stageLabel(v, me.role)}</span>
       {task.round > 1 && <span className="tm-round">Round {task.round} · rejected {task.round - 1}×</span>}
@@ -461,6 +462,22 @@ function StageRow({ task }: { task: TaskDetail }) {
       )}
       {task.stage === "posted" && task.postedUrl && safeUrl(task.postedUrl) && <a className="tm-live-link" href={task.postedUrl} target="_blank" rel="noopener noreferrer">View live post <Icon name="external" size={13} /></a>}
     </div>
+    {v === "changes_requested" && (() => {
+      const lr = (task as { lastRejection?: { by?: { name?: string }; note?: string } | null }).lastRejection;
+      const fb = [...(task.feedback ?? [])].reverse().find((f) => !f.approved && f.body);
+      const body = fb?.body || lr?.note;
+      const by = fb?.author?.name || lr?.by?.name;
+      if (!body) return null;
+      return (
+        <div style={{ marginTop: 10, padding: "10px 14px", borderRadius: 10, background: "#FEF3F2", border: "1px solid #FECDCA", color: "#B42318", fontSize: 13.5 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>
+            Changes requested{by ? ` by ${by}` : ""}
+          </div>
+          <div style={{ color: "#7A271A", whiteSpace: "pre-wrap" }}>{body}</div>
+        </div>
+      );
+    })()}
+    </>
   );
 }
 
