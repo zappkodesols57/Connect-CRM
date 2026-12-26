@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
 import { useMe } from "../auth/AuthContext";
 import { Icon } from "../components/Icon";
@@ -239,8 +240,8 @@ export default function ChatPage() {
                             ))}
                           </div>
                         )}
-                        {menuId === m.id && (
-                          <div data-chat-menu className="cc-card" style={{ position: "fixed", left: menuPos.left, top: menuPos.top, zIndex: 100, padding: 6, minWidth: 170, boxShadow: "0 12px 24px -6px rgba(16,24,40,.18)" }}>
+                        {menuId === m.id && createPortal(
+                          <div data-chat-menu className="cc-card" style={{ position: "fixed", left: menuPos.left, top: menuPos.top, zIndex: 9999, padding: 6, minWidth: 170, boxShadow: "0 12px 24px -6px rgba(16,24,40,.18)" }}>
                             <div style={{ display: "flex", gap: 4, padding: "4px 6px 6px", borderBottom: "1px solid #EAECF0", marginBottom: 4 }}>
                               {REACT_EMOJIS.map((em) => (
                                 <button key={em} type="button" aria-label={`React ${em}`} onClick={() => toggleReact(m, em)} style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 16, padding: 2 }}>{em}</button>
@@ -254,7 +255,8 @@ export default function ChatPage() {
                             {m.author?.id === me.id && (
                               <button type="button" className="cc-menu-item" style={{ color: "#B42318" }} onClick={() => { setDeleting(m); setMenuId(null); }}>Delete</button>
                             )}
-                          </div>
+                          </div>,
+                          document.body
                         )}
                       </div>
                     </div>
